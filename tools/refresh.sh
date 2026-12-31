@@ -19,7 +19,7 @@
 # under the License.
 #
 
-WD=`test -d ${0%/*} && cd ${0%/*}; pwd`
+WD=$(cd "$(dirname "$0")" && pwd) || exit 1
 CWD=`pwd`
 
 USAGE="USAGE: $0 [options] (<board>:<config>|<path/to/config/folder>)+"
@@ -32,6 +32,7 @@ defaults=n
 prompt=y
 nocopy=n
 cmake=n
+jobs=1
 
 while [ ! -z "$1" ]; do
   case $1 in
@@ -54,6 +55,14 @@ while [ ! -z "$1" ]; do
   --cmake )
     cmake=y
     ;;
+  --jobs )
+    if ! [[ $2 =~ ^[1-9][0-9]*$ ]] || ! [ "$2" -ge 1 ] 2>/dev/null; then
+      echo "ERROR: --jobs needs a positive integer" >&2
+      exit 1
+    fi
+    jobs=$2
+    shift
+    ;;
   --help )
     echo "$0 is a tool for refreshing board configurations"
     echo ""
@@ -74,6 +83,8 @@ while [ ! -z "$1" ]; do
     echo "     Do not copy defconfig from nuttx/boards/<board>/configs to nuttx/.config"
     echo "  --cmake"
     echo "     Use CMake refresh target instead of make refresh to refresh the defconfig"
+    echo "  --jobs N"
+    echo "     Refresh up to N CMake configurations at once (default: 1)"
     echo "  --help"
     echo "     Show this help message and exit"
     echo "  <board>"
@@ -94,7 +105,7 @@ while [ ! -z "$1" ]; do
     exit 0
     ;;
   * )
-    CONFIGS=( $@ )
+    CONFIGS=( "$@" )
     break
     ;;
   esac
@@ -103,9 +114,9 @@ done
 
 # Where are we
 
-MYNAME=`basename $0`
+MYNAME=$(basename "$0")
 
-cd $WD
+cd "$WD" || exit 1
 if [ -x ./${MYNAME} ] ; then
   cd .. || { echo "ERROR: cd .. failed" ; exit 1 ; }
 fi
@@ -151,36 +162,124 @@ else
   fi
 fi
 
+save_config()
+{
+  if diff "$1" "$2"; then
+    return 0
+  elif [ "$?" -ne 1 ]; then
+    exit 1
+  fi
+
+  diff=1
+
+  if [ "$prompt" = y ]; then
+    read -p "Save the new configuration (y/N)?" -n 1 -r
+    echo
+    [[ $REPLY =~ ^[Yy]$ ]] || return 0
+  fi
+
+  echo "Saving the new configuration file"
+  if [ "$cmake" = y ]; then
+    # TMPDIR may be on another filesystem.  Rename next to the destination.
+    pending=$(mktemp "$1.XXXXXXXX") || exit 1
+    cp "$2" "$pending" && chmod 644 "$pending" && mv "$pending" "$1" || exit 1
+    pending=
+  else
+    mv "$2" "$1" && chmod 644 "$1" || exit 1
+  fi
+}
+
+# CMake jobs only write to private build directories.  Compare and publish
+# the results in input order, keeping prompts in the parent shell.
+
+cleanup()
+{
+  # Let CMake reap Ninja and its children before removing their directories.
+  trap '' HUP INT TERM
+  wait
+  if [ -n "$pending" ]; then
+    rm -f -- "$pending"
+  fi
+  rm -rf -- "$workdir"
+}
+
+refresh_batch()
+{
+  local phase j dir failed
+
+  for phase in configure build; do
+    for j in "${!configs[@]}"; do
+      dir="$workdir/$j"
+      if [ "$phase" = configure ]; then
+        cmake -B "$dir" -DBOARD_CONFIG="${configs[$j]}" -GNinja >"$dir.log" 2>&1 &
+      else
+        cmake --build "$dir" -t refreshsilent >>"$dir.log" 2>&1 &
+      fi
+      pids[$j]=$!
+    done
+
+    failed=n
+    for j in "${!configs[@]}"; do
+      if ! wait "${pids[$j]}"; then
+        cat "$workdir/$j.log" >&2
+        echo "Error: CMake $phase failed for ${configs[$j]}" >&2
+        failed=y
+      fi
+      unset 'pids[j]'
+    done
+
+    [ "$failed" = n ] || exit 1
+  done
+
+  for j in "${!configs[@]}"; do
+    cat "$workdir/$j.log"
+    save_config "${targets[$j]}" "$workdir/$j/defconfig"
+    rm -rf -- "$workdir/$j"
+  done
+
+  configs=()
+  targets=()
+}
+
+configs=()
+targets=()
+pids=()
+pending=
+if [ "$cmake" = y ]; then
+  workdir=$(mktemp -d "${TMPDIR:-/tmp}/nuttx-refresh.XXXXXXXX") || exit 1
+  trap cleanup EXIT
+  trap 'exit 1' HUP INT TERM
+elif [ "$jobs" != 1 ]; then
+  echo "ERROR: --jobs requires --cmake" >&2
+  exit 1
+fi
+
 for i in ${!CONFIGS[@]}; do
   echo "  [$((${i} + 1))/${#CONFIGS[@]}] Normalize ${CONFIGS[$i]}"
 
   # Set up the environment
 
-  CONFIGSUBDIR=`echo ${CONFIGS[$i]} | cut -s -d':' -f2`
-  if [ -z "${CONFIGSUBDIR}" ]; then
-    CONFIGSUBDIR=`echo ${CONFIGS[$i]} | cut -s -d'/' -f2`
-    if [ -z "${CONFIGSUBDIR}" ]; then
-      echo "ERROR: Malformed configuration: ${CONFIGS[$i]}"
-      echo $USAGE
-      echo $ADVICE
-      exit 1
-    else
-      BOARDSUBDIR=`echo ${CONFIGS[$i]} | cut -d'/' -f1`
+  config=${CONFIGS[$i]}
+  if [ -d "$config" ] || [ -d "$CWD/$config" ]; then
+    if [ ! -d "$config" ]; then
+      config="$CWD/$config"
     fi
+    config=$(cd "$config" && pwd -P) || exit 1
+    CONFIGSUBDIR=${config##*/}
+    BOARDDIR=${config%/*/*}
   else
-    BOARDSUBDIR=`echo ${CONFIGS[$i]} | cut -d':' -f1`
-  fi
+    case "$config" in
+      *:*) BOARDSUBDIR=${config%%:*}; CONFIGSUBDIR=${config#*:} ;;
+      */*) BOARDSUBDIR=${config%%/*}; CONFIGSUBDIR=${config#*/} ;;
+      *) echo "ERROR: Malformed configuration: $config" >&2; exit 1 ;;
+    esac
 
-  BOARDDIR=${CONFIGS[$i]}
-  if [ ! -d $BOARDDIR ]; then
-    BOARDDIR="${CWD}/${BOARDDIR}"
-  fi
-
-  if [ -d $BOARDDIR ]; then
-    CONFIGSUBDIR=`basename ${CONFIGS[$i]}`
-    BOARDDIR=$(dirname `dirname ${BOARDDIR}`)
-  else
-    BOARDDIR=boards/*/*/$BOARDSUBDIR
+    matches=(boards/*/*/"$BOARDSUBDIR")
+    if [ "${#matches[@]}" -gt 1 ]; then
+      echo "ERROR: Ambiguous board: $BOARDSUBDIR" >&2
+      exit 1
+    fi
+    BOARDDIR=${matches[0]}
   fi
 
   SCRIPTSDIR=$BOARDDIR/scripts
@@ -195,55 +294,42 @@ for i in ${!CONFIGS[@]}; do
 
   # Check the board configuration directory
 
-  if [ ! -d $BOARDDIR ]; then
+  if [ ! -d "$BOARDDIR" ]; then
     echo "No board directory found at $BOARDDIR"
     exit 1
   fi
 
-  if [ ! -d $CONFIGDIR ]; then
+  if [ ! -d "$CONFIGDIR" ]; then
     echo "No configuration directory found at $CONFIGDIR"
     exit 1
   fi
 
-  if [ ! -r $DEFCONFIG ]; then
+  if [ ! -r "$DEFCONFIG" ]; then
     echo "No readable defconfig file at $DEFCONFIG"
     exit 1
   fi
 
   # skip refresh if defconfig contains `#include`
-  if grep -q "#include" $DEFCONFIG; then
+  if grep -q "#include" "$DEFCONFIG"; then
     echo "Note: skipping refresh for debug defconfig."
     continue
   fi
 
   # do CMake refresh check
-  if [ "X${cmake}" != "Xn" ]; then
+  if [ "$cmake" = y ]; then
+    DEFCONFIG=$(cd "$CONFIGDIR" && pwd -P)/defconfig || exit 1
+    for target in "${targets[@]}"; do
+      if [ "$target" = "$DEFCONFIG" ]; then
+        continue 2
+      fi
+    done
 
-    CMAKE_BINARY_DIR=${PWD}/refresh
-
-    if [ -d $CMAKE_BINARY_DIR ]; then
-      rm -rf $CMAKE_BINARY_DIR
+    configs+=("$config")
+    targets+=("$DEFCONFIG")
+    if [ "${#configs[@]}" -eq "$jobs" ]; then
+      refresh_batch
     fi
-
-    CONFIG=${CONFIGS[$i]}
-    if [ -d ../${CONFIG} ] ; then
-      CONFIG="../${CONFIG}"
-    fi
-
-    if ! cmake -B ${CMAKE_BINARY_DIR} -DBOARD_CONFIG=${CONFIG} -GNinja; then
-      echo "Error: config ${CONFIG} generate fail"
-      exit 1
-    fi
-
-    if ! cmake --build ${CMAKE_BINARY_DIR} -t refreshsilent ; then
-      echo "Error: CMake -t refreshsilent fail"
-      exit 1
-    fi
-
-    cp ${CMAKE_BINARY_DIR}/defconfig defconfig
-
-    rm -rf $CMAKE_BINARY_DIR
-
+    continue
   else
 
     if [ -r $MAKEDEFS2 ]; then
@@ -309,31 +395,7 @@ for i in ${!CONFIGS[@]}; do
     fi
   fi
 
-  # Show differences
-
-  if ! diff $DEFCONFIG defconfig; then
-
-    # Save the refreshed configuration
-
-    if [ "X${prompt}" == "Xy" ]; then
-
-      read -p "Save the new configuration (y/N)?" -n 1 -r
-      echo
-      if [[ $REPLY =~ ^[Yy]$ ]]; then
-        echo "Saving the new configuration file"
-        mv defconfig $DEFCONFIG || \
-            { echo "ERROR: Failed to move defconfig to $DEFCONFIG"; exit 1; }
-        chmod 644 $DEFCONFIG
-      fi
-    else
-      echo "Saving the new configuration file"
-      mv defconfig $DEFCONFIG || \
-          { echo "ERROR: Failed to move defconfig to $DEFCONFIG"; exit 1; }
-      chmod 644 $DEFCONFIG
-    fi
-
-    diff=1
-  fi
+  save_config "$DEFCONFIG" defconfig
 
   # Restore any previous .config and Make.defs files
 
@@ -353,5 +415,9 @@ for i in ${!CONFIGS[@]}; do
     fi
   fi
 done
+
+if [ "${#configs[@]}" -gt 0 ]; then
+  refresh_batch
+fi
 
 exit $diff
