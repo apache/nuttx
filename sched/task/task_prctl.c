@@ -64,7 +64,7 @@
 int prctl(int option, ...)
 {
   va_list ap;
-  int errcode;
+  int errcode = OK;
 
   va_start(ap, option);
   switch (option)
@@ -91,7 +91,7 @@ int prctl(int option, ...)
           if (option == PR_SET_NAME_EXT && !nxsched_may_control(pid))
             {
               errcode = EPERM;
-              goto errout;
+              break;
             }
 
           /* Get the TCB associated with the PID (handling the special case
@@ -118,7 +118,7 @@ int prctl(int option, ...)
               leave_critical_section(flags);
               serr("ERROR: Pid does not correspond to a task: %d\n", pid);
               errcode = ESRCH;
-              goto errout;
+              break;
             }
 
           /* A pointer to the task name storage must also be provided */
@@ -133,7 +133,7 @@ int prctl(int option, ...)
                   nxsched_put_tcb(tcb);
                 }
 
-              goto errout;
+              break;
             }
 
           /* Now get or set the task name */
@@ -166,7 +166,7 @@ int prctl(int option, ...)
 #else
         serr("ERROR: Option not enabled: %d\n", option);
         errcode = ENOSYS;
-        goto errout;
+        break;
 #endif
 
       case PR_SET_DUMPABLE:
@@ -178,7 +178,7 @@ int prctl(int option, ...)
           if (tcb == NULL || tcb->group == NULL)
             {
               errcode = ESRCH;
-              goto errout;
+              break;
             }
 
           if (option == PR_GET_DUMPABLE)
@@ -192,7 +192,7 @@ int prctl(int option, ...)
               if (tcb->group->tg_euid != 0)
                 {
                   errcode = EPERM;
-                  goto errout;
+                  break;
                 }
 
               tcb->group->tg_flags |= GROUP_FLAG_DUMPABLE;
@@ -206,7 +206,7 @@ int prctl(int option, ...)
 #else
         serr("ERROR: Option not enabled: %d\n", option);
         errcode = ENOSYS;
-        goto errout;
+        break;
 #endif
 
 #ifdef CONFIG_SCHED_CAPABILITIES
@@ -222,14 +222,15 @@ int prctl(int option, ...)
       default:
         serr("ERROR: Unrecognized option: %d\n", option);
         errcode = EINVAL;
-        goto errout;
+        break;
     }
 
   va_end(ap);
-  return OK;
+  if (errcode != OK)
+    {
+      set_errno(errcode);
+      errcode = ERROR;
+    }
 
-errout:
-  va_end(ap);
-  set_errno(errcode);
-  return ERROR;
+  return errcode;
 }
