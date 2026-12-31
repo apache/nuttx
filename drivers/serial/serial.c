@@ -1745,17 +1745,24 @@ static ssize_t uart_writev(FAR struct file *filep, FAR struct uio *uio)
 
       if (OSINIT_IS_PANIC())
         {
-          while (dev->xmit.tail != dev->xmit.head)
-            {
-              /* uart_putchars() prefers .sendbuf; a MUX/DMA console (gsmmux)
-               * leaves .send NULL, so a raw uart_send() here would jump to a
-               * NULL op and recursively fault during panic handling.
-               */
+          sbuf_size_t tail = dev->xmit.tail;
 
-              uart_putchars(dev, &dev->xmit.buffer[dev->xmit.tail], 1, true);
-              if (++(dev->xmit.tail) >= dev->xmit.size)
+          /* Take the buffered data out of the buffer before sending it, so
+           * that uart_putchars() starts no DMA on it: the DMA would send the
+           * same data again and move the tail past the head.
+           *
+           * uart_putchars() prefers .sendbuf; a MUX/DMA console (gsmmux)
+           * leaves .send NULL, so a raw uart_send() here would jump to a
+           * NULL op and recursively fault during panic handling.
+           */
+
+          dev->xmit.tail = dev->xmit.head;
+          while (tail != dev->xmit.head)
+            {
+              uart_putchars(dev, &dev->xmit.buffer[tail], 1, true);
+              if (++tail >= dev->xmit.size)
                 {
-                  dev->xmit.tail = 0;
+                  tail = 0;
                 }
             }
         }
