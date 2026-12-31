@@ -107,13 +107,13 @@ are summarized below:
   execution so that you can get an overview of the behavior of the program.
   ``info()`` is often very chatty and voluminous and usually more information
   than you may want to see. The ``info()`` macro is controlled via
-  ``CONFIG_DEBUG+subsystem+INFO``.
+  ``CONFIG_DEBUG_<subsystem>_INFO``.
 * ``warn()``: The ``warn()`` macro has medium priority (``LOG_WARN``)
-  and is controlled by ``CONFIG_DEBUG+subsystem+WARN``. The ``warn()`` is
+  and is controlled by ``CONFIG_DEBUG_<subsystem>_WARN``. The ``warn()`` is
   intended to note exceptional or unexpected conditions that might be
   potential errors or, perhaps, minor errors that easily recovered.
 * ``err()``: This is a high priority debug macro (``LOG_ERROR``)
-  and controlled by ``CONFIG_DEBUG+subsystem+ERROR``.
+  and controlled by ``CONFIG_DEBUG_<subsystem>_ERROR``.
   The ``err()`` is reserved to indicate important error conditions.
 * ``alert()``: The highest priority debug macro (``LOG_EMERG``)
   and is controlled by ``CONFIG_DEBUG_ALERT``. The ``alert()`` macro
@@ -276,12 +276,12 @@ of the interrupt buffer with ``CONFIG_SYSLOG_INTBUFSIZE``.
 Low-Level Serial Output
 ^^^^^^^^^^^^^^^^^^^^^^^
 
-If you are using a SYSLOG console channel (``CONFIG_SYSLOG_CONSOLE``)
-with a serial console (``CONFIG_SYSLOG_SERIAL_CONSOLE``) and if the underlying
-architecture supports the low-level ``up_putc()`` interface
-(``CONFIG_ARCH_LOWPUTC``), then the SYSLOG logic will direct the output
-to ``up_putc()`` which is capable of generating the serial output
-within the context of an interrupt handler.
+If you are using the default SYSLOG channel (``CONFIG_SYSLOG_DEFAULT``)
+and if the underlying architecture supports the low-level ``up_putc()``
+interface (``CONFIG_ARCH_LOWPUTC``), then the SYSLOG logic will direct the
+output to ``up_putc()`` which is capable of generating the serial output
+within the context of an interrupt handler. The SYSLOG console channel
+(``CONFIG_SYSLOG_CONSOLE``) discards the output from interrupt handlers.
 
 There are a few issues in doing this however:
 
@@ -341,22 +341,10 @@ The configuration options that affect this channel selection include:
   There is no user selection.
 * ``CONFIG_SYSLOG_CONSOLE``: This configuration option is manually selected
   from the SYSLOG menu. This is the option that actually enables the SYSLOG
-  console device. It depends on ``CONFIG_DEV_CONSOLE`` and it will
-  automatically select ``CONFIG_SYSLOG_SERIAL_CONSOLE`` if
-  ``CONFIG_SERIAL_CONSOLE`` is selected.
-* ``CONFIG_ARCH_LOWPUTC``: This is an indication from the architecture
-  configuration that the platform supports the ``up_putc()`` interface.
-  ``up_putc()`` is a very low level UART interface that can even be used
-  from interrupt handling.
-* ``CONFIG_SYSLOG_SERIAL_CONSOLE``: This enables certain features
-  of the SYSLOG operation that depend on a serial console.
-  If ``CONFIG_ARCH_LOWPUTC`` is also selected, for example,
-  then ``up_putc()`` will be used for the forced SYSLOG output.
+  console device. It depends on ``CONFIG_DEV_CONSOLE``.
 
-Interrupt level SYSLOG output will be lost unless:
-
-1. The interrupt buffer is enabled to support serialization, or
-2. A serial console is used and ``up_putc()`` is supported.
+Interrupt level SYSLOG output will be lost unless the interrupt buffer is
+enabled to support serialization.
 
 .. note::
 
@@ -390,12 +378,12 @@ debug output ``/dev/ttyS0``.
 This SYSLOG device channel is selected with ``CONFIG_SYSLOG_CHAR`` and has
 no other dependencies. Differences from the SYSLOG console channel include:
 
-1. ``CONFIG_SYSLOG_DEVPATH``: This configuration option string must be set
+1. ``CONFIG_SYSLOG_CHAR_DEVPATH``: This configuration option string must be set
    provide the full path to the character device to be used.
 2. The forced SYSLOG output always goes to the bit-bucket.
    This means that interrupt level SYSLOG output will be lost unless
    the interrupt buffer is enabled to support serialization.
-3. ``CONFIG_SYSLOG_CHAR_CRLF``: If ``CONFIG_SYSLOG_CHAR_CRLF`` is selected,
+3. ``CONFIG_SYSLOG_CRLF``: If ``CONFIG_SYSLOG_CRLF`` is selected,
    then inefeeds in the SYSLOG output will be expanded to
    Carriage Return + Linefeed. Since the character device is not a console
    device, the addition of carriage returns to line feeds would
@@ -501,40 +489,30 @@ dmesg
 
 When the RAMLOG (with SYSLOG) is enabled, a new NuttShell (NSH) command
 will appear: ``dmesg``. The dmsg command will dump the contents of the
-circular buffer to the console (and also clear the circular buffer).
+circular buffer to the console. ``dmesg -c`` also clears the buffer after
+the dump.
 
 RAMLOG Configuration options
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 * ``CONFIG_RAMLOG`` - Enables the RAM logging feature.
-* ``CONFIG_RAMLOG_CONSOLE`` - Use the RAM logging device as a system console.
-  If this feature is enabled (along with ``CONFIG_DEV_CONSOLE``),
-  then all console output will be re-directed to a circular buffer in RAM.
-  This might be useful, for example, if the only console is a Telnet console.
-  Then in that case, console output from non-Telnet threads will go to the
-  circular buffer and can be viewed using the NSH ``dmesg`` command.
-  This optional is not useful in other scenarios.
 * ``CONFIG_RAMLOG_SYSLOG`` - Use the RAM logging device for the syslogging
   interface. If this feature is enabled, then all debug output will be
   re-directed to the circular buffer in RAM. This RAM log can be viewed
   from NSH using the ``dmesg`` command.
   NOTE: Unlike the limited, generic character driver SYSLOG device,
   the RAMLOG can be used to capture debug output from interrupt level handlers.
-* ``CONFIG_RAMLOG_NPOLLWAITERS`` - The number of threads than can be waiting
-  for this driver on ``poll()``. Default: 4.
+* ``CONFIG_RAMLOG_BUFSIZE`` - The size of the circular buffer to
+  use. Default: 1024 bytes.
+* ``CONFIG_RAMLOG_DEVPATH`` - The path of the RAMLOG SYSLOG device.
+  Default: ``/dev/kmsg``.
+* ``CONFIG_RAMLOG_POLLTHRESHOLD`` - ``poll()`` reports ``POLLIN`` when
+  the buffer has more than this number of unread bytes. Default: 1.
+* ``CONFIG_RAMLOG_POLLTIMEOUT_MS`` - If not 0, also notify the waiters
+  of ``poll()`` after this time without new data. Default: 0.
 
-If ``CONFIG_RAMLOG_CONSOLE`` or ``CONFIG_RAMLOG_SYSLOG`` is selected,
-then the following must also be provided:
-
-* ``CONFIG_RAMLOG_BUFSIZE`` - The size of the circular buffer to use.
-  Default: 1024 bytes.
-
-Other miscellaneous settings:
-
-* ``CONFIG_RAMLOG_CRLF`` - Prepend a carriage return before every linefeed
-  that goes into the RAM log.
-* ``CONFIG_RAMLOG_NPOLLWAITERS`` - The maximum number of threads that
-  may be waiting on the poll method.
+The RAMLOG stores the text as it is written.  ``CONFIG_SYSLOG_CRLF``
+converts linefeeds for all the SYSLOG channels.
 
 SYSLOG (Input) Character Device
 ===============================

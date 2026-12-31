@@ -5,7 +5,7 @@
 The ``syslogd`` command is used as a "syslog daemon". It sends syslog entries
 over the network using UDP so that they can be consumed by a central logging
 server. This is achieved by reading the newline separated long entries from the
-``syslog`` device specified by ``CONFIG_SYSLOG_DEVPATH`` (similar to how
+``syslog`` device specified by ``CONFIG_RAMLOG_DEVPATH`` (similar to how
 ``dmesg`` works) and sending them as UDP packets to the configured host.
 
 If the ``syslog`` device being read is non-blocking, ``syslogd`` will terminate
