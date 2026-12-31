@@ -1039,7 +1039,7 @@ static int gd25_erase(FAR struct mtd_dev_s *dev, off_t startblock,
 #else
   gd25_unlock(priv->spi);
 #endif
-  return (int)nblocks;
+  return OK;
 #endif
 }
 

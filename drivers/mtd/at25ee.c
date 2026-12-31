@@ -174,7 +174,7 @@ static int at25ee_erase(FAR struct mtd_dev_s *dev, off_t startblock,
                         size_t nblocks)
 {
 #ifndef CONFIG_AT25EE_ENABLE_BLOCK_ERASE
-  return (int)nblocks;
+  return OK;
 #else
   FAR struct at25ee_dev_s *priv    = (FAR struct at25ee_dev_s *)dev;
   blkcnt_t                 npages  = (blkcnt_t)nblocks;
@@ -265,11 +265,11 @@ static int at25ee_erase(FAR struct mtd_dev_s *dev, off_t startblock,
 
   if (priv->blocksize > priv->pgsize)
     {
-      return (int)((npages * priv->pgsize) / priv->blocksize);
+      return OK;
     }
   else
     {
-      return (int)nblocks;
+      return OK;
     }
 #endif /* CONFIG_AT25EE_ENABLE_BLOCK_ERASE */
 }
