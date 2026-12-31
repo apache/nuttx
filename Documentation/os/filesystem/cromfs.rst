@@ -117,7 +117,9 @@ gencromfs.c.  It can be built in this way::
 The genromfs tool used to generate CROMFS file system images.  Usage is
 simple::
 
-    gencromfs <dir-path> <out-file>
+    gencromfs [-ln target link]... [-f file]... <dir-path> <out-file>
+
+See :doc:`/components/tools/gencromfs` for hard link options.
 
 Where::
 

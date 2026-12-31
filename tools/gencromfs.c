@@ -204,6 +204,15 @@ union lzf_result_u
   } compressed;
 };
 
+struct userlink_s
+{
+  char *target;
+  char *path;
+  const char *name;
+  uint32_t offset;
+  bool emitted;
+};
+
 /* LZF hash table */
 
 static uint8_t *g_lzf_hashtab[LZF_HSIZE];
@@ -216,6 +225,9 @@ typedef int (*traversal_callback_t)(const char *dirpath, const char *name,
 /****************************************************************************
  * Private Data
  ****************************************************************************/
+
+static struct userlink_s *g_links;
+static unsigned int g_nlinks;
 
 static char *g_progname;       /* Name of this program */
 static char *g_dirname;        /* Source directory path */
@@ -285,7 +297,8 @@ static inline uint32_t tgt_uint32(uint32_t a);
 #  define TGT_UINT16(a) (a)
 #  define TGT_UINT32(a) (a)
 #endif
-static void gen_dirlink(const char *name, uint32_t tgtoffs, bool dirempty);
+static void gen_link(const char *name, uint32_t tgtoffs, bool dirempty,
+                     unsigned int index);
 static void gen_directory(const char *path, const char *name, mode_t mode,
                           bool lastentry);
 static void gen_file(const char *path, const char *name, mode_t mode,
@@ -303,8 +316,130 @@ static int  traverse_directory(const char *dirpath,
 
 static void show_usage(void)
 {
-  fprintf(stderr, "USAGE: %s <dir-path> <out-file>\n", g_progname);
+  fprintf(stderr, "USAGE: %s [-ln target link]... [-f file]... "
+          "<dir-path> <out-file>\n", g_progname);
   exit(1);
+}
+
+static void check_relpath(const char *path)
+{
+  const char *p;
+  size_t len;
+
+  for (p = path; ; p += len + 1)
+    {
+      len = strcspn(p, "/");
+      if (len == 0 || len > NAME_MAX || (len == 1 && *p == '.') ||
+          (len == 2 && strncmp(p, "..", 2) == 0))
+        {
+          fprintf(stderr, "Invalid image path: %s\n", path);
+          exit(1);
+        }
+
+      if (p[len] == '\0')
+        {
+          return;
+        }
+    }
+}
+
+static void add_link(const char *target, const char *path)
+{
+  struct userlink_s *link;
+  const char *slash;
+  unsigned int i;
+
+  check_relpath(target);
+  check_relpath(path);
+  for (i = 0; i < g_nlinks; i++)
+    {
+      if (strcmp(g_links[i].path, path) == 0)
+        {
+          fprintf(stderr, "Duplicate link: %s\n", path);
+          exit(1);
+        }
+    }
+
+  link = realloc(g_links, (g_nlinks + 1) * sizeof(*link));
+  if (link == NULL)
+    {
+      perror("realloc");
+      exit(1);
+    }
+
+  g_links = link;
+  link = &g_links[g_nlinks++];
+  link->target = strdup(target);
+  link->path = strdup(path);
+  if (link->target == NULL || link->path == NULL)
+    {
+      perror("strdup");
+      exit(1);
+    }
+
+  slash = strrchr(link->path, '/');
+  link->name = slash == NULL ? link->path : slash + 1;
+  link->offset = 0;
+  link->emitted = false;
+}
+
+static void read_links(const char *path)
+{
+  const char *delim = " \t\r\n";
+  char *line = NULL;
+  char *cmd;
+  char *target;
+  char *name;
+  size_t size = 0;
+  FILE *stream;
+
+  stream = fopen(path, "r");
+  if (stream == NULL)
+    {
+      perror(path);
+      exit(1);
+    }
+
+  while (getline(&line, &size, stream) >= 0)
+    {
+      cmd = strtok(line, delim);
+      if (cmd == NULL || *cmd == '#')
+        {
+          continue;
+        }
+
+      target = strtok(NULL, delim);
+      name = strtok(NULL, delim);
+      if (strcmp(cmd, "-ln") != 0 || name == NULL ||
+          strtok(NULL, delim) != NULL)
+        {
+          fprintf(stderr, "Invalid link command in %s\n", path);
+          exit(1);
+        }
+
+      add_link(target, name);
+    }
+
+  if (!feof(stream))
+    {
+      perror(path);
+      exit(1);
+    }
+
+  free(line);
+  fclose(stream);
+}
+
+static bool link_in_dir(const struct userlink_s *link, const char *dir)
+{
+  size_t len = link->name - link->path;
+
+  if (len == 0)
+    {
+      return *dir == '\0';
+    }
+
+  return strlen(dir) == len - 1 && strncmp(link->path, dir, len - 1) == 0;
 }
 
 static void verify_directory(void)
@@ -866,7 +1001,8 @@ static inline uint32_t tgt_uint32(uint32_t a)
 }
 #endif
 
-static void gen_dirlink(const char *name, uint32_t tgtoffs, bool dirempty)
+static void gen_link(const char *name, uint32_t tgtoffs, bool dirempty,
+                     unsigned int index)
 {
   struct cromfs_node_s node;
   int namlen;
@@ -889,7 +1025,19 @@ static void gen_dirlink(const char *name, uint32_t tgtoffs, bool dirempty)
   node.cn_peer    = TGT_UINT32(dirempty ? 0 : g_offset);
   node.u.cn_link  = TGT_UINT32(tgtoffs);
 
-  dump_hexbuffer(g_tmpstream, &node, sizeof(struct cromfs_node_s));
+  if (tgtoffs == 0)
+    {
+      /* The target may appear later in the traversal. */
+
+      dump_hexbuffer(g_tmpstream, &node, sizeof(node) - sizeof(uint32_t));
+      dump_nextline(g_tmpstream);
+      fprintf(g_tmpstream, "  CROMFS_TARGET_%u,\n", index);
+    }
+  else
+    {
+      dump_hexbuffer(g_tmpstream, &node, sizeof(node));
+    }
+
   dump_hexbuffer(g_tmpstream, name, namlen);
   dump_nextline(g_tmpstream);
 
@@ -936,8 +1084,8 @@ static void gen_directory(const char *path, const char *name, mode_t mode,
    * file).
    */
 
-  gen_dirlink(".", g_diroffset, false);
-  gen_dirlink("..", g_parent_offset, result == 0);
+  gen_link(".", g_diroffset, false, 0);
+  gen_link("..", g_parent_offset, result == 0, 0);
   if (result != 0)
     {
       /* Then recurse to generate all of the nodes for the subtree */
@@ -1145,6 +1293,7 @@ static int process_direntry(const char *dirpath, const char *name,
 {
   struct stat buf;
   char *path;
+  unsigned int i;
   int ret;
 
   ret = asprintf(&path, "%s/%s", dirpath, name);
@@ -1152,6 +1301,15 @@ static int process_direntry(const char *dirpath, const char *name,
     {
       fprintf(stderr, "ERROR: asprintf() failed\n");
       exit(1);
+    }
+
+  for (i = 0; i < g_nlinks; i++)
+    {
+      if (strcmp(g_links[i].path, path + strlen(g_dirname) + 1) == 0)
+        {
+          fprintf(stderr, "Link would replace %s\n", path);
+          exit(1);
+        }
     }
 
   ret = stat(path, &buf);
@@ -1180,6 +1338,14 @@ static int process_direntry(const char *dirpath, const char *name,
     }
   else if (S_ISREG(buf.st_mode))
     {
+      for (i = 0; i < g_nlinks; i++)
+        {
+          if (strcmp(g_links[i].target, path + strlen(g_dirname) + 1) == 0)
+            {
+              g_links[i].offset = g_offset;
+            }
+        }
+
       gen_file(path, name, buf.st_mode, lastentry);
     }
   else
@@ -1197,7 +1363,24 @@ static int traverse_directory(const char *dirpath,
   DIR *dirp;
   struct dirent *direntry;
   char name[NAME_MAX + 1];
+  const char *dir = dirpath == g_dirname ? "" :
+                    dirpath + strlen(g_dirname) + 1;
+  unsigned int i;
+  unsigned int last = g_nlinks;
   int ret = 0;
+
+  for (i = 0; i < g_nlinks; i++)
+    {
+      if (link_in_dir(&g_links[i], dir))
+        {
+          if (callback == dir_notempty)
+            {
+              return 1;
+            }
+
+          last = i;
+        }
+    }
 
   /* Open the directory */
 
@@ -1233,7 +1416,8 @@ static int traverse_directory(const char *dirpath,
         {
           /* Process the directory entry */
 
-          ret = callback(dirpath, name, arg, direntry == NULL);
+          ret = callback(dirpath, name, arg,
+                         direntry == NULL && last == g_nlinks);
           if (ret != 0)
             {
               break;
@@ -1242,6 +1426,15 @@ static int traverse_directory(const char *dirpath,
     }
 
   closedir(dirp);
+  for (i = 0; i < g_nlinks; i++)
+    {
+      if (link_in_dir(&g_links[i], dir))
+        {
+          gen_link(g_links[i].name, 0, i == last, i);
+          g_links[i].emitted = true;
+        }
+    }
+
   return ret;
 }
 
@@ -1253,12 +1446,33 @@ int main(int argc, char **argv, char **envp)
 {
   struct cromfs_volume_s vol;
   char *ptr;
+  unsigned int i;
   int result;
 
   /* Verify arguments */
 
   ptr = strrchr(argv[0], '/');
   g_progname = ptr == NULL ? argv[0] : ptr + 1;
+
+  while (argc > 3)
+    {
+      if (argc >= 6 && strcmp(argv[1], "-ln") == 0)
+        {
+          add_link(argv[2], argv[3]);
+          argc -= 3;
+          argv += 3;
+        }
+      else if (argc >= 5 && strcmp(argv[1], "-f") == 0)
+        {
+          read_links(argv[2]);
+          argc -= 2;
+          argv += 2;
+        }
+      else
+        {
+          show_usage();
+        }
+    }
 
   if (argc != 3)
     {
@@ -1272,18 +1486,11 @@ int main(int argc, char **argv, char **envp)
   verify_directory();
   verify_outfile();
 
-  g_outstream = fopen(g_outname, "w");
-  if (!g_outstream)
-    {
-      fprintf(stderr, "open %s failed: %s\n", g_outname, strerror(errno));
-      exit(1);
-    }
+#ifndef USE_MKSTEMP
+  atexit(unlink_tmpfiles);
+#endif
 
   g_tmpstream = open_tmpfile();
-
-  /* Set up the initial boilerplate at the beginning of each file */
-
-  init_outfile();
 
   /* Set up some initial offsets */
 
@@ -1299,7 +1506,7 @@ int main(int argc, char **argv, char **envp)
 
   /* Generate the '.' link for the root directory (it can't have a '..') */
 
-  gen_dirlink(".", g_diroffset, result == 0);
+  gen_link(".", g_diroffset, result == 0, 0);
   if (result != 0)
     {
       /* Then traverse each entry in the directory, generating node data for
@@ -1308,6 +1515,38 @@ int main(int argc, char **argv, char **envp)
 
       traverse_directory(g_dirname, process_direntry, NULL);
     }
+
+  for (i = 0; i < g_nlinks; i++)
+    {
+      if (!g_links[i].emitted || g_links[i].offset == 0)
+        {
+          fprintf(stderr, "Unresolved link: %s -> %s\n",
+                  g_links[i].path, g_links[i].target);
+          exit(1);
+        }
+    }
+
+  g_outstream = fopen(g_outname, "w");
+  if (!g_outstream)
+    {
+      fprintf(stderr, "open %s failed: %s\n", g_outname, strerror(errno));
+      exit(1);
+    }
+
+  init_outfile();
+  for (i = 0; i < g_nlinks; i++)
+    {
+      uint32_t offset = TGT_UINT32(g_links[i].offset);
+      uint8_t *bytes = (uint8_t *)&offset;
+
+      fprintf(g_outstream, "#define CROMFS_TARGET_%u "
+              "0x%02x, 0x%02x, 0x%02x, 0x%02x\n",
+              i, bytes[0], bytes[1], bytes[2], bytes[3]);
+      free(g_links[i].target);
+      free(g_links[i].path);
+    }
+
+  free(g_links);
 
   /* Now append the volume header to output file */
 
@@ -1334,8 +1573,5 @@ int main(int argc, char **argv, char **envp)
   fprintf(g_outstream, "};\n");
 
   fclose(g_outstream);
-#ifndef USE_MKSTEMP
-  unlink_tmpfiles();
-#endif
   return 0;
 }
