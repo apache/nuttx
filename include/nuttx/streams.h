@@ -329,10 +329,16 @@ struct lib_blkoutstream_s
 #endif
 
 #ifdef CONFIG_MTD
+/* The 'mtd' member is the device the stream actually talks to: the device
+ * found at 'inode', possibly wrapped by the bad block management layer.  The
+ * wrapper is owned by the stream and released when the stream is closed.
+ */
+
 struct lib_mtdoutstream_s
 {
   struct lib_outstream_s common;
   FAR struct inode      *inode;
+  FAR struct mtd_dev_s  *mtd;
   struct mtd_geometry_s  geo;
   FAR unsigned char     *cache;
 };
@@ -341,6 +347,7 @@ struct lib_mtdsostream_s
 {
   struct lib_sostream_s  common;
   FAR struct inode      *inode;
+  FAR struct mtd_dev_s  *mtd;
   struct mtd_geometry_s  geo;
   FAR unsigned char     *cache;
 };
