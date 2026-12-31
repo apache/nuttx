@@ -4086,6 +4086,7 @@ static int fat_rename(FAR struct inode *mountpt, FAR const char *oldrelpath,
   uint16_t newindex;
   uint8_t *direntry;
   uint8_t dirstate[DIR_SIZE - DIR_ATTRIBUTES];
+  uint8_t ntres;
   int ret;
 
   /* Sanity checks */
@@ -4156,6 +4157,17 @@ static int fat_rename(FAR struct inode *mountpt, FAR const char *oldrelpath,
 
   ret = fat_finddirentry(fs, &dirinfo, newrelpath);
 
+  /* A new name that differs only in case finds the entry of the old name.
+   * That entry is about to be replaced, so the new name is still free.
+   */
+
+  if (ret == OK && !dirinfo.fd_root &&
+      dirinfo.fd_seq.ds_sector == dirseq.ds_sector &&
+      dirinfo.fd_seq.ds_offset == dirseq.ds_offset)
+    {
+      ret = -ENOENT;
+    }
+
   /* What we expect is -ENOENT mean that the full directory path was
    * followed but that the object does not exists in the terminal directory.
    */
@@ -4199,10 +4211,14 @@ static int fat_rename(FAR struct inode *mountpt, FAR const char *oldrelpath,
       goto errout_with_lock;
     }
 
-  /* Copy the unchanged information into the new short file name entry. */
+  /* Copy the unchanged information into the new short file name entry.  The
+   * lower case flags belong to the new name, so keep those.
+   */
 
   direntry = &fs->fs_buffer[dirinfo.fd_seq.ds_offset];
+  ntres    = DIR_GETNTRES(direntry);
   memcpy(&direntry[DIR_ATTRIBUTES], dirstate, DIR_SIZE - DIR_ATTRIBUTES);
+  DIR_PUTNTRES(direntry, ntres);
   fs->fs_dirty = true;
 
   /* The new short file name entry is still in the sector cache here.
