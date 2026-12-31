@@ -72,7 +72,7 @@ int setenv(FAR const char *name, FAR const char *value, int overwrite)
 
   /* Verify input parameter */
 
-  if (!name)
+  if (!name || *name == '\0' || strchr(name, '=') != NULL)
     {
       set_errno(EINVAL);
       return ERROR;
