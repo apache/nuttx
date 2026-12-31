@@ -183,7 +183,7 @@ NSH Telnet Console Configurations
 ---------------------------------
 
 When using Telnet as a remote console for NuttShell (NSH), the following settings in
-``apps/nshlib/`` govern behavior:
+``apps/nshlib/`` and ``apps/system/telnetd/`` govern behavior:
 
 .. list-table::
    :widths: 35 15 50
@@ -192,27 +192,33 @@ When using Telnet as a remote console for NuttShell (NSH), the following setting
    * - Configuration Option
      - Default
      - Description
+   * - ``CONFIG_SYSTEM_TELNETD``
+     - ``y`` [#small]_
+     - Builds the ``telnetd`` program, which NSH uses to run the service.
    * - ``CONFIG_NSH_TELNET``
-     - ``n``
-     - Enables the NSH Telnet remote console service.
-   * - ``CONFIG_NSH_TELNETD_PORT``
+     - ``y`` [#small]_
+     - Enables the NSH Telnet remote console service. Requires
+       ``CONFIG_SYSTEM_TELNETD``.
+   * - ``CONFIG_SYSTEM_TELNETD_PORT``
      - ``23``
      - TCP port on which the NSH Telnet daemon listens for incoming connections.
-   * - ``CONFIG_NSH_TELNETD_DAEMONPRIO``
+   * - ``CONFIG_SYSTEM_TELNETD_PRIORITY``
      - ``100``
      - Execution priority of the NSH Telnet listener daemon task.
-   * - ``CONFIG_NSH_TELNETD_DAEMONSTACKSIZE``
-     - ``2048``
+   * - ``CONFIG_SYSTEM_TELNETD_STACKSIZE``
+     - ``CONFIG_DEFAULT_TASK_STACKSIZE``
      - Stack size (in bytes) allocated for the NSH Telnet listener daemon task.
-   * - ``CONFIG_NSH_TELNETD_CLIENTPRIO``
+   * - ``CONFIG_SYSTEM_TELNETD_SESSION_PRIORITY``
      - ``100``
      - Execution priority of each spawned client shell session.
-   * - ``CONFIG_NSH_TELNETD_CLIENTSTACKSIZE``
-     - ``2048``
+   * - ``CONFIG_SYSTEM_TELNETD_SESSION_STACKSIZE``
+     - ``CONFIG_SYSTEM_NSH_STACKSIZE``
      - Stack size (in bytes) allocated for each spawned client shell session.
    * - ``CONFIG_NSH_TELNET_LOGIN``
      - ``n``
      - Enforces username and password authentication before granting shell access over Telnet.
+
+.. [#small] ``n`` if ``CONFIG_DEFAULT_SMALL`` is set.
 
 Recommended STDIO Tuning
 ------------------------
@@ -462,8 +468,9 @@ In your board's ``defconfig``:
 
    CONFIG_NETUTILS_NETLIB=y
    CONFIG_NETUTILS_TELNETD=y
+   CONFIG_SYSTEM_TELNETD=y
    CONFIG_NSH_TELNET=y
-   CONFIG_NSH_TELNETD_PORT=23
+   CONFIG_SYSTEM_TELNETD_PORT=23
 
 When the system boots and initializes the network interface (either statically or via
 DHCP), NSH starts the Telnet listener automatically, or you can invoke it from the serial
@@ -555,7 +562,7 @@ Troubleshooting and Best Practices
      - Verify network connectivity with ``ifconfig`` and ensure ``telnetd`` was started.
    * - Remote client disconnects immediately after connecting
      - Out of memory or stack overflow during task spawning.
-     - Increase ``CONFIG_NSH_TELNETD_CLIENTSTACKSIZE`` (or custom ``t_stacksize``) to
+     - Increase ``CONFIG_SYSTEM_TELNETD_SESSION_STACKSIZE`` (or custom ``t_stacksize``) to
        at least 2048 or 4096 bytes.
    * - Maximum clients reached
      - Concurrent connections exceed ``CONFIG_TELNET_MAXLCLIENTS``.
