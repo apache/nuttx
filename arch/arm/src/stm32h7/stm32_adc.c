@@ -96,36 +96,146 @@
 #    /* REVISIT: check accordingly to which one is configured in board.h */
 #    error "STM32H7 ADC DMA support requires CONFIG_STM32_DMA1 or CONFIG_STM32_DMA2"
 #  endif
+
+/* Select the DMA channel for each ADC.  The board logic may override these
+ * definitions in board.h.
+ */
+
+#  ifdef CONFIG_STM32_ADC1
+#    ifndef ADC1_DMA_CHAN
+#      if defined(CONFIG_STM32_DMA1)
+#        define ADC1_DMA_CHAN DMAMAP_DMA12_ADC1_0
+#      elif defined(CONFIG_STM32_DMA2)
+#        define ADC1_DMA_CHAN DMAMAP_DMA12_ADC1_1
+#      else
+#        error "No DMA channel for ADC1"
+#      endif
+#    endif
+#  endif
+
+#  ifdef CONFIG_STM32_ADC2
+#    ifndef ADC2_DMA_CHAN
+#      if defined(CONFIG_STM32_DMA1)
+#        define ADC2_DMA_CHAN DMAMAP_DMA12_ADC2_0
+#      elif defined(CONFIG_STM32_DMA2)
+#        define ADC2_DMA_CHAN DMAMAP_DMA12_ADC2_1
+#      else
+#        error "No DMA channel for ADC2"
+#      endif
+#    endif
+#  endif
+
+#  ifdef CONFIG_STM32_ADC3
+#    ifndef ADC3_DMA_CHAN
+#      if defined(CONFIG_STM32_DMA1)
+#        define ADC3_DMA_CHAN DMAMAP_DMA12_ADC3_0
+#      elif defined(CONFIG_STM32_DMA2)
+#        define ADC3_DMA_CHAN DMAMAP_DMA12_ADC3_1
+#      else
+#        error "No DMA channel for ADC3"
+#      endif
+#    endif
+#  endif
+
+/* Circular DMA buffer size in samples.  Each ADC uses its dedicated Kconfig
+ * option; the fallback keeps the legacy batch-based sizing when the option
+ * is not defined (DMA disabled for that ADC).
+ */
+
+#  ifdef CONFIG_STM32_ADC1_DMA_BUFFER_SIZE
+#    define ADC1_DMA_BUFFER_SIZE CONFIG_STM32_ADC1_DMA_BUFFER_SIZE
+#  else
+#    define ADC1_DMA_BUFFER_SIZE (CONFIG_STM32_ADC_MAX_SAMPLES * \
+                                  CONFIG_STM32_ADC1_DMA_BATCH)
+#  endif
+
+#  ifdef CONFIG_STM32_ADC2_DMA_BUFFER_SIZE
+#    define ADC2_DMA_BUFFER_SIZE CONFIG_STM32_ADC2_DMA_BUFFER_SIZE
+#  else
+#    define ADC2_DMA_BUFFER_SIZE (CONFIG_STM32_ADC_MAX_SAMPLES * \
+                                  CONFIG_STM32_ADC2_DMA_BATCH)
+#  endif
+
+#  ifdef CONFIG_STM32_ADC3_DMA_BUFFER_SIZE
+#    define ADC3_DMA_BUFFER_SIZE CONFIG_STM32_ADC3_DMA_BUFFER_SIZE
+#  else
+#    define ADC3_DMA_BUFFER_SIZE (CONFIG_STM32_ADC_MAX_SAMPLES * \
+                                  CONFIG_STM32_ADC3_DMA_BATCH)
+#  endif
 #endif
 
-#define ADC_DMA_CONTROL_WORD (DMA_CCR_MSIZE_16BITS | \
-                              DMA_CCR_PSIZE_16BITS | \
-                              DMA_CCR_MINC | \
-                              DMA_CCR_CIRC)
+/* DMA control word: circular stream, peripheral-to-memory, 16-bit data */
 
-/* DMA channels and interface values */
+#define ADC_DMA_CONTROL_WORD (DMA_SCR_MSIZE_16BITS | \
+                              DMA_SCR_PSIZE_16BITS | \
+                              DMA_SCR_MINC | \
+                              DMA_SCR_CIRC | \
+                              DMA_SCR_DIR_P2M)
 
-#define ADC_SMPR_DEFAULT    ADC_SMPR_810p5
-#define ADC_SMPR1_DEFAULT   ((ADC_SMPR_DEFAULT << ADC_SMPR1_SMP0_SHIFT) | \
-                             (ADC_SMPR_DEFAULT << ADC_SMPR1_SMP1_SHIFT) | \
-                             (ADC_SMPR_DEFAULT << ADC_SMPR1_SMP2_SHIFT) | \
-                             (ADC_SMPR_DEFAULT << ADC_SMPR1_SMP3_SHIFT) | \
-                             (ADC_SMPR_DEFAULT << ADC_SMPR1_SMP4_SHIFT) | \
-                             (ADC_SMPR_DEFAULT << ADC_SMPR1_SMP5_SHIFT) | \
-                             (ADC_SMPR_DEFAULT << ADC_SMPR1_SMP6_SHIFT) | \
-                             (ADC_SMPR_DEFAULT << ADC_SMPR1_SMP7_SHIFT) | \
-                             (ADC_SMPR_DEFAULT << ADC_SMPR1_SMP8_SHIFT) | \
-                             (ADC_SMPR_DEFAULT << ADC_SMPR1_SMP9_SHIFT))
-#define ADC_SMPR2_DEFAULT   ((ADC_SMPR_DEFAULT << ADC_SMPR2_SMP10_SHIFT) | \
-                             (ADC_SMPR_DEFAULT << ADC_SMPR2_SMP11_SHIFT) | \
-                             (ADC_SMPR_DEFAULT << ADC_SMPR2_SMP12_SHIFT) | \
-                             (ADC_SMPR_DEFAULT << ADC_SMPR2_SMP13_SHIFT) | \
-                             (ADC_SMPR_DEFAULT << ADC_SMPR2_SMP14_SHIFT) | \
-                             (ADC_SMPR_DEFAULT << ADC_SMPR2_SMP15_SHIFT) | \
-                             (ADC_SMPR_DEFAULT << ADC_SMPR2_SMP16_SHIFT) | \
-                             (ADC_SMPR_DEFAULT << ADC_SMPR2_SMP17_SHIFT) | \
-                             (ADC_SMPR_DEFAULT << ADC_SMPR2_SMP18_SHIFT) | \
-                             (ADC_SMPR_DEFAULT << ADC_SMPR2_SMP19_SHIFT))
+/* Sample time and resolution configuration */
+
+/* Sample time code applied to every channel of SMPR1/SMPR2.  The code is
+ * the hardware encoding (RM0433, ADC_SMPR1/ADC_SMPR2): 0 = 1.5 ... 7 =
+ * 810.5 ADC clock cycles.
+ */
+
+#define ADC_SMPR1_CODE(code) \
+  (((code) << ADC_SMPR1_SMP0_SHIFT) | \
+   ((code) << ADC_SMPR1_SMP1_SHIFT) | \
+   ((code) << ADC_SMPR1_SMP2_SHIFT) | \
+   ((code) << ADC_SMPR1_SMP3_SHIFT) | \
+   ((code) << ADC_SMPR1_SMP4_SHIFT) | \
+   ((code) << ADC_SMPR1_SMP5_SHIFT) | \
+   ((code) << ADC_SMPR1_SMP6_SHIFT) | \
+   ((code) << ADC_SMPR1_SMP7_SHIFT) | \
+   ((code) << ADC_SMPR1_SMP8_SHIFT) | \
+   ((code) << ADC_SMPR1_SMP9_SHIFT))
+
+#define ADC_SMPR2_CODE(code) \
+  (((code) << ADC_SMPR2_SMP10_SHIFT) | \
+   ((code) << ADC_SMPR2_SMP11_SHIFT) | \
+   ((code) << ADC_SMPR2_SMP12_SHIFT) | \
+   ((code) << ADC_SMPR2_SMP13_SHIFT) | \
+   ((code) << ADC_SMPR2_SMP14_SHIFT) | \
+   ((code) << ADC_SMPR2_SMP15_SHIFT) | \
+   ((code) << ADC_SMPR2_SMP16_SHIFT) | \
+   ((code) << ADC_SMPR2_SMP17_SHIFT) | \
+   ((code) << ADC_SMPR2_SMP18_SHIFT) | \
+   ((code) << ADC_SMPR2_SMP19_SHIFT))
+
+/* STM32H7 resolution code (Kconfig STM32_ADCx_RESOLUTION) to bits:
+ * 0 - 16 bit, 1 - 14 bit, 2 - 12 bit, 3 - 10 bit, 4 - 8 bit.  Invalid
+ * codes fall back to 16 bit (driver convention).
+ */
+
+#define ADC_RES_CODE_BITS(code) \
+  ((code) == 1 ? 14 : \
+   (code) == 2 ? 12 : \
+   (code) == 3 ? 10 : \
+   (code) == 4 ? 8 : 16)
+
+/* Startup sample time code and resolution of each ADC.  The Kconfig
+ * options (STM32_ADCx_SMPR / STM32_ADCx_RESOLUTION) set them at
+ * startup; ANIOC_STM32_ADC_SET_CONFIG changes them at runtime.
+ */
+
+#ifdef CONFIG_STM32_ADC1_SMPR
+#  define ADC1_SMPR_DEFAULT CONFIG_STM32_ADC1_SMPR
+#else
+#  define ADC1_SMPR_DEFAULT ADC_SMPR_810p5
+#endif
+
+#ifdef CONFIG_STM32_ADC2_SMPR
+#  define ADC2_SMPR_DEFAULT CONFIG_STM32_ADC2_SMPR
+#else
+#  define ADC2_SMPR_DEFAULT ADC_SMPR_810p5
+#endif
+
+#ifdef CONFIG_STM32_ADC3_SMPR
+#  define ADC3_SMPR_DEFAULT CONFIG_STM32_ADC3_SMPR
+#else
+#  define ADC3_SMPR_DEFAULT ADC_SMPR_810p5
+#endif
 
 /* The channels not in this range are internal channels for reading
  * Vbat ADC3:17, VSense (temperature) ADC3:18 and Vrefint ADC3:19
@@ -149,10 +259,23 @@ struct stm32_dev_s
   uint8_t cchannels;    /* Number of configured channels */
   uint8_t intf;         /* ADC interface number */
   uint8_t current;      /* Current ADC channel being converted */
+  uint8_t smpr;         /* Sample time code for all channels (0-7) */
+  uint8_t resolution;   /* Conversion resolution in bits (8/10/12/14/16) */
 #ifdef ADC_HAVE_DMA
-  uint8_t dmachan;      /* DMA channel needed by this ADC */
+  uint16_t dmachan;     /* DMA channel needed by this ADC (DMAMAP_*) */
   bool    hasdma;       /* True: This ADC supports DMA */
   uint16_t dmabatch;    /* Number of conversions for DMA batch */
+  bool    dma_active;   /* True: circular DMA capture is running */
+  bool    halfint;      /* True: half-buffer events are enabled */
+  uint32_t buffer_len;  /* Circular DMA buffer length in samples */
+  sem_t   dma_halfsem;  /* Counting semaphore for half-buffer events */
+
+  /* Ring of completed half indices */
+
+  uint8_t dma_half_q[16];
+  uint8_t dma_half_q_head;
+  uint8_t dma_half_q_tail;
+  uint32_t lost_halves; /* Lost/overflowed half events counter */
 #endif
 #ifdef ADC_HAVE_DFSDM
   bool    hasdfsdm;     /* True: This ADC routes its output to DFSDM */
@@ -228,6 +351,10 @@ static uint32_t adc_sqrbits(struct stm32_dev_s *priv, int first,
 static int      adc_set_ch(struct adc_dev_s *dev, uint8_t ch);
 static bool     adc_internal(struct stm32_dev_s * priv,
                              uint32_t *adc_ccr);
+static bool     adc_res_valid(uint8_t resolution);
+static uint32_t adc_res_field(uint8_t resolution);
+static int      adc_apply_config(struct stm32_dev_s *priv, uint8_t smpr,
+                                 uint8_t resolution);
 
 #ifdef ADC_HAVE_TIMER
 static void adc_timstart(struct stm32_dev_s *priv, bool enable);
@@ -237,6 +364,8 @@ static int  adc_timinit(struct stm32_dev_s *priv);
 #ifdef ADC_HAVE_DMA
 static void adc_dmaconvcallback(DMA_HANDLE handle, uint8_t isr,
                                 void *arg);
+static int  adc_dma_start(struct stm32_dev_s *priv, bool halfint);
+static void adc_dma_stop(struct stm32_dev_s *priv);
 #endif
 
 #ifdef ADC_HAVE_DFSDM
@@ -292,8 +421,7 @@ static const struct adc_ops_s g_adcops =
 #ifdef CONFIG_STM32_ADC1
 
 #ifdef ADC1_HAVE_DMA
-static uint16_t g_adc1_dmabuffer[CONFIG_STM32_ADC_MAX_SAMPLES *
-                                 CONFIG_STM32_ADC1_DMA_BATCH];
+static uint16_t g_adc1_dmabuffer[ADC1_DMA_BUFFER_SIZE];
 #endif
 
 static struct stm32_dev_s g_adcpriv1 =
@@ -304,6 +432,8 @@ static struct stm32_dev_s g_adcpriv1 =
   .base        = STM32_ADC1_BASE,
   .mbase       = STM32_ADC1_BASE,
   .initialized = false,
+  .smpr        = ADC1_SMPR_DEFAULT,
+  .resolution  = ADC_RES_CODE_BITS(CONFIG_STM32_ADC1_RESOLUTION),
 #ifdef ADC1_HAVE_TIMER
   .trigger     = CONFIG_STM32_ADC1_TIMTRIG,
   .tbase       = ADC1_TIMER_BASE,
@@ -318,6 +448,7 @@ static struct stm32_dev_s g_adcpriv1 =
   .hasdma      = true,
   .r_dmabuffer = g_adc1_dmabuffer,
   .dmabatch    = CONFIG_STM32_ADC1_DMA_BATCH,
+  .buffer_len  = ADC1_DMA_BUFFER_SIZE,
 #endif
 #ifdef ADC1_HAVE_DFSDM
   .hasdfsdm    = true,
@@ -342,8 +473,7 @@ static struct adc_dev_s g_adcdev1 =
 #ifdef CONFIG_STM32_ADC2
 
 #ifdef ADC2_HAVE_DMA
-static uint16_t g_adc2_dmabuffer[CONFIG_STM32_ADC_MAX_SAMPLES *
-                                 CONFIG_STM32_ADC2_DMA_BATCH];
+static uint16_t g_adc2_dmabuffer[ADC2_DMA_BUFFER_SIZE];
 #endif
 
 static struct stm32_dev_s g_adcpriv2 =
@@ -354,6 +484,8 @@ static struct stm32_dev_s g_adcpriv2 =
   .base        = STM32_ADC2_BASE,
   .mbase       = STM32_ADC1_BASE,
   .initialized = false,
+  .smpr        = ADC2_SMPR_DEFAULT,
+  .resolution  = ADC_RES_CODE_BITS(CONFIG_STM32_ADC2_RESOLUTION),
 #ifdef ADC2_HAVE_TIMER
   .trigger     = CONFIG_STM32_ADC2_TIMTRIG,
   .tbase       = ADC2_TIMER_BASE,
@@ -368,6 +500,7 @@ static struct stm32_dev_s g_adcpriv2 =
   .hasdma      = true,
   .r_dmabuffer = g_adc2_dmabuffer,
   .dmabatch    = CONFIG_STM32_ADC2_DMA_BATCH,
+  .buffer_len  = ADC2_DMA_BUFFER_SIZE,
 #endif
 #ifdef ADC2_HAVE_DFSDM
   .hasdfsdm    = true,
@@ -392,8 +525,7 @@ static struct adc_dev_s g_adcdev2 =
 #ifdef CONFIG_STM32_ADC3
 
 #ifdef ADC3_HAVE_DMA
-static uint16_t g_adc3_dmabuffer[CONFIG_STM32_ADC_MAX_SAMPLES *
-                                 CONFIG_STM32_ADC3_DMA_BATCH];
+static uint16_t g_adc3_dmabuffer[ADC3_DMA_BUFFER_SIZE];
 #endif
 
 static struct stm32_dev_s g_adcpriv3 =
@@ -404,6 +536,8 @@ static struct stm32_dev_s g_adcpriv3 =
   .base        = STM32_ADC3_BASE,
   .mbase       = STM32_ADC3_BASE,
   .initialized = false,
+  .smpr        = ADC3_SMPR_DEFAULT,
+  .resolution  = ADC_RES_CODE_BITS(CONFIG_STM32_ADC3_RESOLUTION),
 #ifdef ADC3_HAVE_TIMER
   .trigger     = CONFIG_STM32_ADC3_TIMTRIG,
   .tbase       = ADC3_TIMER_BASE,
@@ -418,6 +552,7 @@ static struct stm32_dev_s g_adcpriv3 =
   .hasdma      = true,
   .r_dmabuffer = g_adc3_dmabuffer,
   .dmabatch    = CONFIG_STM32_ADC3_DMA_BATCH,
+  .buffer_len  = ADC3_DMA_BUFFER_SIZE,
 #endif
 #ifdef ADC3_HAVE_DFSDM
   .hasdfsdm    = true,
@@ -1083,9 +1218,17 @@ static int adc_timinit(struct stm32_dev_s *priv)
 
   tim_modifyreg(priv, STM32_GTIM_CR1_OFFSET, 0, GTIM_CR1_ARPE);
 
-  /* Enable the timer counter */
+  /* Enable the timer counter.  With circular DMA capture configured, the
+   * counter is started later by ANIOC_STM32_ADC_DMA_START so that no
+   * conversion is triggered before the DMA stream is ready.
+   */
 
-  adc_timstart(priv, true);
+#ifdef ADC_HAVE_DMA
+  if (!priv->hasdma)
+#endif
+    {
+      adc_timstart(priv, true);
+    }
 
   tim_dumpregs(priv, "After starting timers");
 
@@ -1342,6 +1485,134 @@ static void adc_reset(struct adc_dev_s *dev)
 }
 
 /****************************************************************************
+ * Name: adc_res_valid
+ *
+ * Description:
+ *   Check whether a resolution in bits is supported by the ADC (RM0433,
+ *   ADC_CFGR RES[2:0]: 16/14/12/10/8 bit).
+ *
+ * Input Parameters:
+ *   resolution - Resolution in bits to check
+ *
+ * Returned Value:
+ *   True if the resolution is supported; false otherwise.
+ *
+ ****************************************************************************/
+
+static bool adc_res_valid(uint8_t resolution)
+{
+  switch (resolution)
+    {
+      case 8:
+      case 10:
+      case 12:
+      case 14:
+      case 16:
+        return true;
+
+      default:
+        return false;
+    }
+}
+
+/****************************************************************************
+ * Name: adc_res_field
+ *
+ * Description:
+ *   Encode a resolution in bits into the ADC_CFGR RES field.  The 8-bit
+ *   encoding differs between device revisions (RM0433, ADC_CFGR RES[2:0]):
+ *   rev V uses 111 and rev Y uses 100; the revision is read from
+ *   DBGMCU_IDCODE at runtime.  For 14/12 bit the rev Y encoding (001/010)
+ *   is used: on rev V devices this selects the standard mode (not power
+ *   optimized), which is functionally equivalent.
+ *
+ * Input Parameters:
+ *   resolution - Resolution in bits (validated by adc_res_valid())
+ *
+ * Returned Value:
+ *   The RES field value; ADC_CFGR_RES_16BIT for an invalid input.
+ *
+ ****************************************************************************/
+
+static uint32_t adc_res_field(uint8_t resolution)
+{
+  switch (resolution)
+    {
+      case 16:
+        return ADC_CFGR_RES_16BIT;
+
+      case 14:
+        return ADC_CFGR_RES_14BIT;
+
+      case 12:
+        return ADC_CFGR_RES_12BIT;
+
+      case 10:
+        return ADC_CFGR_RES_10BIT;
+
+      case 8:
+        if ((getreg32(STM32_DEBUGMCU_BASE) & DBGMCU_IDCODE_REVID_MASK) ==
+            STM32_IDCODE_REVID_V)
+          {
+            return 7 << ADC_CFGR_RES_SHIFT;
+          }
+
+        return 4 << ADC_CFGR_RES_SHIFT;
+
+      default:
+        return ADC_CFGR_RES_16BIT;
+    }
+}
+
+/****************************************************************************
+ * Name: adc_apply_config
+ *
+ * Description:
+ *   Apply the sample time code to SMPR1/SMPR2 (all channels) and the
+ *   resolution to ADC_CFGR RES.  RM0433 allows writing these registers
+ *   only when no conversion is armed or running (ADSTART = 0 and
+ *   JADSTART = 0); the caller must guarantee the quiescent state.
+ *
+ * Input Parameters:
+ *   priv       - A reference to the ADC block status
+ *   smpr       - Sample time code (0-7) applied to every channel
+ *   resolution - Conversion resolution in bits (8/10/12/14/16)
+ *
+ * Returned Value:
+ *   Zero on success; a negated errno value on failure.
+ *
+ ****************************************************************************/
+
+static int adc_apply_config(struct stm32_dev_s *priv, uint8_t smpr,
+                            uint8_t resolution)
+{
+  if (smpr > ADC_SMPR_810p5 || !adc_res_valid(resolution))
+    {
+      return -EINVAL;
+    }
+
+  /* RM0433: SMPR and CFGR RES may only be written when ADSTART = 0 and
+   * JADSTART = 0 (no conversion armed or running).
+   */
+
+  if ((adc_getreg(priv, STM32_ADC_CR_OFFSET) &
+       (ADC_CR_ADSTART | ADC_CR_JADSTART)) != 0)
+    {
+      return -EBUSY;
+    }
+
+  priv->smpr       = smpr;
+  priv->resolution = resolution;
+
+  adc_putreg(priv, STM32_ADC_SMPR1_OFFSET, ADC_SMPR1_CODE(smpr));
+  adc_putreg(priv, STM32_ADC_SMPR2_OFFSET, ADC_SMPR2_CODE(smpr));
+  adc_modifyreg(priv, STM32_ADC_CFGR_OFFSET, ADC_CFGR_RES_MASK,
+                adc_res_field(resolution));
+
+  return OK;
+}
+
+/****************************************************************************
  * Name: adc_setup
  *
  * Description:
@@ -1392,24 +1663,43 @@ static int adc_setup(struct adc_dev_s *dev)
       adc_reset(dev);
     }
 
+  /* Validate the startup configuration values (Kconfig defaults) */
+
+  if (priv->smpr > ADC_SMPR_810p5)
+    {
+      awarn("WARNING: invalid SMPR code %u, using %d\n",
+            (unsigned)priv->smpr, (int)ADC_SMPR_810p5);
+      priv->smpr = ADC_SMPR_810p5;
+    }
+
+  if (!adc_res_valid(priv->resolution))
+    {
+      awarn("WARNING: invalid resolution %u bits, using 16\n",
+            (unsigned)priv->resolution);
+      priv->resolution = 16;
+    }
+
   /* Initialize the same sample time for each ADC.
    * During sample cycles channel selection bits must remain unchanged.
    */
 
-  adc_putreg(priv, STM32_ADC_SMPR1_OFFSET, ADC_SMPR1_DEFAULT);
-  adc_putreg(priv, STM32_ADC_SMPR2_OFFSET, ADC_SMPR2_DEFAULT);
+  adc_putreg(priv, STM32_ADC_SMPR1_OFFSET, ADC_SMPR1_CODE(priv->smpr));
+  adc_putreg(priv, STM32_ADC_SMPR2_OFFSET, ADC_SMPR2_CODE(priv->smpr));
 
   /* Set the resolution of the conversion. */
 
   clrbits = ADC_CFGR_RES_MASK | ADC_CFGR_DMNGT_MASK;
-  setbits = ADC_CFGR_RES_16BIT;
+  setbits = adc_res_field(priv->resolution);
 
 #ifdef ADC_HAVE_DMA
   if (priv->hasdma)
     {
-      /* Enable One shot DMA */
+      /* Enable circular DMA mode: the ADC generates a DMA request for
+       * every conversion and the circular stream wraps around the whole
+       * buffer (RM0433, DMNGT=11).
+       */
 
-      setbits |= ADC_CFGR_DMNGT_DMA_ONESHOT;
+      setbits |= ADC_CFGR_DMNGT_DMA_CIR;
     }
 #endif
 
@@ -1465,7 +1755,9 @@ static int adc_setup(struct adc_dev_s *dev)
 
 #ifdef ADC_HAVE_DMA
 
-  /* Enable DMA */
+  /* Allocate the DMA channel.  The circular capture itself is started
+   * later by ANIOC_STM32_ADC_DMA_START (zero-copy API).
+   */
 
   if (priv->hasdma)
     {
@@ -1478,14 +1770,21 @@ static int adc_setup(struct adc_dev_s *dev)
         }
 
       priv->dma = stm32_dmachannel(priv->dmachan);
+      if (priv->dma == NULL)
+        {
+          aerr("ERROR: Failed to allocate DMA channel\n");
+          leave_critical_section(flags);
+          return -EINVAL;
+        }
 
-      stm32_dmasetup(priv->dma,
-                     priv->base + STM32_ADC_DR_OFFSET,
-                     (uint32_t)priv->r_dmabuffer,
-                     priv->rnchannels * priv->dmabatch,
-                     ADC_DMA_CONTROL_WORD);
+      /* Initialize the half-event queue and semaphore */
 
-      stm32_dmastart(priv->dma, adc_dmaconvcallback, dev, false);
+      priv->dma_active     = false;
+      priv->halfint        = false;
+      priv->lost_halves    = 0;
+      nxsem_init(&priv->dma_halfsem, 0, 0);
+      priv->dma_half_q_head = 0;
+      priv->dma_half_q_tail = 0;
     }
 
 #endif
@@ -1516,7 +1815,17 @@ static int adc_setup(struct adc_dev_s *dev)
           aerr("ERROR: adc_timinit failed: %d\n", ret);
         }
 
-      adc_startconv(priv, ret < 0 ? false : true);
+      /* With circular DMA capture configured, the trigger timer and the
+       * regular group are armed later by ANIOC_STM32_ADC_DMA_START so that
+       * no conversion runs before the DMA stream is ready.
+       */
+
+#ifdef ADC_HAVE_DMA
+      if (!priv->hasdma)
+#endif
+        {
+          adc_startconv(priv, ret < 0 ? false : true);
+        }
     }
 #endif
 
@@ -1563,6 +1872,23 @@ static void adc_shutdown(struct adc_dev_s *dev)
 {
   struct stm32_dev_s *priv = (struct stm32_dev_s *)dev->ad_priv;
 
+#ifdef ADC_HAVE_DMA
+  /* Stop the circular DMA capture and release the resources */
+
+  if (priv->hasdma)
+    {
+      adc_dma_stop(priv);
+
+      if (priv->dma != NULL)
+        {
+          stm32_dmafree(priv->dma);
+          priv->dma = NULL;
+        }
+
+      nxsem_destroy(&priv->dma_halfsem);
+    }
+#endif
+
   /* Stop the ADC */
 
   adc_startconv(priv, false);
@@ -1597,6 +1923,18 @@ static void adc_rxint(struct adc_dev_s *dev, bool enable)
   uint32_t regval;
 
   ainfo("intf: %d enable: %d\n", priv->intf, enable ? 1 : 0);
+
+#ifdef ADC_HAVE_DMA
+  if (priv->hasdma)
+    {
+      /* Circular DMA capture delivers data through the DMA buffer and
+       * ANIOC_STM32_ADC_DMA_GET_EVENT.  Per-conversion interrupts would
+       * fire at the sampling rate and are not used in this mode.
+       */
+
+      return;
+    }
+#endif
 
   regval = adc_getreg(priv, STM32_ADC_IER_OFFSET);
   if (enable)
@@ -1962,6 +2300,26 @@ static int adc_ioctl(struct adc_dev_s *dev, int cmd, unsigned long arg)
         }
         break;
 
+      case ANIOC_STM32_ADC_SET_CONFIG:
+        {
+          struct adc_stm32_config_s *req = (struct adc_stm32_config_s *)arg;
+
+#         ifdef ADC_HAVE_DMA
+          if (priv->dma_active)
+            {
+              /* Sample time and resolution must not change while a
+               * capture is running.
+               */
+
+              ret = -EBUSY;
+              break;
+            }
+#         endif
+
+          ret = adc_apply_config(priv, req->smpr, req->resolution);
+        }
+        break;
+
       case ANIOC_WDOG_UPPER: /* Set watchdog upper threshold */
         {
           regval = adc_getreg(priv, STM32_ADC_LTR1_OFFSET);
@@ -2009,6 +2367,80 @@ static int adc_ioctl(struct adc_dev_s *dev, int cmd, unsigned long arg)
           adc_wdog_enable(priv);
         }
         break;
+
+#ifdef ADC_HAVE_DMA
+      case ANIOC_STM32_ADC_DMA_START:
+        {
+          struct adc_stm32_dma_start_s *req =
+            (struct adc_stm32_dma_start_s *)arg;
+
+          ret = adc_dma_start(priv, req->halfint);
+        }
+        break;
+
+      case ANIOC_STM32_ADC_DMA_STOP:
+        adc_dma_stop(priv);
+        ret = OK;
+        break;
+
+      case ANIOC_STM32_ADC_DMA_GET_EVENT:
+        {
+          struct adc_stm32_dma_event_s *req =
+            (struct adc_stm32_dma_event_s *)arg;
+          uint32_t half_len = priv->buffer_len / 2;
+          FAR uint16_t *buf;
+
+          ret = nxsem_wait(&priv->dma_halfsem);
+          if (ret == OK)
+            {
+              uint8_t h = priv->dma_half_q[priv->dma_half_q_tail];
+
+              priv->dma_half_q_tail =
+                (priv->dma_half_q_tail + 1) & 15;
+
+              buf = priv->r_dmabuffer + h * half_len;
+
+              /* Invalidate the D-cache for this half before handing the
+               * pointer to the application: the DMA wrote it behind the
+               * cache.
+               */
+
+#             ifdef CONFIG_ARMV7M_DCACHE
+              up_invalidate_dcache((uintptr_t)buf,
+                                   (uintptr_t)buf +
+                                   half_len * sizeof(uint16_t));
+#             endif
+
+              req->half   = h;
+              req->buffer = buf;
+            }
+        }
+        break;
+
+      case ANIOC_STM32_ADC_INFO:
+        {
+          struct adc_stm32_info_s *info = (struct adc_stm32_info_s *)arg;
+
+          /* The actual resolution and sample time programmed into the
+           * ADC (CFGR RES / SMPR1-SMPR2)
+           */
+
+          info->sample_bits         = priv->resolution;
+          info->smpr                = priv->smpr;
+          info->dma_enabled         = priv->dma_active;
+          info->halfint_enabled     = priv->halfint;
+          info->dma_buffer_size     = priv->buffer_len;
+#         ifdef ADC_HAVE_TIMER
+          info->dma_timer_frequency = priv->freq;
+#         else
+          info->dma_timer_frequency = 0;
+#         endif
+          info->lost_halves         = priv->lost_halves;
+          info->dma_buffer          = priv->r_dmabuffer;
+          ret = OK;
+        }
+        break;
+#endif
 
       default:
         aerr("ERROR: Unknown cmd: %d\n", cmd);
@@ -2222,55 +2654,184 @@ static int adc3_interrupt(int irq, void *context, void *arg)
 }
 #endif
 
+#ifdef ADC_HAVE_DMA
+/****************************************************************************
+ * Name: adc_dma_start
+ *
+ * Description:
+ *   Start the circular DMA capture.  The DMA stream is configured for
+ *   circular peripheral-to-memory transfers from ADC_DR into the static
+ *   buffer; then the regular group is armed and the trigger timer is
+ *   started so that every timer TRGO event produces one conversion.
+ *
+ * Input Parameters:
+ *   priv    - A reference to the ADC block status
+ *   halfint - True: queue half-buffer events (stream mode)
+ *
+ * Returned Value:
+ *   Zero on success; a negated errno value on failure.
+ *
+ ****************************************************************************/
+
+static int adc_dma_start(struct stm32_dev_s *priv, bool halfint)
+{
+  struct stm32_dma_config_s dmacfg;
+
+  if (!priv->hasdma || priv->dma == NULL)
+    {
+      return -EINVAL;
+    }
+
+  if (priv->dma_active)
+    {
+      return -EBUSY;
+    }
+
+  /* Reset the half-event queue */
+
+  priv->dma_half_q_head = 0;
+  priv->dma_half_q_tail = 0;
+  priv->lost_halves     = 0;
+  priv->halfint         = halfint;
+
+  /* Configure the circular stream: ADC_DR -> buffer */
+
+  dmacfg.paddr = priv->base + STM32_ADC_DR_OFFSET;
+  dmacfg.maddr = (uint32_t)priv->r_dmabuffer;
+  dmacfg.ndata = priv->buffer_len;
+  dmacfg.cfg1  = ADC_DMA_CONTROL_WORD;
+  dmacfg.cfg2  = 0;
+  stm32_dmasetup(priv->dma, &dmacfg);
+
+  /* Start the stream.  In circular mode the transfer-complete interrupt
+   * always fires on buffer wrap and the half-transfer interrupt fires
+   * when halfint is set.
+   */
+
+  stm32_dmastart(priv->dma, adc_dmaconvcallback, priv, halfint);
+
+  /* Arm the regular group: ADSTART must be set before the external
+   * trigger events arrive (RM0433).
+   */
+
+  adc_startconv(priv, true);
+
+# ifdef ADC_HAVE_TIMER
+  if (priv->tbase != 0)
+    {
+      adc_timstart(priv, true);
+    }
+# endif
+
+  priv->dma_active = true;
+  return OK;
+}
+
+/****************************************************************************
+ * Name: adc_dma_stop
+ *
+ * Description:
+ *   Stop the circular DMA capture.
+ *
+ * Input Parameters:
+ *   priv - A reference to the ADC block status
+ *
+ * Returned Value:
+ *   None
+ *
+ ****************************************************************************/
+
+static void adc_dma_stop(struct stm32_dev_s *priv)
+{
+  if (!priv->dma_active)
+    {
+      return;
+    }
+
+# ifdef ADC_HAVE_TIMER
+
+  /* Stop the trigger timer first so that no new conversion is started */
+
+  if (priv->tbase != 0)
+    {
+      adc_timstart(priv, false);
+    }
+# endif
+
+  stm32_dmastop(priv->dma);
+
+  /* Disarm the regular group: RM0433 allows rewriting SMPR/CFGR RES
+   * only when ADSTART = 0, so the safe configuration window must
+   * exist after the capture stopped.  ADSTP takes effect when the
+   * running conversion completes; wait for ADSTART to clear (same
+   * pattern as in the overrun handler).
+   */
+
+  adc_startconv(priv, false);
+  while ((adc_getreg(priv, STM32_ADC_CR_OFFSET) & ADC_CR_ADSTART) != 0);
+
+  priv->dma_active = false;
+  priv->halfint    = false;
+}
+
 /****************************************************************************
  * Name: adc_dmaconvcallback
  *
  * Description:
- *   Callback for DMA.  Called from the DMA transfer complete interrupt after
- *   all channels have been converted and transferred with DMA.
+ *   Callback for the circular DMA stream.  Called from the DMA interrupt
+ *   on buffer wrap (transfer complete) and, when halfint is set, on half
+ *   transfer.  Each event queues the index of the completed half for
+ *   ANIOC_STM32_ADC_DMA_GET_EVENT; overflowed events are counted as lost.
  *
  * Input Parameters:
  *
  *   handle - handle to DMA
- *   isr -
- *   arg - adc device
+ *   isr    - stream interrupt status bits (DMA_STREAM_*_BIT)
+ *   arg    - ADC block status (struct stm32_dev_s *)
  *
  * Returned Value:
+ *   None
  *
  ****************************************************************************/
 
-#ifdef ADC_HAVE_DMA
 static void adc_dmaconvcallback(DMA_HANDLE handle, uint8_t isr,
                                 void *arg)
 {
-  struct adc_dev_s   *dev  = (struct adc_dev_s *)arg;
-  struct stm32_dev_s *priv = (struct stm32_dev_s *)dev->ad_priv;
-  int i;
+  struct stm32_dev_s *priv = (struct stm32_dev_s *)arg;
 
-  /* Verify that the upper-half driver has bound its callback functions */
-
-  if (priv->cb != NULL)
+  if (isr & DMA_STREAM_TEIF_BIT)
     {
-      DEBUGASSERT(priv->cb->au_receive != NULL);
+      /* Transfer error: count the half as lost */
 
-      for (i = 0; i < priv->rnchannels * priv->dmabatch; i++)
-        {
-          priv->cb->au_receive(dev, priv->r_chanlist[priv->current],
-                               priv->r_dmabuffer[i]);
-          priv->current++;
-          if (priv->current >= priv->rnchannels)
-            {
-              /* Restart the conversion sequence from the beginning */
-
-              priv->current = 0;
-            }
-        }
+      priv->lost_halves++;
+      return;
     }
 
-  /* Restart DMA for the next conversion series */
+  if (!priv->halfint)
+    {
+      /* Circular mode over the whole buffer: no half events are queued */
 
-  adc_modifyreg(priv, STM32_ADC_CFGR_OFFSET, ADC_CFGR_DMAEN, 0);
-  adc_modifyreg(priv, STM32_ADC_CFGR_OFFSET, 0, ADC_CFGR_DMAEN);
+      return;
+    }
+
+  {
+    uint8_t h    = (isr & DMA_STREAM_HTIF_BIT) ? 0 : 1;
+    uint8_t head = priv->dma_half_q_head;
+    uint8_t next = (head + 1) & 15;
+
+    if (next == priv->dma_half_q_tail)
+      {
+        /* Queue overflow: drop the event and count it as lost */
+
+        priv->lost_halves++;
+      }
+    else
+      {
+        priv->dma_half_q[head] = h;
+        priv->dma_half_q_head  = next;
+        nxsem_post(&priv->dma_halfsem);
+      }
+  }
 }
 #endif
 

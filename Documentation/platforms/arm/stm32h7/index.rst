@@ -212,6 +212,15 @@ looks like this:
    CONFIG_PTP_CLOCK=y
    CONFIG_CLOCK_ADJTIME=y
 
+Driver Documentation
+====================
+
+.. toctree::
+   :glob:
+   :maxdepth: 1
+
+   docs/*
+
 Supported Boards
 ================
 

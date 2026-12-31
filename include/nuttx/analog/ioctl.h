@@ -130,10 +130,15 @@
 #define AN_ADS7828_FIRST (AN_LMP92001_FIRST + AN_LMP92001_NCMDS)
 #define AN_ADS7828_NCMDS 6
 
-/* See arch/arm/src/stm32l4/stm32l4_adc.h */
+/* See arch/arm/include/stm32h7/stm32h7_adc.h (STM32H7) and
+ * arch/arm/src/stm32l4/stm32l4_adc.h (STM32L4 +0/+1).
+ *
+ * Arch chip headers (arch/<arch>/include/<chip>/) are available to
+ * applications as <arch/chip/...>, e.g. <arch/chip/stm32h7_adc.h>.
+ */
 
 #define AN_STM32_FIRST (AN_ADS7828_FIRST + AN_ADS7828_NCMDS)
-#define AN_STM32_NCMDS 2
+#define AN_STM32_NCMDS 7
 
 /* See include/nuttx/analog/max1161x.h */
 
