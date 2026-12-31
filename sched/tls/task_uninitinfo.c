@@ -232,6 +232,13 @@ void task_uninit_info(FAR struct task_group_s *group)
     }
 #endif
 
+#ifdef CONFIG_NETDB_NETWORKFILE
+  if (info->ta_network != NULL)
+    {
+      group_free(group, info->ta_network);
+    }
+#endif
+
 #ifdef CONFIG_CRYPTO
   if (info->ta_passwd_buf != NULL)
     {

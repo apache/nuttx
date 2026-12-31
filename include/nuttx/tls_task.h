@@ -243,6 +243,9 @@ struct task_info_s
   struct servent        ta_servent;
   struct protoent       ta_protoent;
   int                   ta_servindex;  /* The next entry of getservent() */
+#  ifdef CONFIG_NETDB_NETWORKFILE
+  FAR struct netdb_network_s *ta_network;
+#  endif
 #  ifdef CONFIG_NETDB_HOSTFILE
   FAR FILE             *ta_hoststream; /* The hosts file of gethostent() */
 #  endif
