@@ -2146,6 +2146,15 @@ static int inet_socketpair(FAR struct socket *psocks[2])
   if (psocks[0]->s_type == SOCK_STREAM)
     {
       FAR struct socket_conn_s *conn = psocks[1]->s_conn;
+      int flags;
+
+      /* The non-blocking status of the replacement socket must be
+       * determined before psocks[1] is closed: closing the placeholder
+       * socket releases its connection structure back to the TCP
+       * connection pool.
+       */
+
+      flags = conn->s_flags & _SF_NONBLOCK ? SOCK_NONBLOCK : 0;
 
       ret = psock_listen(pserver, 2);
       if (ret < 0)
@@ -2165,8 +2174,7 @@ static int inet_socketpair(FAR struct socket *psocks[2])
 
       psock_close(psocks[1]);
 
-      ret = psock_accept(pserver, &addr[1].addr, &len, psocks[1],
-                         conn->s_flags & _SF_NONBLOCK ? SOCK_NONBLOCK : 0);
+      ret = psock_accept(pserver, &addr[1].addr, &len, psocks[1], flags);
     }
 #endif /* CONFIG_NET_TCP */
 
