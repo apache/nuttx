@@ -176,17 +176,14 @@ You can enable SMP for ostest configuration by enabling:
 
 .. code-block:: bash
 
-    Add:     CONFIG_SPINLOCK=y
     Add:     CONFIG_SMP=y
     Add:     CONFIG_NCPUS=2
-    Add:     CONFIG_SMP_IDLETHREAD_STACKSIZE=2048
 
 You also must enable near-realtime-performance otherwise even long timeouts will expire before a CPU thread even has a chance to execute.
 
 .. code-block:: bash
 
-    Remove:  # CONFIG_SIM_WALLTIME is not set
-    Add:     CONFIG_SIM_WALLTIME=y
+    Add:     CONFIG_SIM_WALLTIME_SIGNAL=y
 
 And you can enable some additional debug output with:
 
