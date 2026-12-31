@@ -877,6 +877,7 @@ static int sst26_ioctl(FAR struct mtd_dev_s *dev, int cmd, unsigned long arg)
         {
           FAR struct mtd_geometry_s *geo =
             (FAR struct mtd_geometry_s *)((uintptr_t)arg);
+
           if (geo != NULL)
             {
               memset(geo, 0, sizeof(*geo));
@@ -907,6 +908,7 @@ static int sst26_ioctl(FAR struct mtd_dev_s *dev, int cmd, unsigned long arg)
         {
           FAR struct partition_info_s *info =
             (FAR struct partition_info_s *)arg;
+
           if (info != NULL)
             {
               info->numsectors  = priv->nsectors *
@@ -921,11 +923,11 @@ static int sst26_ioctl(FAR struct mtd_dev_s *dev, int cmd, unsigned long arg)
 
       case MTDIOC_BULKERASE:
         {
-            /* Erase the entire device */
+          /* Erase the entire device */
 
-            sst26_lock(priv->dev);
-            ret = sst26_chiperase(priv);
-            sst26_unlock(priv->dev);
+          sst26_lock(priv->dev);
+          ret = sst26_chiperase(priv);
+          sst26_unlock(priv->dev);
         }
         break;
 

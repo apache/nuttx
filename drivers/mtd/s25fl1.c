@@ -838,7 +838,7 @@ static bool s25fl1_isprotected(FAR struct s25fl1_dev_s *priv, uint8_t status,
       case 7:
         return true;
 
-       default:
+      default:
         protsize <<= (protsize << (bp - 1));
         break;
     }
@@ -1176,6 +1176,7 @@ static void s25fl1_erase_cache(FAR struct s25fl1_dev_s *priv, off_t sector)
     {
       off_t esectno  = sector >>
                        (priv->sectorshift - S25FL1_SECTOR512_SHIFT);
+
       finfo("sector: %ld esectno: %d\n", sector, esectno);
 
       DEBUGVERIFY(s25fl1_erase_sector(priv, esectno));
@@ -1221,6 +1222,7 @@ static int s25fl1_write_cache(FAR struct s25fl1_dev_s *priv,
         {
           off_t esectno  = sector >>
                           (priv->sectorshift - S25FL1_SECTOR512_SHIFT);
+
           finfo("sector: %ld esectno: %d\n", sector, esectno);
 
           ret = s25fl1_erase_sector(priv, esectno);
@@ -1457,6 +1459,7 @@ static int s25fl1_ioctl(FAR struct mtd_dev_s *dev,
         {
           FAR struct partition_info_s *info =
             (FAR struct partition_info_s *)arg;
+
           if (info != NULL)
             {
 #ifdef CONFIG_S25FL1_SECTOR512
@@ -1508,6 +1511,7 @@ static int s25fl1_ioctl(FAR struct mtd_dev_s *dev,
       case MTDIOC_ERASESTATE:
         {
           FAR uint8_t *result = (FAR uint8_t *)arg;
+
           *result = S25FL1_ERASED_STATE;
 
           ret = OK;

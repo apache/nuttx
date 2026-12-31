@@ -377,64 +377,64 @@ static inline int at45db_rdid(FAR struct at45db_dev_s *priv)
       capacity = devid[1] & AT45DB_DEVID1_CAPMSK;
       switch (capacity)
         {
-        case AT45DB_DEVID1_1MBIT:
+          case AT45DB_DEVID1_1MBIT:
 
-          /* Save the FLASH geometry for the 16Mbit AT45DB011 */
+            /* Save the FLASH geometry for the 16Mbit AT45DB011 */
 
-          priv->pageshift   = 8;    /* Page size = 256 bytes */
-          priv->npages      = 512;  /* 512 pages */
-          return OK;
+            priv->pageshift   = 8;    /* Page size = 256 bytes */
+            priv->npages      = 512;  /* 512 pages */
+            return OK;
 
-        case AT45DB_DEVID1_2MBIT:
+          case AT45DB_DEVID1_2MBIT:
 
-          /* Save the FLASH geometry for the 16Mbit AT45DB021 */
+            /* Save the FLASH geometry for the 16Mbit AT45DB021 */
 
-          priv->pageshift   = 8;    /* Page size = 256/264 bytes */
-          priv->npages      = 1024; /* 1024 pages */
-          return OK;
+            priv->pageshift   = 8;    /* Page size = 256/264 bytes */
+            priv->npages      = 1024; /* 1024 pages */
+            return OK;
 
-        case AT45DB_DEVID1_4MBIT:
+          case AT45DB_DEVID1_4MBIT:
 
-          /* Save the FLASH geometry for the 16Mbit AT45DB041 */
+            /* Save the FLASH geometry for the 16Mbit AT45DB041 */
 
-          priv->pageshift   = 8;    /* Page size = 256/264 bytes */
-          priv->npages      = 2048; /* 2048 pages */
-          return OK;
+            priv->pageshift   = 8;    /* Page size = 256/264 bytes */
+            priv->npages      = 2048; /* 2048 pages */
+            return OK;
 
-        case AT45DB_DEVID1_8MBIT:
+          case AT45DB_DEVID1_8MBIT:
 
-          /* Save the FLASH geometry for the 16Mbit AT45DB081 */
+            /* Save the FLASH geometry for the 16Mbit AT45DB081 */
 
-          priv->pageshift   = 8;    /* Page size = 256/264 bytes */
-          priv->npages      = 4096; /* 4096 pages */
-          return OK;
+            priv->pageshift   = 8;    /* Page size = 256/264 bytes */
+            priv->npages      = 4096; /* 4096 pages */
+            return OK;
 
-        case AT45DB_DEVID1_16MBIT:
+          case AT45DB_DEVID1_16MBIT:
 
-          /* Save the FLASH geometry for the 16Mbit AT45DB161 */
+            /* Save the FLASH geometry for the 16Mbit AT45DB161 */
 
-          priv->pageshift   = 9;    /* Page size = 512/528 bytes */
-          priv->npages      = 4096; /* 4096 pages */
-          return OK;
+            priv->pageshift   = 9;    /* Page size = 512/528 bytes */
+            priv->npages      = 4096; /* 4096 pages */
+            return OK;
 
-        case AT45DB_DEVID1_32MBIT:
+          case AT45DB_DEVID1_32MBIT:
 
-          /* Save the FLASH geometry for the 16Mbit AT45DB321 */
+            /* Save the FLASH geometry for the 16Mbit AT45DB321 */
 
-          priv->pageshift   = 9;    /* Page size = 512/528 bytes */
-          priv->npages      = 8192; /* 8192 pages */
-          return OK;
+            priv->pageshift   = 9;    /* Page size = 512/528 bytes */
+            priv->npages      = 8192; /* 8192 pages */
+            return OK;
 
-        case AT45DB_DEVID1_64MBIT:
+          case AT45DB_DEVID1_64MBIT:
 
-          /* Save the FLASH geometry for the 16Mbit AT45DB321 */
+            /* Save the FLASH geometry for the 16Mbit AT45DB321 */
 
-          priv->pageshift   = 10;   /* Page size = 1024/1056 bytes */
-          priv->npages      = 8192; /* 8192 pages */
-          return OK;
+            priv->pageshift   = 10;   /* Page size = 1024/1056 bytes */
+            priv->npages      = 8192; /* 8192 pages */
+            return OK;
 
-        default:
-          return -ENODEV;
+          default:
+            return -ENODEV;
         }
     }
 
@@ -800,6 +800,7 @@ static int at45db_ioctl(FAR struct mtd_dev_s *mtd,
         {
           FAR struct mtd_geometry_s *geo =
                     (FAR struct mtd_geometry_s *)((uintptr_t)arg);
+
           if (geo)
             {
               memset(geo, 0, sizeof(*geo));
@@ -830,6 +831,7 @@ static int at45db_ioctl(FAR struct mtd_dev_s *mtd,
         {
           FAR struct partition_info_s *info =
             (FAR struct partition_info_s *)arg;
+
           if (info != NULL)
             {
               info->numsectors  = priv->npages;

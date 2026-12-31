@@ -843,6 +843,7 @@ static void mx25l_cacheerase(FAR struct mx25l_dev_s *priv, off_t sector)
   if (!IS_ERASED(priv))
     {
       off_t esectno  = sector >> (priv->sectorshift - MX25L_SECTOR512_SHIFT);
+
       mxlinfo("sector: %ld esectno: %d\n", sector, esectno);
 
       mx25l_sectorerase(priv, esectno);
@@ -887,6 +888,7 @@ static void mx25l_cachewrite(FAR struct mx25l_dev_s *priv,
         {
           off_t esectno  =
                 sector >> (priv->sectorshift - MX25L_SECTOR512_SHIFT);
+
           mxlinfo("sector: %ld esectno: %d\n", sector, esectno);
 
           mx25l_sectorerase(priv, esectno);
@@ -1053,6 +1055,7 @@ static int mx25l_ioctl(FAR struct mtd_dev_s *dev, int cmd, unsigned long arg)
         {
           FAR struct mtd_geometry_s *geo =
             (FAR struct mtd_geometry_s *)((uintptr_t)arg);
+
           if (geo)
             {
               memset(geo, 0, sizeof(*geo));
@@ -1089,6 +1092,7 @@ static int mx25l_ioctl(FAR struct mtd_dev_s *dev, int cmd, unsigned long arg)
         {
           FAR struct partition_info_s *info =
             (FAR struct partition_info_s *)arg;
+
           if (info != NULL)
             {
 #ifdef CONFIG_MX25L_SECTOR512
@@ -1109,17 +1113,18 @@ static int mx25l_ioctl(FAR struct mtd_dev_s *dev, int cmd, unsigned long arg)
 
       case MTDIOC_BULKERASE:
         {
-            /* Erase the entire device */
+          /* Erase the entire device */
 
-            mx25l_lock(priv->dev);
-            ret = mx25l_chiperase(priv);
-            mx25l_unlock(priv->dev);
+          mx25l_lock(priv->dev);
+          ret = mx25l_chiperase(priv);
+          mx25l_unlock(priv->dev);
         }
         break;
 
       case MTDIOC_ERASESTATE:
         {
           FAR uint8_t *result = (FAR uint8_t *)arg;
+
           *result = MX25L_ERASED_STATE;
 
           ret = OK;

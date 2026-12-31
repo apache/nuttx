@@ -1275,6 +1275,7 @@ static void w25qxxxjv_erase_cache(FAR struct w25qxxxjv_dev_s *priv,
     {
       off_t esectno = sector >>
           (priv->sectorshift - W25QXXXJV_SECTOR512_SHIFT);
+
       finfo("sector: %" PRIdOFF " esectno: %" PRIdOFF "\n", sector, esectno);
 
       DEBUGVERIFY(w25qxxxjv_erase_sector(priv, esectno));
@@ -1320,6 +1321,7 @@ static int w25qxxxjv_write_cache(FAR struct w25qxxxjv_dev_s *priv,
         {
           off_t esectno = sector >>
               (priv->sectorshift - W25QXXXJV_SECTOR512_SHIFT);
+
           finfo("sector: %" PRIdOFF " esectno: %" PRIdOFF "\n",
                 sector, esectno);
 
@@ -1579,6 +1581,7 @@ static int w25qxxxjv_ioctl(FAR struct mtd_dev_s *dev, int cmd,
         {
           FAR struct partition_info_s *info =
             (FAR struct partition_info_s *)arg;
+
           if (info != NULL)
             {
 #ifdef CONFIG_W25QXXXJV_SECTOR512
@@ -1630,6 +1633,7 @@ static int w25qxxxjv_ioctl(FAR struct mtd_dev_s *dev, int cmd,
       case MTDIOC_ERASESTATE:
         {
           FAR uint8_t *result = (FAR uint8_t *)arg;
+
           *result = W25QXXXJV_ERASED_STATE;
 
           ret = OK;

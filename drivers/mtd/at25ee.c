@@ -142,6 +142,7 @@ static int at25ee_erasepages(FAR struct at25ee_dev_s *priv, off_t startpage,
   for (i = 0; i < npages; ++i)
     {
       const unsigned long page = (unsigned long)(startpage + i);
+
       ret = priv->eepdev->ioctl(priv->eepdev, EEPIOC_PAGEERASE, page);
       if (ret < 0)
         {
@@ -218,6 +219,7 @@ static int at25ee_erase(FAR struct mtd_dev_s *dev, off_t startblock,
       if ((startpg % pgpersect) != 0)
         {
           const blkcnt_t pgcnt = pgpersect - (startpg % pgpersect);
+
           ret                  = at25ee_erasepages(priv, startpg, pgcnt);
           if (ret < 0)
             {
@@ -230,6 +232,7 @@ static int at25ee_erase(FAR struct mtd_dev_s *dev, off_t startblock,
       for (i = 0; i < (endsect - startsect); ++i)
         {
           const unsigned long sectorno = (unsigned long)(startsect + i);
+
           ret = priv->eepdev->ioctl(priv->eepdev, EEPIOC_SECTORERASE,
                                     sectorno);
           if (ret < 0)
@@ -246,6 +249,7 @@ static int at25ee_erase(FAR struct mtd_dev_s *dev, off_t startblock,
         {
           const off_t    start = endsect * pgpersect;
           const blkcnt_t pgcnt = npages - (start - startpg);
+
           ret = at25ee_erasepages(priv, endsect * pgpersect, pgcnt);
           if (ret < 0)
             {
@@ -257,6 +261,7 @@ static int at25ee_erase(FAR struct mtd_dev_s *dev, off_t startblock,
   else
     {
       const int ret = at25ee_erasepages(priv, startpg, npages);
+
       if (ret < 0)
         {
           return ret;
@@ -444,6 +449,7 @@ static int at25ee_ioctl(FAR struct mtd_dev_s *dev,
         {
          FAR struct mtd_geometry_s *geo = (FAR struct mtd_geometry_s *)
                                           ((uintptr_t)arg);
+
           if (geo)
             {
               memset(geo, 0, sizeof(*geo));
@@ -489,6 +495,7 @@ static int at25ee_ioctl(FAR struct mtd_dev_s *dev,
         {
           FAR struct partition_info_s *info =
               (FAR struct partition_info_s *)arg;
+
           if (info != NULL)
             {
               info->numsectors  = priv->size / priv->blocksize;
