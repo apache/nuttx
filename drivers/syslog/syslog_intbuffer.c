@@ -84,8 +84,12 @@ DEFINE_PER_CPU_BMP(struct syslog_intbuffer_s, g_syslog_intbuffer) =
  * Name: syslog_flush_internal
  *
  * Description:
- *   Flush any characters that may have been added to the interrupt buffer
- *   to the SYSLOG device.
+ *   Output the data in the interrupt buffer to the SYSLOG channels.  The
+ *   data of one call is written with a single write, so a message that was
+ *   stored whole is not split by output from other tasks, provided that the
+ *   channel supports sc_write() and CRLF conversion is not used.  Data that
+ *   an interrupt appends while the call writes is written by the same call,
+ *   before the message of the task that started the flush.
  *
  * Input Parameters:
  *   force   - Use the force() method of the channel vs. the putc() method.
@@ -103,6 +107,7 @@ static void syslog_flush_internal(bool force)
   FAR struct syslog_intbuffer_s *ibuf = &g_syslog_intbuffer;
   irqstate_t flags;
   size_t used;
+  size_t total = 0;
 
   /* This logic is performed with the scheduler disabled to protect from
    * concurrent modification by other tasks.
@@ -112,14 +117,27 @@ static void syslog_flush_internal(bool force)
   if (!ibuf->reading && ibuf->used)
     {
       ibuf->reading = true;
-      used = ibuf->used;
-      spin_unlock_irqrestore_notrace(&ibuf->splock, flags);
 
-      syslog_write_foreach(SYSLOG_PRIORITY_NONE, ibuf->buffer, used, force);
+      /* Keep writing what arrived while the previous part was written, so
+       * a message logged by an interrupt during the flush is not left
+       * behind.  Stop after one buffer worth, as the old loop did, so an
+       * interrupt that keeps logging cannot hold the flush here.
+       */
 
-      flags = spin_lock_irqsave_notrace(&ibuf->splock);
-      ibuf->used -= used;
-      memmove(ibuf->buffer, ibuf->buffer + used, ibuf->used);
+      while (ibuf->used > 0 && total < CONFIG_SYSLOG_INTBUFSIZE)
+        {
+          used = ibuf->used;
+          spin_unlock_irqrestore_notrace(&ibuf->splock, flags);
+
+          syslog_write_foreach(SYSLOG_PRIORITY_NONE, ibuf->buffer,
+                               used, force);
+
+          flags = spin_lock_irqsave_notrace(&ibuf->splock);
+          ibuf->used -= used;
+          memmove(ibuf->buffer, ibuf->buffer + used, ibuf->used);
+          total += used;
+        }
+
       ibuf->reading = false;
     }
 
