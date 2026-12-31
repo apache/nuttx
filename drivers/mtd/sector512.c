@@ -110,7 +110,7 @@ struct s512_dev_s
 
 static FAR uint8_t *s512_cacheread(struct s512_dev_s *priv, off_t sector);
 #ifndef CONFIG_MTD_SECT512_READONLY
-static void s512_cacheflush(struct s512_dev_s *priv);
+static int s512_cacheflush(struct s512_dev_s *priv);
 #endif
 
 /* MTD driver methods */
@@ -165,7 +165,10 @@ static FAR uint8_t *s512_cacheread(struct s512_dev_s *priv, off_t sector512)
     {
       /* No.. Flush any dirty erase block currently in the cache */
 
-      s512_cacheflush(priv);
+      if (s512_cacheflush(priv) < 0)
+        {
+          return NULL;
+        }
 
       /* Read the erase block into the cache */
 
@@ -206,7 +209,7 @@ static FAR uint8_t *s512_cacheread(struct s512_dev_s *priv, off_t sector512)
  ****************************************************************************/
 
 #if !defined(CONFIG_MTD_SECT512_READONLY)
-static void s512_cacheflush(struct s512_dev_s *priv)
+static int s512_cacheflush(struct s512_dev_s *priv)
 {
   off_t sector;
   ssize_t result;
@@ -229,7 +232,7 @@ static void s512_cacheflush(struct s512_dev_s *priv)
                (unsigned long)sector, (unsigned long)priv->eblocksize,
                (long)result);
 
-          return;
+          return (int)result;
         }
 
       /* The cache is no long dirty and the FLASH is no longer erased */
@@ -237,6 +240,8 @@ static void s512_cacheflush(struct s512_dev_s *priv)
       CLR_DIRTY(priv);
       CLR_ERASED(priv);
     }
+
+  return OK;
 }
 #endif
 
@@ -308,7 +313,11 @@ static int s512_erase(FAR struct mtd_dev_s *dev,
 
   /* Flush the last erase block left in the cache */
 
-  s512_cacheflush(priv);
+  ret = s512_cacheflush(priv);
+  if (ret < 0)
+    {
+      return ret;
+    }
 
   return (int)nsectors;
 #endif
@@ -436,7 +445,12 @@ static ssize_t s512_bwrite(FAR struct mtd_dev_s *dev, off_t sector512,
 
   /* Flush the last erase block left in the cache */
 
-  s512_cacheflush(priv);
+  result = s512_cacheflush(priv);
+  if (result < 0)
+    {
+      return result;
+    }
+
   return nsectors;
 #endif
 }
