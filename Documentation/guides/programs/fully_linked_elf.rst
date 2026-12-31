@@ -449,7 +449,7 @@ Replacing NSH Built-In Functions
 Files can be executed by NSH from the command line by simply typing the name
 of the ELF program, given that the following requirements are met:
 
-1. The feature is enabled with ``CONFIG_NSH_FILE_APP=y``.
+1. The feature is enabled with ``CONFIG_NSH_FILE_APPS=y``.
 2. Support for the PATH variable is enabled with ``CONFIG_LIBC_ENVPATH=y``.
 3. The mount point of the file system that may contain ELF programs is
    set in ``CONFIG_PATH_INITIAL``.
