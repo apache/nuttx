@@ -232,10 +232,6 @@ struct uvc_dev_s
   FAR struct v4l2_frmsizeenum *frmsizes;
   FAR struct v4l2_frmivalenum *frmintervals;
 
-  /* Recyclable device number from g_devinuse bitmap */
-
-  int minor;
-
   struct uvc_iso_pipe_s iso_pipe;
 
   FAR uint8_t *iso_frame_dest;

@@ -412,13 +412,13 @@ static bool uvc_is_compressed_format(uint32_t fourcc)
          fourcc == V4L2_PIX_FMT_HEVC;
 }
 
-static int uvc_alloc_devno(void)
+static int uvc_alloc_devno_from(int start)
 {
   int devno;
 
-  for (devno = 0; devno < UVC_MAX_DEVNO; devno++)
+  for (devno = start; devno < UVC_MAX_DEVNO; devno++)
     {
-      uint32_t bitno = 1 << devno;
+      uint32_t bitno = 1u << devno;
 
       if (!(atomic_or(&g_uvc_devinuse, bitno) & bitno))
         {
@@ -433,7 +433,7 @@ static void uvc_free_devno(int devno)
 {
   if (devno >= 0 && devno < UVC_MAX_DEVNO)
     {
-      atomic_and(&g_uvc_devinuse, ~(1 << devno));
+      atomic_and(&g_uvc_devinuse, ~(1u << devno));
     }
 }
 
@@ -2919,11 +2919,8 @@ static int uvc_register(FAR struct uvc_priv_s *priv)
   FAR struct uvc_dev_s   *dev;
   FAR struct imgsensor_s *sensors[1];
   char                    devpath[32];
+  int                     start = 0;
   int                     ret;
-
-  snprintf(devpath, sizeof(devpath), "/dev/video%d", priv->minor);
-
-  uinfo("UVC: register devpath=%s\n", devpath);
 
   dev = kmm_zalloc(sizeof(struct uvc_dev_s));
   if (!dev)
@@ -2933,7 +2930,6 @@ static int uvc_register(FAR struct uvc_priv_s *priv)
 
   dev->device        = priv;
   priv->dev          = dev;
-  dev->minor         = priv->minor;
   dev->imgdata.ops   = &g_uvc_imgdata_ops;
   dev->imgsensor.ops = &g_uvc_imgsensor_ops;
 
@@ -2941,14 +2937,23 @@ static int uvc_register(FAR struct uvc_priv_s *priv)
 
   sensors[0] = &dev->imgsensor;
 
-  /* A name may be held by another camera driver: the bookkeeping here only
-   * knows about the cameras this driver registered, and a board with an
-   * on-board sensor next to the USB port is exactly that situation.  Walk on
-   * to the next free number instead of giving up.
+  /* The bitmap only knows the numbers this driver allocated: another camera
+   * driver may already hold the name in the video core.
    */
 
   for (; ; )
     {
+      priv->minor = uvc_alloc_devno_from(start);
+      if (priv->minor < 0)
+        {
+          ret = priv->minor;
+          break;
+        }
+
+      snprintf(devpath, sizeof(devpath), "/dev/video%d", priv->minor);
+
+      uinfo("UVC: register devpath=%s\n", devpath);
+
       ret = capture_register(devpath, &dev->imgdata, sensors, 1);
       if (ret != -EEXIST)
         {
@@ -2957,23 +2962,21 @@ static int uvc_register(FAR struct uvc_priv_s *priv)
 
       uinfo("UVC: %s is taken, trying the next number\n", devpath);
 
+      /* Give the name back and continue above it: this bitmap does not know
+       * which names other drivers hold, so taking the freed number again
+       * would loop forever.
+       */
+
+      start = priv->minor + 1;
       uvc_free_devno(priv->minor);
-
-      priv->minor = uvc_alloc_devno();
-      if (priv->minor < 0)
-        {
-          ret = priv->minor;
-          break;
-        }
-
-      dev->minor = priv->minor;
-      snprintf(devpath, sizeof(devpath), "/dev/video%d", priv->minor);
+      priv->minor = -1;
     }
 
   if (ret != OK)
     {
       uerr("UVC: capture_register failed: %d\n", ret);
       uvc_free_devno(priv->minor);
+      priv->minor = -1;
       priv->dev = NULL;
       kmm_free(dev);
       return ret;
@@ -3607,12 +3610,7 @@ uvc_create(FAR struct usbhost_hubport_s *hport,
 
   atomic_set(&priv->crefs, 1);
 
-  priv->minor = uvc_alloc_devno();
-  if (priv->minor < 0)
-    {
-      kmm_free(priv);
-      return NULL;
-    }
+  priv->minor = -1;
 
   return &priv->usbclass;
 }
