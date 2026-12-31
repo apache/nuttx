@@ -619,7 +619,7 @@ static int mtd_loop_setup(FAR const char *devname, FAR const char *filename,
 
           FAR struct file_dev_s *fdev = (FAR struct file_dev_s *)mtd;
 
-          mtd->erase(mtd, offset / erasesize, fdev->nblocks);
+          mtd->erase(mtd, 0, fdev->nblocks);
         }
 
       ret = mtdconfig_register_by_path(mtd, devname);
