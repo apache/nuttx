@@ -19,7 +19,8 @@ compatible with the example provided here:
 1. **Board-specific Bring-up Logic**
    Build a symbol table into the base firmware and add it to your
    board-specific bring-up logic. This technique is typically used in kernel
-   mode with ``CONFIG_USER_INITPATH=y``.
+   mode with ``CONFIG_INIT_FILE=y`` and the path of the program in
+   ``CONFIG_INIT_FILEPATH``.
 
    In this setup, the system does not initialize using a standard C call like
    ``nsh_main()``. Instead, it starts with an ``init`` ELF program, similar to
@@ -75,7 +76,7 @@ compatible with the example provided here:
    - Enable the configurations ``CONFIG_BOARDCTL=y``
    and ``CONFIG_BOARDCTL_APP_SYMTAB=y``.
    - Include application logic to provide the symbol table.
-   If ``CONFIG_EXAMPLES_NSH_SYMTAB=y`` is set, NSH can handle this
+   If ``CONFIG_NSH_SYMTAB=y`` is set, NSH can handle this
    automatically.
 
 Creating the Export Package
@@ -366,7 +367,7 @@ Replacing NSH Built-In Functions
 Files can be executed by NSH from the command line by simply typing the name
 of the ELF program, given that the following requirements are met:
 
-1. The feature is enabled with ``CONFIG_NSH_FILE_APP=y``.
+1. The feature is enabled with ``CONFIG_NSH_FILE_APPS=y``.
 2. Support for the PATH variable is enabled with ``CONFIG_LIBC_ENVPATH=y``.
 3. The mount point of the file system that may contain ELF programs is
    set in ``CONFIG_PATH_INITIAL``.
