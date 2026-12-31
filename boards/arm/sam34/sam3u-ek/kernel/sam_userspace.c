@@ -114,6 +114,7 @@ const struct userspace_s userspace used_data locate_data(".userspace") =
 #ifdef CONFIG_LIBC_USRWORK
   .work_usrstart    = work_usrstart,
 #endif
+  .umm_initialize   = nxuser_umm_init,
 
   /* Builtin support */
 

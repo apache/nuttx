@@ -45,6 +45,7 @@
 #include <nuttx/pgalloc.h>
 #include <nuttx/sched_note.h>
 #include <nuttx/trace.h>
+#include <nuttx/userspace.h>
 #include <nuttx/binfmt/binfmt.h>
 #include <nuttx/drivers/drivers.h>
 #include <nuttx/init.h>
@@ -759,6 +760,10 @@ static void memory_initialize(void)
 
 static void hardware_initialize(void)
 {
+#ifdef CONFIG_BUILD_PROTECTED
+  struct userspace_init_s init;
+#endif
+
   /* Initialize tasking data structures */
 
   task_initialize();
@@ -814,6 +819,17 @@ static void hardware_initialize(void)
    * service routines and starting the clock are some of the things
    * that are different for each  processor and hardware platform.
    */
+
+#ifdef CONFIG_BUILD_PROTECTED
+  /* Initialize user heap in user ELF before arm_addregion() runs in
+   * up_initialize(), after irq_initialize() so mm syscall hooks work.
+   */
+
+  memset(&init, 0, sizeof(init));
+  up_allocate_heap(&init.us_heapaddr, &init.us_heapsize);
+  DEBUGASSERT(USERSPACE->umm_initialize != NULL);
+  USERSPACE->umm_initialize(&init);
+#endif
 
   up_initialize();
 
