@@ -144,7 +144,7 @@ dependencies are configured:
 - Core Networking: ``CONFIG_NET=y``
 - TCP Protocol: ``CONFIG_NET_TCP=y``
 - POSIX Pthreads: ``CONFIG_DISABLE_PTHREAD=n`` (required for multi-session handling)
-- File System: ``CONFIG_NFILE_DESCRIPTORS > 0`` (with mounted storage, e.g., ROMFS, FAT, LittleFS)
+- File System: ``CONFIG_DISABLE_MOUNTPOINT=n`` (with mounted storage, e.g., ROMFS, FAT, LittleFS)
 - Client Library: ``CONFIG_NETUTILS_FTPD=y``
 - Password Support (Optional): ``CONFIG_FTPD_LOGIN_PASSWD=y`` and ``CONFIG_FSUTILS_PASSWD=y``
 - Standalone Example Daemon (Optional): ``CONFIG_EXAMPLES_FTPD=y``
