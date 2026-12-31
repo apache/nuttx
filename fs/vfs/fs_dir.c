@@ -247,12 +247,13 @@ static off_t seek_pseudodir(FAR struct file *filep, off_t offset)
   /* Determine a starting point for the seek. If the seek
    * is "forward" from the current position, then we will
    * start at the current position. Otherwise, we will
-   * "rewind" to the root dir.
+   * "rewind" to the root dir.  A seek to 0 always rewinds, so that
+   * rewinddir() sees the changes since opendir().
    */
 
   inode_lock();
 
-  if (offset < filep->f_pos)
+  if (offset == 0 || offset < filep->f_pos)
     {
       pos  = 0;
       curr = pdir->dir.fd_root->i_child;
@@ -317,10 +318,11 @@ static off_t seek_mountptdir(FAR struct file *filep, off_t offset)
   /* Determine a starting point for the seek. If the seek
    * is "forward" from the current position, then we will
    * start at the current position. Otherwise, we will
-   * "rewind" to the root dir.
+   * "rewind" to the root dir.  A seek to 0 always rewinds, so that
+   * rewinddir() sees the changes since opendir().
    */
 
-  if (offset < filep->f_pos)
+  if (offset == 0 || offset < filep->f_pos)
     {
       if (inode->u.i_mops->rewinddir != NULL)
         {
@@ -330,13 +332,13 @@ static off_t seek_mountptdir(FAR struct file *filep, off_t offset)
             {
               return ret;
             }
-
-          pos = 0;
         }
-      else
+      else if (filep->f_pos != 0)
         {
           return -ENOTSUP;
         }
+
+      pos = 0;
     }
   else
     {
