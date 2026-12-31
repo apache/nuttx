@@ -192,6 +192,7 @@ static int     mmcsd_verifystate(FAR struct mmcsd_state_s *priv,
                                  uint32_t status);
 #ifdef CONFIG_MMCSD_MMCSUPPORT
 static int     mmcsd_switch(FAR struct mmcsd_state_s *priv, uint32_t arg);
+static int     mmcsd_flush_cache(FAR struct mmcsd_state_s *priv);
 #endif
 
 /* Transfer helpers *********************************************************/
@@ -1193,6 +1194,46 @@ static int mmcsd_switch(FAR struct mmcsd_state_s *priv, uint32_t arg)
   return mmcsd_recv_r1(priv, MMCSD_CMD6);
 }
 #endif
+
+/****************************************************************************
+ * Name: mmcsd_flush_cache
+ *
+ * Description:
+ *   Explicitly flush the eMMC device cache using MMC SWITCH (CMD6), then
+ *   wait until the card returns to TRAN state.
+ *
+ ****************************************************************************/
+
+static int mmcsd_flush_cache(FAR struct mmcsd_state_s *priv)
+{
+#ifdef CONFIG_MMCSD_MMCSUPPORT
+  int ret;
+
+  DEBUGASSERT(priv != NULL);
+
+  if (!IS_MMC(priv->type))
+    {
+      return IS_EMPTY(priv) ? -ENODEV : OK;
+    }
+
+  ret = mmcsd_switch(priv, MMC_CMD6_FLUSH_CACHE());
+  if (ret != OK)
+    {
+      ferr("ERROR: mmcsd_switch(FLUSH_CACHE) failed: %d\n", ret);
+      return ret;
+    }
+
+  ret = mmcsd_transferready(priv);
+  if (ret != OK)
+    {
+      ferr("ERROR: mmcsd_transferready after FLUSH_CACHE failed: %d\n", ret);
+    }
+
+  return ret;
+#else
+  return -ENOSYS;
+#endif
+}
 
 /****************************************************************************
  * Name: mmcsd_get_r1
@@ -2776,9 +2817,26 @@ static int mmcsd_ioctl(FAR struct inode *inode, int cmd, unsigned long arg)
     {
       case BIOC_FLUSH:
         {
-          /* Wait for the previous SD programming operation. */
+          /* Wait for the previous SD programming operation, or flush the
+           * eMMC device cache.
+           */
 
-          ret = IS_SD(priv->type) ? mmcsd_transferready(priv) : -ENOTTY;
+          if (IS_SD(priv->type))
+            {
+              ret = mmcsd_transferready(priv);
+            }
+          else if (IS_MMC(priv->type))
+            {
+              ret = mmcsd_flush_cache(priv);
+              if (ret != OK)
+                {
+                  ferr("ERROR: mmcsd_flush_cache failed: %d\n", ret);
+                }
+            }
+          else
+            {
+              ret = -ENOTTY;
+            }
         }
         break;
 
