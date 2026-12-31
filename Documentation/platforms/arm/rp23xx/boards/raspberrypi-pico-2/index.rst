@@ -239,3 +239,29 @@ uses the standby state, and the dormant state 30 seconds after boot; a
 character on the console receive pin (GPIO 1) wakes the board.  Suspend to
 RAM is available through the ``BOARDIOC_RP23XX_SUSPEND`` boardctl()
 command, and ``/dev/rtc0`` has an alarm.
+
+oa_tc6
+------
+
+  This configuration features the network driver for 10BASE-T1S and 10BASE-T1L SPI MAC-PHYs
+  that follow the `OPEN Alliance 10BASE-T1x MAC-PHY Serial Interface` specification (OA-TC6).
+
+  Among such MAC-PHYs are e.g. Microchip LAN865x, Onsemi NCV7410 (NCN26010), Analog Devices ADIN1110.
+  See the build configuration utility (e.g. ``make menuconfig``) to find out which ones are currently supported.
+
+  The OA-TC6 defines a 5 signal connection between the MAC-PHY and the host MCU. These are 4 lines for the standard SPI and 1 line for the interrupt signal from the MAC-PHY to the MCU.
+
+  **Default pinout**
+
+  ============ ========== =========================================
+  GPIO         Function   Description
+  ============ ========== =========================================
+  20           INT        MAC-PHY interrupt signal
+  16           SPI0 RX    SPI receive pin on the RPi side
+  19           SPI0 TX    SPI transmit pin on the RPi side
+  18           SPI0 CLK   SPI clock
+  17           SPI0 CS    SPI chip select
+  ============ ========== =========================================
+
+  The ``oa_tc6`` configuration is additionally equipped with the ``plcatool`` utility. This allows configuration of the Physical Layer Collision Avoidance (PLCA) functionality
+  in 10BASE-T1S PHYs.
