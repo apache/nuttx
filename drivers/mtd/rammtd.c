@@ -365,6 +365,7 @@ static int ram_ioctl(FAR struct mtd_dev_s *dev, int cmd, unsigned long arg)
         {
           FAR struct mtd_geometry_s *geo =
                               (FAR struct mtd_geometry_s *)((uintptr_t)arg);
+
           if (geo)
             {
               memset(geo, 0, sizeof(*geo));
@@ -377,13 +378,14 @@ static int ram_ioctl(FAR struct mtd_dev_s *dev, int cmd, unsigned long arg)
               geo->erasesize    = priv->config.erasesize;
               geo->neraseblocks = priv->nblocks;
               ret               = OK;
-          }
+            }
         }
         break;
 
       case BIOC_XIPBASE:
         {
           FAR void **ppv = (FAR void**)((uintptr_t)arg);
+
           if (ppv)
             {
               /* Return (void*) base address of device memory */
@@ -398,6 +400,7 @@ static int ram_ioctl(FAR struct mtd_dev_s *dev, int cmd, unsigned long arg)
         {
           FAR struct partition_info_s *info =
             (FAR struct partition_info_s *)arg;
+
           if (info != NULL)
             {
               info->numsectors  = priv->nblocks *
@@ -413,18 +416,19 @@ static int ram_ioctl(FAR struct mtd_dev_s *dev, int cmd, unsigned long arg)
 
       case MTDIOC_BULKERASE:
         {
-            size_t size = priv->nblocks * priv->config.erasesize;
+          size_t size = priv->nblocks * priv->config.erasesize;
 
-            /* Erase the entire device */
+          /* Erase the entire device */
 
-            memset(priv->config.start, priv->config.erase_state, size);
-            ret = OK;
+          memset(priv->config.start, priv->config.erase_state, size);
+          ret = OK;
         }
         break;
 
       case MTDIOC_ERASESTATE:
         {
           FAR uint8_t *result = (FAR uint8_t *)arg;
+
           *result = priv->config.erase_state;
 
           ret = OK;
