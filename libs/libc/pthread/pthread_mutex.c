@@ -169,14 +169,16 @@ static int pthread_mutex_state(FAR struct pthread_mutex_s *mutex)
  *   mutex to the list of mutexes held by this thread.
  *
  * Input Parameters:
- *  mutex - The mutex to be locked
+ *  mutex       - The mutex to be locked
+ *  clockid     - Clock used for the deadline
+ *  abs_timeout - Absolute deadline, or NULL to wait indefinitely
  *
  * Returned Value:
  *   0 on success or an errno value on failure.
  *
  ****************************************************************************/
 
-int pthread_mutex_take(FAR struct pthread_mutex_s *mutex,
+int pthread_mutex_take(FAR struct pthread_mutex_s *mutex, clockid_t clockid,
                        FAR const struct timespec *abs_timeout)
 {
   int ret = EINVAL;
@@ -205,7 +207,7 @@ int pthread_mutex_take(FAR struct pthread_mutex_s *mutex,
            * errno value is returned when failed.
            */
 
-          ret = -mutex_clocklock(&mutex->mutex, abs_timeout);
+          ret = -mutex_clocklock(&mutex->mutex, clockid, abs_timeout);
 
           /* If mutex is recursion, it is already in the linked list,
            * and we should not add it to the link list again.

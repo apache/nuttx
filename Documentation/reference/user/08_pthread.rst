@@ -75,6 +75,7 @@ The main task thread does not have thread-specific data.
  - :c:func:`pthread_mutex_init`
  - :c:func:`pthread_mutex_destroy`
  - :c:func:`pthread_mutex_lock`
+ - :c:func:`pthread_mutex_clocklock`
  - :c:func:`pthread_mutex_timedlock`
  - :c:func:`pthread_mutex_trylock`
  - :c:func:`pthread_mutex_unlock`
@@ -1202,6 +1203,17 @@ No support for the following pthread interfaces is provided by NuttX:
 
   **POSIX Compatibility:** Comparable to the POSIX interface of the same
   name.
+
+.. c:function:: int pthread_mutex_clocklock(pthread_mutex_t *mutex, clockid_t clockid, const struct timespec *abs_timeout);
+
+  This function behaves like :c:func:`pthread_mutex_timedlock`, but uses
+  ``clockid`` to interpret the absolute deadline. Use ``CLOCK_MONOTONIC``
+  for a deadline independent of wall-clock adjustments or ``CLOCK_REALTIME``
+  for the same behavior as :c:func:`pthread_mutex_timedlock`.
+
+  An unsupported clock returns ``EINVAL``. If the mutex is immediately
+  available, the call succeeds even if the deadline has passed. Otherwise,
+  the call returns ``ETIMEDOUT`` if the wait expires.
 
 .. c:function:: int pthread_mutex_timedlock(pthread_mutex_t *mutex, const struct timespec *abs_timeout);
 
