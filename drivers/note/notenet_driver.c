@@ -26,10 +26,14 @@
 
 #include <nuttx/config.h>
 
+#include <sys/ioctl.h>
+
+#include <nuttx/mm/iob.h>
+#include <nuttx/percpu.h>
 #include <nuttx/net/netpoll.h>
 #include <nuttx/note/note_driver.h>
 #include <nuttx/note/notenet_driver.h>
-#include <nuttx/panic_notifier.h>
+
 #include <nuttx/spinlock.h>
 #include <nuttx/wqueue.h>
 
@@ -50,22 +54,20 @@ struct notenet_driver_s
   FAR netpkt_t         *pkt;     /* Packet being filled by note_netdev_add */
   size_t                next;    /* The next index (where data is added) */
   struct work_s         work;    /* Used for deferred send */
-  struct netpoll_s      np;      /* Netpoll */
-  struct notifier_block nb;      /* Panic notifier */
   bool                  bound;   /* Netpoll is bound to a device */
+  struct netpoll_s      np;      /* Netpoll */
 };
 
 /****************************************************************************
  * Private Function Prototypes
  ****************************************************************************/
 
-static void notenetdev_work(FAR void *arg);
-static void note_netdev_add(FAR struct note_driver_s *driver,
-                            FAR const void *note, size_t notelen,
-                            bool noswitches);
-static int netdev_note_panic_callback(FAR struct notifier_block *nb,
-                                      unsigned long action,
-                                      FAR void *data);
+static ssize_t note_netdev_add(FAR struct note_driver_s *driver,
+                               FAR const void *note, size_t notelen,
+                               bool noswitches);
+static void note_netdev_flush(FAR struct note_driver_s *driver);
+static int  note_netdev_ioctl(FAR struct file *filep, int cmd,
+                              unsigned long arg);
 
 /****************************************************************************
  * Private Data
@@ -73,22 +75,24 @@ static int netdev_note_panic_callback(FAR struct notifier_block *nb,
 
 static const struct note_driver_ops_s g_notenetdev_ops =
 {
-  note_netdev_add
+  .add = note_netdev_add,
+  .flush = note_netdev_flush,
+  .ioctl = note_netdev_ioctl,
 };
 
 /****************************************************************************
  * Public Data
  ****************************************************************************/
 
-struct notenet_driver_s g_notenet =
+DEFINE_PER_CPU_BMP(struct notenet_driver_s, g_notenet) =
 {
   {
-    "net",
 #ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
+    "net",
     {
       {
         CONFIG_SCHED_INSTRUMENTATION_FILTER_DEFAULT_MODE,
-#  ifdef CONFIG_SMP
+#  ifndef CONFIG_UP
         CONFIG_SCHED_INSTRUMENTATION_CPUSET
 #  endif
       },
@@ -104,6 +108,7 @@ struct notenet_driver_s g_notenet =
   },
   .lock = SP_UNLOCKED
 };
+#define g_notenet this_cpu_var_bmp(g_notenet)
 
 /****************************************************************************
  * Private Functions
@@ -257,9 +262,9 @@ static void notenetdev_work(FAR void *arg)
  *
  ****************************************************************************/
 
-static void note_netdev_add(FAR struct note_driver_s *driver,
-                            FAR const void *note, size_t notelen,
-                            bool noswitches)
+static ssize_t note_netdev_add(FAR struct note_driver_s *driver,
+                               FAR const void *note, size_t notelen,
+                               bool noswitches)
 {
   FAR struct notenet_driver_s *drv =
     (FAR struct notenet_driver_s *)driver;
@@ -269,10 +274,13 @@ static void note_netdev_add(FAR struct note_driver_s *driver,
 
   flags = spin_lock_irqsave_notrace(&drv->lock);
 
-  if (!drv->bound)
+  /* Ignore data if device is not ready */
+
+  if (!drv->bound || drv->pkt == NULL || drv->np.lower == NULL ||
+      IFF_IS_RUNNING(drv->np.lower->netdev.d_flags) == 0)
     {
       spin_unlock_irqrestore_notrace(&drv->lock, flags);
-      return;
+      return -ENODEV;
     }
 
   /* Drop the note if there is no packet or the packet is full, and let
@@ -308,40 +316,53 @@ static void note_netdev_add(FAR struct note_driver_s *driver,
 
   spin_unlock_irqrestore_notrace(&drv->lock, flags);
 
-kick:
-  if (!noswitches && work_available(&drv->work))
-    {
-      work_queue(HPWORK, &drv->work, notenetdev_work, drv, delay);
-    }
+  return notelen;
+}
+
+static void note_netdev_flush(FAR struct note_driver_s *driver)
+{
+  FAR struct notenet_driver_s *drv =
+    (FAR struct notenet_driver_s *)driver;
+
+  notenetdev_transfer(drv);
 }
 
 /****************************************************************************
- * Name: netdev_note_panic_callback
+ * Name: note_netdev_ioctl
  *
  * Description:
- *   Flush the buffered notes on panic.  Nothing else runs at this point,
- *   so the packet is sent inline without netdev_lock().
+ *   Backend-side ioctl handler.  Today the only command we honour is
+ *   NOTE_CLEAR, which is semantically opposite to NOTE_FLUSH:
+ *
+ *     NOTE_FLUSH -> push the queued batch out via drv->send().
+ *     NOTE_CLEAR -> drop the queued batch without transmitting it.
+ *
+ *   Treating CLEAR like FLUSH (the previous dispatcher fallback) would
+ *   transmit exactly the data the caller asked to discard, so notenet
+ *   has to implement CLEAR locally.  Anything else is reported back as
+ *   -ENOTTY so the common dispatcher in note_driver.c can handle it.
  *
  ****************************************************************************/
 
-static int netdev_note_panic_callback(FAR struct notifier_block *nb,
-                                      unsigned long action,
-                                      FAR void *data)
+static int note_netdev_ioctl(FAR struct file *filep, int cmd,
+                             unsigned long arg)
 {
-  FAR struct notenet_driver_s *drv =
-    container_of(nb, struct notenet_driver_s, nb);
-  FAR netpkt_t *pkt;
+  FAR struct notenet_driver_s *drv = filep->f_inode->i_private;
+  irqstate_t flags;
 
-  if (action == PANIC_KERNEL_FINAL)
+  UNUSED(arg);
+
+  switch (cmd)
     {
-      pkt = notenetdev_take(drv);
-      if (pkt != NULL)
-        {
-          notenetdev_send(drv, pkt);
-        }
-    }
+      case NOTE_CLEAR:
+        flags = spin_lock_irqsave_notrace(&drv->lock);
+        iob_free_queue(&drv->pktq);
+        spin_unlock_irqrestore_notrace(&drv->lock, flags);
+        return OK;
 
-  return 0;
+      default:
+        return -ENOTTY;
+    }
 }
 
 /****************************************************************************
@@ -393,17 +414,8 @@ int notenet_init(FAR struct netdev_lowerhalf_s *dev)
   pkt = netpoll_udp_pkt_alloc(&note->np);
 
   flags = spin_lock_irqsave_notrace(&note->lock);
-  note->pkt   = pkt;
-  note->next  = 0;
-  note->bound = true;
+  note->pkt = pkt;
   spin_unlock_irqrestore_notrace(&note->lock, flags);
-
-  /* Register panic notifier */
-
-  note->nb.notifier_call = netdev_note_panic_callback;
-  panic_notifier_chain_register(&note->nb);
-
-  /* Start the work: the first notes can be suspend and resume notes */
 
   if (work_available(&note->work))
     {

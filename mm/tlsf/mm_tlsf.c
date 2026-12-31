@@ -468,7 +468,7 @@ static void add_delaylist(FAR struct mm_heap_s *heap, FAR void *mem,
  *
  ****************************************************************************/
 
-static void forcefree(FAR struct mm_heap_s *heap, FAR void *mem)
+__jumpfunc__ static void forcefree(FAR struct mm_heap_s *heap, FAR void *mem)
 {
   size_t size;
 
@@ -487,8 +487,8 @@ static void forcefree(FAR struct mm_heap_s *heap, FAR void *mem)
 
   if (tlsf_block_is_free(mem))
     {
-      mm_trace_event(LOG_EMERG, DIAG_MM_FREE_FAIL,
-                     "address:%p, reason:double-free", mem);
+      mm_trace_diag(LOG_EMERG, DIAG_MM_FREE_FAIL,
+                    "address:%p, reason:double-free", mem);
       DEBUGVERIFY(nxrmutex_unlock(&heap->mm_lock));
       DEBUGPANIC();
       return;
@@ -751,8 +751,8 @@ static void mm_fork_restore(FAR rmutex_t *lock, bool held)
  *
  ****************************************************************************/
 
-void mm_addregion(FAR struct mm_heap_s *heap, FAR void *heapstart,
-                  size_t heapsize)
+__jumpfunc__ void mm_addregion(FAR struct mm_heap_s *heap,
+                               FAR void *heapstart, size_t heapsize)
 {
   uintptr_t adj;
 #if CONFIG_MM_REGIONS > 1
@@ -1731,7 +1731,7 @@ size_t mm_malloc_size(FAR struct mm_heap_s *heap, FAR void *mem)
  *
  ****************************************************************************/
 
-FAR void *mm_malloc(FAR struct mm_heap_s *heap, size_t size)
+__jumpfunc__ FAR void *mm_malloc(FAR struct mm_heap_s *heap, size_t size)
 {
   size_t nodesize;
   FAR void *ret;
@@ -1847,8 +1847,8 @@ FAR void *mm_malloc(FAR struct mm_heap_s *heap, size_t size)
  *
  ****************************************************************************/
 
-FAR void *mm_memalign(FAR struct mm_heap_s *heap, size_t alignment,
-                      size_t size)
+__jumpfunc__ FAR void *mm_memalign(FAR struct mm_heap_s *heap,
+                                   size_t alignment, size_t size)
 {
   size_t nodesize;
   FAR void *ret;
@@ -1986,8 +1986,8 @@ FAR void *mm_memalign(FAR struct mm_heap_s *heap, size_t alignment,
  *
  ****************************************************************************/
 
-FAR void *mm_realloc(FAR struct mm_heap_s *heap, FAR void *oldmem,
-                     size_t size)
+__jumpfunc__ FAR void *mm_realloc(FAR struct mm_heap_s *heap,
+                                  FAR void *oldmem, size_t size)
 {
   FAR void *newmem;
 #ifndef CONFIG_MM_KASAN
@@ -2155,7 +2155,7 @@ FAR void *mm_realloc(FAR struct mm_heap_s *heap, FAR void *oldmem,
  *
  ****************************************************************************/
 
-void mm_uninitialize(FAR struct mm_heap_s *heap)
+__jumpfunc__ void mm_uninitialize(FAR struct mm_heap_s *heap)
 {
   int i;
 

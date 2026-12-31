@@ -41,9 +41,9 @@ struct noteitm_s
  * Private Function Prototypes
  ****************************************************************************/
 
-static void noteitm_add(FAR struct note_driver_s *drv,
-                        FAR const void *buf, size_t notelen,
-                        bool noswitches);
+static ssize_t noteitm_add(FAR struct note_driver_s *drv,
+                           FAR const void *buf, size_t notelen,
+                           bool noswitches);
 
 /****************************************************************************
  * Private Data
@@ -54,15 +54,15 @@ static const struct note_driver_ops_s g_noteitm_ops =
   noteitm_add,
 };
 
-struct noteitm_s g_noteitm =
+DEFINE_PER_CPU_BMP(struct noteitm_s, g_noteitm) =
 {
   {
-    "itm",
 #ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
+    "itm",
     {
       {
         CONFIG_DRIVERS_NOTERTT_FILTER_DEFAULT_MODE,
-#  ifdef CONFIG_SMP
+#  ifndef CONFIG_UP
         CONFIG_DRIVERS_NOTERTT_CPUSET
 #  endif
       },
@@ -77,6 +77,7 @@ struct noteitm_s g_noteitm =
     &g_noteitm_ops
   }
 };
+#define g_noteitm this_cpu_var_bmp(g_noteitm)
 
 /****************************************************************************
  * Private Functions
@@ -98,13 +99,13 @@ struct noteitm_s g_noteitm =
  *
  ****************************************************************************/
 
-static void noteitm_add(FAR struct note_driver_s *drv,
-                        FAR const void *buf, size_t notelen,
-                        bool noswitches)
+static ssize_t noteitm_add(FAR struct note_driver_s *drv,
+                           FAR const void *buf, size_t notelen,
+                           bool noswitches)
 {
   FAR struct noteitm_s *note = (FAR struct noteitm_s *)drv;
 
-  itm_send(note->stimulus, buf, notelen);
+  return itm_send(note->stimulus, buf, notelen);
 }
 
 /****************************************************************************

@@ -65,7 +65,7 @@
  *
  ****************************************************************************/
 
-void sched_lock(void)
+__jumpfunc__ void sched_lock(void)
 {
   /* sched_lock() should have no effect if called from the interrupt level. */
 
