@@ -1681,9 +1681,9 @@ static void uvc_iso_frame_begin(FAR struct uvc_dev_s *dev)
  * Name: uvc_iso_decode_packet
  *
  * Description:
- *   Decode a single ISO packet. Called from per-packet callback
- *   with actual_length. Uses slot->pkt_idx to locate the packet
- *   data in the max_packet-stride buffer.
+ *   Decode a single ISO packet, given its actual length.  The caller sets
+ *   slot->pkt_idx to the packet it is handing over: the completion callback
+ *   advances it once per packet, or walks the reported lengths of a slot.
  *
  *   Reference: Linux uvc_video_decode_isoc() in uvc_video.c
  *
@@ -1691,11 +1691,11 @@ static void uvc_iso_frame_begin(FAR struct uvc_dev_s *dev)
 
 static void uvc_iso_decode_packet(FAR struct uvc_dev_s *dev,
                                   FAR struct uvc_iso_slot_s *slot,
-                                  uint16_t pkt_idx, uint32_t actual_len)
+                                  uint32_t actual_len)
 {
   FAR struct uvc_iso_pipe_s *pipe    = &dev->iso_pipe;
   uint16_t                   max_pkt = pipe->max_packet;
-  size_t                     offset  = (size_t)pkt_idx * max_pkt;
+  size_t                     offset  = slot->pkt_idx * max_pkt;
   FAR uint8_t               *pkt_buf = slot->buffer + offset;
   uint8_t                    header_len;
   uint8_t                    bm;
@@ -1823,8 +1823,6 @@ static void uvc_iso_slot_callback(FAR void *arg, ssize_t result)
   FAR struct uvc_iso_slot_s *slot = (FAR struct uvc_iso_slot_s *)arg;
   FAR struct uvc_dev_s      *dev;
   FAR struct uvc_iso_pipe_s *pipe;
-  uint32_t                   pktlen;
-  uint16_t                   i;
 
   /* If dev was detached (timeout during cleanup), the capture thread gave
    * up waiting.  Release the buffers ourselves and bail.
@@ -1837,14 +1835,20 @@ static void uvc_iso_slot_callback(FAR void *arg, ssize_t result)
           slot->buffer = NULL;
         }
 
+      if (slot->isoc)
+        {
+          kmm_free(slot->isoc);
+          slot->isoc = NULL;
+        }
+
       return;
     }
 
   dev = slot->dev;
   pipe = &dev->iso_pipe;
 
-  /* Ignore late or duplicate completions after the slot was retired by an
-   * error short-circuit or by stopping the stream.
+  /* Ignore late/duplicate completions after the slot was already
+   * retired (error short-circuit or stream stop).
    */
 
   if (atomic_read(&slot->state) != UVC_ISO_SLOT_SUBMITTED)
@@ -1860,32 +1864,49 @@ static void uvc_iso_slot_callback(FAR void *arg, ssize_t result)
       return;
     }
 
-  /* The transfer carries the length of every packet, which is what delimits
-   * the frames: an empty or short packet is normal and each one starts with
-   * its own payload header.
-   */
-
-  for (i = 0; i < pipe->packets_per_xfer; i++)
+  if (slot->isoc)
     {
-      pktlen = slot->pktlen[i];
+      /* One callback for the whole slot: the controller collected the
+       * length of every packet, and an empty one carries no payload, so it
+       * is skipped without dropping the frame.
+       */
 
-      if (pktlen > 0)
+      for (slot->pkt_idx = 0; slot->pkt_idx < pipe->packets_per_xfer;
+           slot->pkt_idx++)
         {
-          uvc_iso_decode_packet(dev, slot, i, pktlen);
+          if (slot->isoc->pktlen[slot->pkt_idx] > 0)
+            {
+              uvc_iso_decode_packet(dev, slot,
+                                    slot->isoc->pktlen[slot->pkt_idx]);
+            }
+        }
+
+      slot->result = 0;
+      atomic_set(&slot->state, UVC_ISO_SLOT_COMPLETED);
+      nxsem_post(&pipe->completion_sem);
+    }
+  else
+    {
+      uvc_iso_decode_packet(dev, slot, result);
+      slot->pkt_idx++;
+
+      if (slot->pkt_idx >= pipe->packets_per_xfer)
+        {
+          slot->result = 0;
+          atomic_set(&slot->state, UVC_ISO_SLOT_COMPLETED);
+          nxsem_post(&pipe->completion_sem);
         }
     }
-
-  slot->result = 0;
-  atomic_set(&slot->state, UVC_ISO_SLOT_COMPLETED);
-  nxsem_post(&pipe->completion_sem);
 }
 
 /****************************************************************************
  * Name: uvc_iso_submit_slot
  *
  * Description:
- *   Submit a FREE slot to the HCD, which reports the length of every
- *   packet when the transfer completes.
+ *   Submit a FREE slot to HCD.  A host controller that implements
+ *   DRVR_ISOCASYNCH() takes the whole slot in one call and reports the
+ *   length of every packet with it; otherwise the slot is one
+ *   DRVR_ASYNCH() transfer and the packets arrive as separate callbacks.
  *
  ****************************************************************************/
 
@@ -1893,10 +1914,10 @@ static int uvc_iso_submit_slot(FAR struct uvc_dev_s *dev,
                                FAR struct uvc_iso_slot_s *slot)
 {
   FAR struct uvc_priv_s        *priv  = dev->device;
-  FAR struct uvc_iso_pipe_s    *pipe  = &dev->iso_pipe;
   FAR struct usbhost_hubport_s *hport = priv->usbclass.hport;
   int                           ret;
 
+  slot->pkt_idx = 0;
   slot->result = 0;
 
   /* Arm before submit: a completion that lands before the SUBMITTED mark
@@ -1905,16 +1926,24 @@ static int uvc_iso_submit_slot(FAR struct uvc_dev_s *dev,
 
   atomic_set_release(&slot->state, UVC_ISO_SLOT_SUBMITTED);
 
-  slot->isoc.buffer   = slot->buffer;
-  slot->isoc.pktlen   = slot->pktlen;
-  slot->isoc.pktsize  = pipe->max_packet;
-  slot->isoc.npackets = pipe->packets_per_xfer;
-
-  ret = DRVR_ISOCASYNCH(hport->drvr,
+  if (slot->isoc)
+    {
+      ret = DRVR_ISOCASYNCH(hport->drvr,
+                            priv->isoin,
+                            slot->isoc,
+                            uvc_iso_slot_callback,
+                            slot);
+    }
+  else
+    {
+      ret = DRVR_ASYNCH(hport->drvr,
                         priv->isoin,
-                        &slot->isoc,
+                        slot->buffer,
+                        slot->buflen,
                         uvc_iso_slot_callback,
                         slot);
+    }
+
   if (ret < 0)
     {
       atomic_set(&slot->state, UVC_ISO_SLOT_FREE);
@@ -1939,6 +1968,7 @@ static int uvc_iso_pipe_init(FAR struct uvc_dev_s *dev)
   FAR struct usbhost_hubport_s *hport = priv->usbclass.hport;
   FAR struct uvc_iso_pipe_s    *pipe  = &dev->iso_pipe;
   size_t                        xfer_buf_size;
+  bool                          has_isocasynch;
   uint8_t                       i;
   uint8_t                       j;
   int                           ret;
@@ -1950,15 +1980,18 @@ static int uvc_iso_pipe_init(FAR struct uvc_dev_s *dev)
       return -EINVAL;
     }
 
+  has_isocasynch = priv->usbclass.hport != NULL &&
+                   priv->usbclass.hport->drvr != NULL &&
+                   priv->usbclass.hport->drvr->isocasynch != NULL;
+
   pipe->num_slots = UVC_ISO_PIPELINE_DEPTH;
   pipe->packets_per_xfer = UVC_PACKETS_PER_SLOT;
   xfer_buf_size = pipe->packets_per_xfer * pipe->max_packet;
 
   for (i = 0; i < pipe->num_slots; i++)
     {
-      /* The controller may need a DMA-safe or cache-aligned buffer for the
-       * transfer, so ask it for one instead of taking it from the heap.
-       */
+      pipe->slots[i].buffer = NULL;
+      pipe->slots[i].isoc = NULL;
 
       ret = DRVR_IOALLOC(hport->drvr, &pipe->slots[i].buffer,
                          xfer_buf_size);
@@ -1968,31 +2001,47 @@ static int uvc_iso_pipe_init(FAR struct uvc_dev_s *dev)
             {
               DRVR_IOFREE(hport->drvr, pipe->slots[j].buffer);
               pipe->slots[j].buffer = NULL;
+
+              if (pipe->slots[j].isoc)
+                {
+                  kmm_free(pipe->slots[j].isoc);
+                  pipe->slots[j].isoc = NULL;
+                }
             }
 
           return ret;
         }
 
-      /* The packet lengths are written by the controller but they are plain
-       * bookkeeping, not transferred data.
-       */
-
-      pipe->slots[i].pktlen = kmm_zalloc(pipe->packets_per_xfer *
-                                         sizeof(uint16_t));
-      if (!pipe->slots[i].pktlen)
+      if (has_isocasynch)
         {
-          DRVR_IOFREE(hport->drvr, pipe->slots[i].buffer);
-          pipe->slots[i].buffer = NULL;
-
-          for (j = 0; j < i; j++)
+          pipe->slots[i].isoc = kmm_zalloc(sizeof(struct usbhost_isoc_s) +
+                                           pipe->packets_per_xfer *
+                                           sizeof(uint16_t));
+          if (pipe->slots[i].isoc == NULL)
             {
-              kmm_free(pipe->slots[j].pktlen);
-              pipe->slots[j].pktlen = NULL;
-              DRVR_IOFREE(hport->drvr, pipe->slots[j].buffer);
-              pipe->slots[j].buffer = NULL;
+              DRVR_IOFREE(hport->drvr, pipe->slots[i].buffer);
+              pipe->slots[i].buffer = NULL;
+
+              for (j = 0; j < i; j++)
+                {
+                  DRVR_IOFREE(hport->drvr, pipe->slots[j].buffer);
+                  pipe->slots[j].buffer = NULL;
+
+                  if (pipe->slots[j].isoc)
+                    {
+                      kmm_free(pipe->slots[j].isoc);
+                      pipe->slots[j].isoc = NULL;
+                    }
+                }
+
+              return -ENOMEM;
             }
 
-          return -ENOMEM;
+          pipe->slots[i].isoc->buffer = pipe->slots[i].buffer;
+          pipe->slots[i].isoc->pktlen =
+            (FAR uint16_t *)(pipe->slots[i].isoc + 1);
+          pipe->slots[i].isoc->pktsize = pipe->max_packet;
+          pipe->slots[i].isoc->npackets = pipe->packets_per_xfer;
         }
 
       pipe->slots[i].buflen = xfer_buf_size;
@@ -2042,10 +2091,10 @@ static void uvc_iso_pipe_destroy(FAR struct uvc_dev_s *dev)
           pipe->slots[i].buffer = NULL;
         }
 
-      if (pipe->slots[i].pktlen)
+      if (pipe->slots[i].isoc)
         {
-          kmm_free(pipe->slots[i].pktlen);
-          pipe->slots[i].pktlen = NULL;
+          kmm_free(pipe->slots[i].isoc);
+          pipe->slots[i].isoc = NULL;
         }
     }
 
@@ -2142,8 +2191,8 @@ static int uvc_capture_thread(int argc, FAR char *argv[])
               continue;
             }
 
-          /* Decoding already happened inline via per-packet
-           * callbacks in uvc_iso_decode_packet.
+          /* Decoding already happened inline, in the slot completion
+           * callback, via uvc_iso_decode_packet().
            */
 
           if (!atomic_read(&dev->thread_running) ||

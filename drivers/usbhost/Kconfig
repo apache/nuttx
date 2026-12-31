@@ -861,16 +861,9 @@ config USBHOST_UVC
 	default n
 	depends on VIDEO_STREAM && USBHOST_HAVE_ASYNCH && SCHED_HPWORK
 	depends on !USBHOST_ISOC_DISABLE
-	depends on SIM_USB_HOST
 	select USBHOST_ASYNCH
 	---help---
-		Select this option to build in support of USB Video Camera devices.
-
-		The driver streams over isochronous endpoints and needs the length
-		of every isochronous packet on completion, which is what
-		DRVR_ISOCASYNCH() reports.  Only the simulated host implements that
-		method so far; a hardware host controller driver has to provide it
-		before this class can be used there.
+		Select this option to build in support for USB Video Camera devices.
 
 if USBHOST_UVC
 

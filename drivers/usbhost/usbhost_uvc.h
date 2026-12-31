@@ -177,14 +177,20 @@ struct uvc_dev_s;
 
 struct uvc_iso_slot_s
 {
-  FAR struct uvc_dev_s        *dev;
-  FAR uint8_t                 *buffer;
-  FAR uint16_t                *pktlen;
-  struct usbhost_isoc_s        isoc;
-  size_t                       buflen;
-  ssize_t                      result;
-  atomic_t                     state;
-  uint8_t                      index;
+  FAR struct uvc_dev_s *dev;
+  FAR uint8_t *buffer;
+  size_t buflen;
+  ssize_t result;
+  atomic_t state;
+  uint8_t index;
+  uint16_t pkt_idx;
+
+  /* Lengths reported for the packets of this slot, and the descriptor that
+   * carries them to the host controller.  Only used when the controller
+   * implements DRVR_ISOCASYNCH().
+   */
+
+  FAR struct usbhost_isoc_s *isoc;
 };
 
 struct uvc_iso_pipe_s
