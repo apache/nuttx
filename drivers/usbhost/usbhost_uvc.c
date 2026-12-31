@@ -1652,11 +1652,6 @@ static void uvc_iso_decode_packet(FAR struct uvc_dev_s *dev,
   eof = (bm & 0x02) != 0;
   err = (bm & 0x40) != 0;
 
-  if (err)
-    {
-      dev->iso_frame_error = true;
-    }
-
   /* FID tracking and frame boundary detection */
 
   if (!dev->iso_have_prev_fid)
@@ -1686,6 +1681,11 @@ static void uvc_iso_decode_packet(FAR struct uvc_dev_s *dev,
 
       dev->iso_prev_fid = fid;
       uvc_iso_frame_begin(dev);
+    }
+
+  if (err)
+    {
+      dev->iso_frame_error = true;
     }
 
   if (!dev->iso_frame_started)
@@ -3043,6 +3043,7 @@ static int uvc_parse_cs_interface(FAR struct uvc_priv_s *priv,
 
               fmt->format_index = idx;
               fmt->num_frames   = 0;
+              *format            = fmt;
 
               /* For uncompressed formats, parse the GUID to determine
                * pixel format
@@ -3289,7 +3290,6 @@ static int uvc_parse_cs_interface(FAR struct uvc_priv_s *priv,
                     }
                 }
 
-              *format = fmt;
               uinfo("UVC: fmt %d type=0x%02x "
                     "fourcc=0x%08" PRIx32 "\n",
                     idx, subtype,
@@ -3323,7 +3323,7 @@ static int uvc_parse_cs_interface(FAR struct uvc_priv_s *priv,
 
           if (*format == NULL)
             {
-              uerr("ERROR: Frame descriptor without format\n");
+              uinfo("UVC: frame descriptor without format, skipped\n");
               break;
             }
 
@@ -3333,7 +3333,6 @@ static int uvc_parse_cs_interface(FAR struct uvc_priv_s *priv,
                 &(*format)->frames[(*format)->num_frames++];
               uint8_t intv_offset;
               uint8_t type_offset;
-              uint8_t num_interval;
 
               frame->frame_index = configdesc[3];
               frame->width       = uvc_getle16(&configdesc[5]);
@@ -3358,25 +3357,19 @@ static int uvc_parse_cs_interface(FAR struct uvc_priv_s *priv,
 
               frame->interval =
                 uvc_getle32(&configdesc[intv_offset]);
+              frame->num_interval = configdesc[type_offset];
 
-              /* The descriptor count is only a hint: it can exceed what the
-               * array holds, and a continuous-interval frame reports zero.
-               * Leave num_interval at zero unless the whole list fits, so
-               * that nothing indexes past intervals[].
-               */
+              /* Parse discrete interval list */
 
-              num_interval = configdesc[type_offset];
-              frame->num_interval = 0;
+              frame->num_interval =
+                MIN(frame->num_interval, UVC_MAX_FRAME_INTERVALS);
 
-              if (num_interval > 0 &&
-                  num_interval <= UVC_MAX_FRAME_INTERVALS &&
+              if (frame->num_interval > 0 &&
                   (uint32_t)(type_offset + 1) +
-                      num_interval * 4 <= len)
+                      frame->num_interval * 4 <= len)
                 {
                   uint8_t k;
                   uint8_t list_offset = type_offset + 1;
-
-                  frame->num_interval = num_interval;
 
                   for (k = 0; k < frame->num_interval; k++)
                     {
@@ -3395,6 +3388,7 @@ static int uvc_parse_cs_interface(FAR struct uvc_priv_s *priv,
                 }
               else
                 {
+                  frame->num_interval = 0;
                   uinfo("UVC: Frame %d: %dx%d, "
                         "interval=%" PRIu32 " (continuous)\n",
                         frame->frame_index,
