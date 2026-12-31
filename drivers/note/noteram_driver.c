@@ -911,27 +911,6 @@ static int noteram_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
           }
         break;
 
-      case FIONREAD:
-        if (arg == 0)
-          {
-            ret = -EINVAL;
-          }
-        else
-          {
-            flags = rspin_lock_irqsave_notrace(&drv->lock);
-            *(FAR unsigned int *)arg = noteram_unread_length(drv, ctx->read);
-            rspin_unlock_irqrestore_notrace(&drv->lock, flags);
-            ret = OK;
-          }
-        break;
-
-      case PIPEIOC_POLLINTHRD:
-        flags = spin_lock_irqsave_notrace(&ctx->lock);
-        ctx->threshold = (uint32_t)arg;
-        spin_unlock_irqrestore_notrace(&ctx->lock, flags);
-        ret = OK;
-        break;
-
       case NOTE_GETRATELIMIT:
         if (arg == 0)
           {
@@ -971,6 +950,39 @@ static int noteram_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
       case NOTE_GETFREQ:
         *(FAR unsigned long *)arg = perf_getfreq();
         ret = OK;
+        break;
+
+      case FIONREAD:
+        if (arg == 0)
+          {
+            ret = -EINVAL;
+          }
+        else
+          {
+            flags = rspin_lock_irqsave_notrace(&drv->lock);
+            *(FAR unsigned int *)arg = noteram_unread_length(drv, ctx->read);
+            rspin_unlock_irqrestore_notrace(&drv->lock, flags);
+            ret = OK;
+          }
+        break;
+
+      case PIPEIOC_POLLINTHRD:
+        flags = spin_lock_irqsave_notrace(&ctx->lock);
+        ctx->threshold = (uint32_t)arg;
+        spin_unlock_irqrestore_notrace(&ctx->lock, flags);
+        ret = OK;
+        break;
+
+      case PIPEIOC_GETSIZE:
+        if (arg == 0)
+          {
+            ret = -EINVAL;
+          }
+        else
+          {
+            *(FAR unsigned int *)arg = drv->bufsize;
+            ret = OK;
+          }
         break;
 
       default:
