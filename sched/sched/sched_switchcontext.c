@@ -57,7 +57,8 @@
  *
  ****************************************************************************/
 
-void nxsched_switch_context(FAR struct tcb_s *from, FAR struct tcb_s *to)
+__jumpfunc__ void nxsched_switch_context(FAR struct tcb_s *from,
+                                         FAR struct tcb_s *to)
 {
   nxsched_checkstackoverflow(from);
 

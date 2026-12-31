@@ -27,22 +27,11 @@
  * Included Files
  ****************************************************************************/
 
-#include <nuttx/note/note_driver.h>
-#include <nuttx/streams.h>
+#include <nuttx/config.h>
 
 /****************************************************************************
  * Pre-processor Definitions
  ****************************************************************************/
-
-/****************************************************************************
- * Public Types
- ****************************************************************************/
-
-struct notestream_driver_s
-{
-  struct note_driver_s driver;
-  struct lib_outstream_s *stream;
-};
 
 #if defined(__cplusplus)
 extern "C"
@@ -62,10 +51,11 @@ extern "C"
  ****************************************************************************/
 
 /****************************************************************************
- * Name: note_driver_unregister
+ * Name: notestream_register_file
  ****************************************************************************/
-#ifdef CONFIG_DRIVERS_NOTEFILE
-int notefile_register(FAR const char *filename);
+
+#ifdef CONFIG_DRIVERS_NOTESTREAM
+int notestream_register_file(FAR const char *path);
 #endif
 
 #if defined(__cplusplus)

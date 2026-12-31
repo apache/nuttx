@@ -24,6 +24,7 @@
  * Included Files
  ****************************************************************************/
 
+#include <inttypes.h>
 #include <syslog.h>
 
 #include <nuttx/note/note_driver.h>
@@ -43,6 +44,8 @@ static void notelog_suspend(FAR struct note_driver_s *drv,
                             FAR struct tcb_s *tcb);
 static void notelog_resume(FAR struct note_driver_s *drv,
                            FAR struct tcb_s *tcb);
+static void notelog_ready(FAR struct note_driver_s *drv,
+                          FAR struct tcb_s *tcb, uint8_t state);
 #endif
 #ifdef CONFIG_SMP
 static void notelog_cpu_start(FAR struct note_driver_s *drv,
@@ -68,6 +71,25 @@ static void notelog_spinlock(FAR struct note_driver_s *drv,
 static void notelog_irqhandler(FAR struct note_driver_s *drv, int irq,
                                FAR void *handler, bool enter);
 #endif
+#ifdef CONFIG_SCHED_INSTRUMENTATION_SYSCALL
+static void notelog_syscall_enter(FAR struct note_driver_s *drv,
+                                  int nr, int argc, FAR va_list *ap);
+static void notelog_syscall_leave(FAR struct note_driver_s *drv,
+                                  int nr, uintptr_t result);
+#endif
+#ifdef CONFIG_SCHED_INSTRUMENTATION_WDOG
+static void notelog_wdog(FAR struct note_driver_s *drv, uint8_t event,
+                         FAR void *handler, FAR const void *arg);
+#endif
+#ifdef CONFIG_SCHED_INSTRUMENTATION_WQUEUE
+static void notelog_wqueue(FAR struct note_driver_s *drv, uint8_t event,
+                           FAR void *worker, FAR const void *arg);
+#endif
+#ifdef CONFIG_SCHED_INSTRUMENTATION_HEAP
+static void notelog_heap(FAR struct note_driver_s *drv, uint8_t event,
+                         FAR void *heap, FAR void *mem, size_t size,
+                         size_t curused);
+#endif
 
 /****************************************************************************
  * Private Data
@@ -81,6 +103,7 @@ static const struct note_driver_ops_s g_notelog_ops =
 #ifdef CONFIG_SCHED_INSTRUMENTATION_SWITCH
   notelog_suspend,       /* suspend */
   notelog_resume,        /* resume */
+  notelog_ready,         /* ready */
 #endif
 #ifdef CONFIG_SMP
   notelog_cpu_start,     /* cpu_start */
@@ -96,11 +119,20 @@ static const struct note_driver_ops_s g_notelog_ops =
   notelog_spinlock,      /* spinlock */
 #endif
 #ifdef CONFIG_SCHED_INSTRUMENTATION_SYSCALL
-  NULL,                  /* syscall_enter */
-  NULL,                  /* syscall_leave */
+  notelog_syscall_enter, /* syscall_enter */
+  notelog_syscall_leave, /* syscall_leave */
 #endif
 #ifdef CONFIG_SCHED_INSTRUMENTATION_IRQHANDLER
   notelog_irqhandler,    /* irqhandler */
+#endif
+#ifdef CONFIG_SCHED_INSTRUMENTATION_WDOG
+  notelog_wdog,          /* wdog */
+#endif
+#ifdef CONFIG_SCHED_INSTRUMENTATION_WQUEUE
+  notelog_wqueue,        /* wqueue */
+#endif
+#ifdef CONFIG_SCHED_INSTRUMENTATION_HEAP
+  notelog_heap,          /* heap */
 #endif
 };
 
@@ -110,12 +142,12 @@ static const struct note_driver_ops_s g_notelog_ops =
 
 DEFINE_PER_CPU_BMP(struct note_driver_s, g_notelog_driver) =
 {
-    "log",
 #ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
+    "log",
     {
       {
         CONFIG_DRIVERS_NOTELOG_FILTER_DEFAULT_MODE,
-#  ifdef CONFIG_SMP
+#  ifndef CONFIG_UP
         CONFIG_DRIVERS_NOTELOG_CPUSET
 #  endif
       },
@@ -218,6 +250,18 @@ static void notelog_resume(FAR struct note_driver_s *drv,
          get_task_name(tcb), tcb, tcb->task_state);
 #endif
 }
+
+static void notelog_ready(FAR struct note_driver_s *drv,
+                          FAR struct tcb_s *tcb, uint8_t state)
+{
+#ifdef CONFIG_SMP
+  syslog(LOG_INFO, "CPU%d: Ready %s, TCB@%p, state=%d\n",
+         tcb->cpu, get_task_name(tcb), tcb, state);
+#else
+  syslog(LOG_INFO, "Ready %s, TCB@%p, state=%d\n",
+         get_task_name(tcb), tcb, state);
+#endif
+}
 #endif
 
 #ifdef CONFIG_SMP
@@ -296,5 +340,63 @@ static void notelog_irqhandler(FAR struct note_driver_s *drv, int irq,
 {
   syslog(LOG_INFO, "IRQ%d handler@%p %s\n",
          irq, handler, enter ? "ENTER" : "LEAVE");
+}
+#endif
+
+#ifdef CONFIG_SCHED_INSTRUMENTATION_SYSCALL
+static void notelog_syscall_enter(FAR struct note_driver_s *drv,
+                                  int nr, int argc, FAR va_list *ap)
+{
+  syslog(LOG_INFO, "syscall_enter: nr=%d argc=%d\n", nr, argc);
+}
+
+static void notelog_syscall_leave(FAR struct note_driver_s *drv,
+                                  int nr, uintptr_t result)
+{
+  syslog(LOG_INFO, "syscall_leave: nr=%d result=0x%" PRIxPTR "\n",
+         nr, result);
+}
+#endif
+
+#ifdef CONFIG_SCHED_INSTRUMENTATION_WDOG
+static void notelog_wdog(FAR struct note_driver_s *drv, uint8_t event,
+                         FAR void *handler, FAR const void *arg)
+{
+  FAR static const char * const name[] =
+    {
+      "start", "cancel", "enter", "leave"
+    };
+
+  syslog(LOG_INFO, "wdog: %s handler@%p arg@%p\n",
+         name[event - NOTE_WDOG_START], handler, arg);
+}
+#endif
+
+#ifdef CONFIG_SCHED_INSTRUMENTATION_HEAP
+static void notelog_heap(FAR struct note_driver_s *drv, uint8_t event,
+                         FAR void *heap, FAR void *mem, size_t size,
+                         size_t curused)
+{
+  FAR static const char * const name[] =
+    {
+      "add", "remove", "alloc", "free"
+    };
+
+  syslog(LOG_INFO, "heap: %s heap@%p mem@%p size=%zu used=%zu\n",
+         name[event - NOTE_HEAP_ADD], heap, mem, size, curused);
+}
+#endif
+
+#ifdef CONFIG_SCHED_INSTRUMENTATION_WQUEUE
+static void notelog_wqueue(FAR struct note_driver_s *drv, uint8_t event,
+                           FAR void *worker, FAR const void *arg)
+{
+  FAR static const char * const name[] =
+    {
+      "enqueue", "cancel", "enter", "leave"
+    };
+
+  syslog(LOG_INFO, "wqueue: %s worker@%p arg@%p\n",
+         name[event - NOTE_WQUEUE_START], worker, arg);
 }
 #endif

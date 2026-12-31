@@ -864,6 +864,22 @@ config TASK_MAX_ARGS
 		exec(), posix_spawn() or task_create().  A longer list fails with
 		E2BIG.
 
+config TASK_NAMEPOOL_SIZE
+	int "Task name cache buffer size"
+	default 0
+	depends on TASK_NAME_SIZE > 0
+	---help---
+		Value greater than 0 to enable task name caching functionality.
+		This provides a circular buffer to cache task names for PIDs,
+		useful for tracing and instrumentation when tasks may have been
+		destroyed. This allows multiple modules (trace, log, debug, etc.)
+		to retrieve task names for terminated processes.
+
+		The size of the circular buffer (in bytes) used to cache task names.
+		Larger values allow caching more task names but consume more memory.
+		Each task name entry uses approximately (sizeof(struct) + name_length)
+		bytes, aligned to sizeof(uintptr_t).
+
 config SCHED_HAVE_PARENT
 	bool "Support parent/child task relationships"
 	default n
@@ -1505,7 +1521,7 @@ config SCHED_INSTRUMENTATION_FILTER_DEFAULT_MODE
 config SCHED_INSTRUMENTATION_CPUSET
 	hex "CPU bit set"
 	default 0xffff
-	depends on SMP && SCHED_INSTRUMENTATION_FILTER
+	depends on !UP && SCHED_INSTRUMENTATION_FILTER
 	---help---
 		Monitor only CPUs in the bitset.  Bit 0=CPU0, Bit1=CPU1, etc.
 
@@ -1616,6 +1632,15 @@ config SCHED_INSTRUMENTATION_WDOG
 
 			void sched_note_wdog(uint8_t event, FAR void *handler, FAR const void *arg);
 
+config SCHED_INSTRUMENTATION_WQUEUE
+	bool "Work queue monitor hooks"
+	default n
+	select SCHED_INSTRUMENTATION
+	---help---
+		Enables additional hooks for work queue.
+
+			void sched_note_wqueue(uint8_t event, FAR void *worker, FAR const void *arg);
+
 config SCHED_INSTRUMENTATION_DUMP
 	bool "Use note dump for instrumentation"
 	default n
@@ -1624,8 +1649,8 @@ config SCHED_INSTRUMENTATION_DUMP
 		Use note dump for instrumentation.
 
 			void sched_note_event_ip(uint8_t tag, uint8_t level, uintptr_t ip, uint8_t event, FAR const void *buf, size_t len);
-			void sched_note_vprintf_ip(uint8_t tag, uint8_t level, uintptr_t ip, FAR const char *fmt, uint32_t type, va_list va) printf_like(3, 0);
-			void sched_note_printf_ip(uint8_t tag, uint8_t level, uintptr_t ip, FAR const char *fmt, uint32_t type, ...) printf_like(3, 5);
+			void sched_note_vprintf_ip(uint8_t tag, uint8_t level, uintptr_t ip, FAR const char *fmt, uint64_t type, va_list va) printf_like(3, 0);
+			void sched_note_printf_ip(uint8_t tag, uint8_t level, uintptr_t ip, FAR const char *fmt, uint64_t type, ...) printf_like(3, 6);
 
 config SCHED_INSTRUMENTATION_THREADTIME
 	bool "Enable thread runtime instrumentation"

@@ -29,7 +29,7 @@
 #include <nuttx/net/netpoll.h>
 #include <nuttx/note/note_driver.h>
 #include <nuttx/note/notenet_driver.h>
-#include <nuttx/panic_notifier.h>
+
 #include <nuttx/spinlock.h>
 #include <nuttx/wqueue.h>
 
@@ -50,22 +50,20 @@ struct notenet_driver_s
   FAR netpkt_t         *pkt;     /* Packet being filled by note_netdev_add */
   size_t                next;    /* The next index (where data is added) */
   struct work_s         work;    /* Used for deferred send */
-  struct netpoll_s      np;      /* Netpoll */
-  struct notifier_block nb;      /* Panic notifier */
   bool                  bound;   /* Netpoll is bound to a device */
+  struct netpoll_s      np;      /* Netpoll */
 };
 
 /****************************************************************************
  * Private Function Prototypes
  ****************************************************************************/
 
-static void notenetdev_work(FAR void *arg);
-static void note_netdev_add(FAR struct note_driver_s *driver,
-                            FAR const void *note, size_t notelen,
-                            bool noswitches);
-static int netdev_note_panic_callback(FAR struct notifier_block *nb,
-                                      unsigned long action,
-                                      FAR void *data);
+static bool notenetdev_transfer(FAR struct notenet_driver_s *drv);
+static void notenetdev_work(FAR void *priv);
+static int note_netdev_add(FAR struct note_driver_s *driver,
+                           FAR const void *note, size_t notelen,
+                           bool noswitches);
+static void note_netdev_flush(FAR struct note_driver_s *driver);
 
 /****************************************************************************
  * Private Data
@@ -73,7 +71,8 @@ static int netdev_note_panic_callback(FAR struct notifier_block *nb,
 
 static const struct note_driver_ops_s g_notenetdev_ops =
 {
-  note_netdev_add
+  .add = note_netdev_add,
+  .flush = note_netdev_flush,
 };
 
 /****************************************************************************
@@ -83,12 +82,12 @@ static const struct note_driver_ops_s g_notenetdev_ops =
 struct notenet_driver_s g_notenet =
 {
   {
-    "net",
 #ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
+    "net",
     {
       {
         CONFIG_SCHED_INSTRUMENTATION_FILTER_DEFAULT_MODE,
-#  ifdef CONFIG_SMP
+#  ifndef CONFIG_UP
         CONFIG_SCHED_INSTRUMENTATION_CPUSET
 #  endif
       },
@@ -257,9 +256,9 @@ static void notenetdev_work(FAR void *arg)
  *
  ****************************************************************************/
 
-static void note_netdev_add(FAR struct note_driver_s *driver,
-                            FAR const void *note, size_t notelen,
-                            bool noswitches)
+static int note_netdev_add(FAR struct note_driver_s *driver,
+                           FAR const void *note, size_t notelen,
+                           bool noswitches)
 {
   FAR struct notenet_driver_s *drv =
     (FAR struct notenet_driver_s *)driver;
@@ -272,7 +271,7 @@ static void note_netdev_add(FAR struct note_driver_s *driver,
   if (!drv->bound)
     {
       spin_unlock_irqrestore_notrace(&drv->lock, flags);
-      return;
+      return -ENODEV;
     }
 
   /* Drop the note if there is no packet or the packet is full, and let
@@ -313,35 +312,16 @@ kick:
     {
       work_queue(HPWORK, &drv->work, notenetdev_work, drv, delay);
     }
-}
-
-/****************************************************************************
- * Name: netdev_note_panic_callback
- *
- * Description:
- *   Flush the buffered notes on panic.  Nothing else runs at this point,
- *   so the packet is sent inline without netdev_lock().
- *
- ****************************************************************************/
-
-static int netdev_note_panic_callback(FAR struct notifier_block *nb,
-                                      unsigned long action,
-                                      FAR void *data)
-{
-  FAR struct notenet_driver_s *drv =
-    container_of(nb, struct notenet_driver_s, nb);
-  FAR netpkt_t *pkt;
-
-  if (action == PANIC_KERNEL_FINAL)
-    {
-      pkt = notenetdev_take(drv);
-      if (pkt != NULL)
-        {
-          notenetdev_send(drv, pkt);
-        }
-    }
 
   return 0;
+}
+
+static void note_netdev_flush(FAR struct note_driver_s *driver)
+{
+  FAR struct notenet_driver_s *drv =
+    (FAR struct notenet_driver_s *)driver;
+
+  notenetdev_transfer(drv);
 }
 
 /****************************************************************************
@@ -393,17 +373,8 @@ int notenet_init(FAR struct netdev_lowerhalf_s *dev)
   pkt = netpoll_udp_pkt_alloc(&note->np);
 
   flags = spin_lock_irqsave_notrace(&note->lock);
-  note->pkt   = pkt;
-  note->next  = 0;
-  note->bound = true;
+  note->pkt = pkt;
   spin_unlock_irqrestore_notrace(&note->lock, flags);
-
-  /* Register panic notifier */
-
-  note->nb.notifier_call = netdev_note_panic_callback;
-  panic_notifier_chain_register(&note->nb);
-
-  /* Start the work: the first notes can be suspend and resume notes */
 
   if (work_available(&note->work))
     {

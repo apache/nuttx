@@ -43,7 +43,7 @@ set(SRCS
     exit.c)
 
 if(CONFIG_SCHED_HAVE_PARENT)
-  list(APPEND SRCS task_getppid.c task_reparent.c)
+  list(APPEND SRCS task_getppid.c task_reparent.c task_namepool.c)
 endif()
 
 if(CONFIG_ARCH_HAVE_VFORK OR CONFIG_ARCH_HAVE_FORK)
