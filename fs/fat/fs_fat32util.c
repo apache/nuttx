@@ -1974,7 +1974,13 @@ int fat_ffcacheread(struct fat_mountpt_s *fs, struct fat_file_s *ff,
             }
 
           peer->ff_bflags &= ~FFBUFF_DIRTY;
-          ff->ff_bflags  &= ~FFBUFF_VALID;
+
+          /* A different cached sector may still need to be flushed below. */
+
+          if (ff->ff_cachesector == sector)
+            {
+              ff->ff_bflags &= ~FFBUFF_VALID;
+            }
         }
     }
 
