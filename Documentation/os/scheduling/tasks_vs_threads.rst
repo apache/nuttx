@@ -102,13 +102,10 @@ The cost of the task group structure varies with such things as:
 
 * The number of pre-allocated file descriptors per block (controlled by
   ``CONFIG_NFILE_DESCRIPTORS_PER_BLOCK``),
-* The number of streams that you have configured for C buffered I/O
-  (controlled by ``CONFIG_NFILE_STREAMS``),
+* The number of streams for C buffered I/O that the task opens,
 * The size of the I/O buffer configured for for each stream
   (controlled by ``CONFIG_STDIO_BUFFER_SIZE``). This setting is especially
   important because there is an I/O buffer for each opened stream.
-* The number of sockets that you have configured
-  (controlled by ``CONFIG_NSOCKET_DESCRIPTORS``).
 * The size of dynamic data such as environment variables
   (size is determined by your usage).
 
