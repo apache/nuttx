@@ -5,9 +5,9 @@ IS25XP NOR Flash
 NuttX provides support for SPI based NOR flashes from IS25XP family.
 Supported capacity is up to 512 Mbit (64 MB).
 
-The driver can be enabled by ``CONFIG_MTD_IS25PX`` option. It is possible
-to select the SPI mode with ``CONFIG_IS25PX_SPIMODE`` option and
-communication frequency with ``CONFIG_IS25PX_SPIFREQUENCY`` option.
+The driver can be enabled by ``CONFIG_MTD_IS25XP`` option. It is possible
+to select the SPI mode with ``CONFIG_IS25XP_SPIMODE`` option and
+communication frequency with ``CONFIG_IS25XP_SPIFREQUENCY`` option.
 
 The size of the flash is set automatically during the device initialization.
 

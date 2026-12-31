@@ -5,11 +5,11 @@ AT45DB NOR Flash
 NuttX provides support for SPI based NOR flash AT45DB. The supported
 capacity is 16 Mbit (2 MB).
 
-The driver is enabled by option ``CONFIG_MTD_AT64DB``. It is possible
-to set communication frequency with ``CONFIG_AT64DB_FREQUENCY`` option.
+The driver is enabled by option ``CONFIG_MTD_AT45DB``. It is possible
+to set communication frequency with ``CONFIG_AT45DB_FREQUENCY`` option.
 
-Option ``CONFIG_AT64DB_PREWAIT`` enables high performance write logic,
-option ``CONFIG_AT64DB_PRWSAVE`` allows to device to enter power save mode.
+Option ``CONFIG_AT45DB_PREWAIT`` enables high performance write logic,
+option ``CONFIG_AT45DB_PWRSAVE`` allows to device to enter power save mode.
 
 The flash memory has to be initialized before used. This is typically done
 from board support package layer during the board's bringup phase. This
