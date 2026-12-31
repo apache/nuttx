@@ -72,24 +72,6 @@
 #define list_stoppedtasks()      (&g_stoppedtasks)
 #define list_inactivetasks()     (&g_inactivetasks)
 
-/* These are macros to access the current CPU and the current task on a CPU.
- * These macros are intended to support a future SMP implementation.
- * NOTE: this_task() for SMP is implemented in sched_thistask.c
- */
-
-#ifdef CONFIG_SMP
-#  define current_task(cpu)      (per_cpu_var_smp(g_assignedtasks, cpu))
-#else
-#  define current_task(cpu)      ((FAR struct tcb_s *)list_readytorun()->head)
-#endif
-
-/* This macro returns the running task which may different from this_task()
- * during interrupt level context switches.
- */
-
-#define running_task() \
-  (up_interrupt_context() ? g_running_task : this_task())
-
 /* List attribute flags */
 
 #define TLIST_ATTR_PRIORITIZED   (1 << 0) /* Bit 0: List is prioritized */
@@ -159,48 +141,9 @@ typedef struct tasklist_s tasklist_table_t[NUM_TASK_STATES];
  * Public Data
  ****************************************************************************/
 
-/* Declared in nx_start.c ***************************************************/
-
-/* The state of a task is indicated both by the task_state field of the TCB
- * and by a series of task lists.  All of these tasks lists are declared
- * below. Although it is not always necessary, most of these lists are
- * prioritized so that common list handling logic can be used (only the
- * g_readytorun and g_pendingtasks lists, and the wait lists in each
- * semaphore, event and message queue, need to be prioritized).
- */
-
-/* This is the list of all tasks that are ready to run.  This is a
- * prioritized list with head of the list holding the highest priority
- * (unassigned) task.  In the non-SMP case, the head of this list is the
- * currently active task and the tail of this list, the lowest priority
- * task, is always the IDLE task.
- */
-
-DECLARE_PER_CPU_BMP(dq_queue_t, g_readytorun);
-#define g_readytorun this_cpu_var_bmp(g_readytorun)
+/* Scheduler-private task lists. */
 
 #ifdef CONFIG_SMP
-/* In order to support SMP, the function of the g_readytorun list changes,
- * The g_readytorun is still used but in the SMP case it will contain only:
- *
- *  - Only tasks/threads that are eligible to run, but not currently running,
- *    and
- *  - Tasks/threads that have not been assigned to a CPU.
- *
- * Otherwise, the TCB will be retained in an assigned task vector,
- * g_assignedtasks.  As its name suggests, on 'g_assignedtasks vector for CPU
- * 'n' would contain only the task/thread which is running on the CPU 'n'.
- * Tasks/threads would be assigned a particular CPU by one of two
- * mechanisms:
- *
- *  - (Semi-)permanently through an RTOS interfaces such as
- *    pthread_attr_setaffinity(), or
- *  - Temporarily through scheduling logic when a previously unassigned task
- *    is made to run.
- */
-
-DECLARE_PER_CPU_SMP(FAR struct tcb_s *, g_assignedtasks);
-
 /* g_delivertasks is used to indicate that a task switch is scheduled for
  * another cpu to be processed.
  */
@@ -456,34 +399,6 @@ static inline_function void nxsched_set_policy(FAR struct tcb_s *tcb,
   while (!atomic_try_cmpxchg(&tcb->shared_flags, &old,
                              (old & ~TCB_FLAG_POLICY_MASK) | policy));
 }
-
-#if defined(up_this_task)
-#  define this_task()            up_this_task()
-#elif !defined(CONFIG_SMP)
-#  define this_task()            ((FAR struct tcb_s *)g_readytorun.head)
-#else
-noinstrument_function
-static inline_function FAR struct tcb_s *this_task(void)
-{
-  FAR struct tcb_s *tcb;
-  irqstate_t flags;
-
-  /* Use up_irq_save directly to avoid recursion when called from
-   * irq_save() -> nxsched_critmon_irqdisable() -> running_task() path.
-   */
-
-  flags = up_irq_save();
-
-  /* Obtain the TCB which is current running on this CPU */
-
-  tcb = current_task(this_cpu());
-
-  /* Enable local interrupts */
-
-  up_irq_restore(flags);
-  return tcb;
-}
-#endif
 
 #if defined(CONFIG_STACKCHECK_MARGIN) && \
            (CONFIG_STACKCHECK_MARGIN != -1)

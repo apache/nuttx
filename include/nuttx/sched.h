@@ -1048,6 +1048,58 @@ DECLARE_PER_CPU(clock_t, g_busywait_total);
 DECLARE_PER_CPU(FAR struct tcb_s *, g_running_tasks);
 #define g_running_task this_cpu_var(g_running_tasks)
 
+/* The ready-to-run queue contains the current task in non-SMP builds. */
+
+DECLARE_PER_CPU_BMP(dq_queue_t, g_readytorun);
+#define g_readytorun this_cpu_var_bmp(g_readytorun)
+
+#ifdef CONFIG_SMP
+/* In SMP builds, tasks currently assigned to CPUs are held separately from
+ * the ready-to-run queue.
+ */
+
+DECLARE_PER_CPU_SMP(FAR struct tcb_s *, g_assignedtasks);
+#endif
+
+/* Helpers for accessing the current and running tasks. */
+
+#ifdef CONFIG_SMP
+#  define current_task(cpu)      (per_cpu_var_smp(g_assignedtasks, cpu))
+#else
+#  define current_task(cpu)      ((FAR struct tcb_s *)g_readytorun.head)
+#endif
+
+#define running_task() \
+  (up_interrupt_context() ? g_running_task : this_task())
+
+#if defined(up_this_task)
+#  define this_task()            up_this_task()
+#elif !defined(CONFIG_SMP)
+#  define this_task()            ((FAR struct tcb_s *)g_readytorun.head)
+#else
+noinstrument_function
+static inline_function FAR struct tcb_s *this_task(void)
+{
+  FAR struct tcb_s *tcb;
+  irqstate_t flags;
+
+  /* Use up_irq_save directly to avoid recursion when called from
+   * irq_save() -> nxsched_critmon_irqdisable() -> running_task() path.
+   */
+
+  flags = up_irq_save();
+
+  /* Obtain the TCB which is currently running on this CPU. */
+
+  tcb = current_task(this_cpu());
+
+  /* Enable local interrupts. */
+
+  up_irq_restore(flags);
+  return tcb;
+}
+#endif
+
 extern const struct tcbinfo_s g_tcbinfo;
 
 /****************************************************************************
@@ -1811,7 +1863,30 @@ pid_t nxsched_gettid(void);
  *
  ****************************************************************************/
 
-pid_t nxsched_getpid(void);
+static inline_function pid_t nxsched_getpid(void)
+{
+  FAR struct tcb_s *rtcb;
+  pid_t ret = IDLE_PROCESS_ID;
+
+  /* Get the TCB at the head of the ready-to-run task list.  That
+   * will usually be the currently executing task.  There is are two
+   * exceptions to this:
+   *
+   * Early in the start-up sequence, the ready-to-run list may be
+   * empty!  In this case, of course, the CPU0 start-up/IDLE thread with
+   * pid == 0 must be running, and
+   */
+
+  rtcb = this_task();
+  if (rtcb != NULL && rtcb->group != NULL)
+    {
+      /* Yes.. Return the Process ID */
+
+      ret = rtcb->group->tg_pid;
+    }
+
+  return ret;
+}
 
 /****************************************************************************
  * Name: nxsched_getppid

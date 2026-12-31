@@ -31,7 +31,6 @@ set(SRCS
     task_exit.c
     task_exithook.c
     task_getgroup.c
-    task_getpid.c
     task_prctl.c
     task_recover.c
     task_restart.c
