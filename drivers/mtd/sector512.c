@@ -498,6 +498,11 @@ static ssize_t s512_read(FAR struct mtd_dev_s *dev,
 
       memcpy(buffer, src + sectoffset, xfrsize);
       buffer += xfrsize;
+
+      /* Continue at the beginning of the next sector */
+
+      sectoffset = 0;
+      sector++;
     }
 
   finfo("return nbytes: %d\n", (int)nbytes);
