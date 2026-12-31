@@ -71,6 +71,8 @@ static void notesnap_suspend(FAR struct note_driver_s *drv,
                              FAR struct tcb_s *tcb);
 static void notesnap_resume(FAR struct note_driver_s *drv,
                             FAR struct tcb_s *tcb);
+static void notesnap_ready(FAR struct note_driver_s *drv,
+                           FAR struct tcb_s *tcb, uint8_t state);
 #endif
 #ifdef CONFIG_SMP
 static void notesnap_cpu_start(FAR struct note_driver_s *drv,
@@ -101,6 +103,19 @@ static void notesnap_syscall_leave(FAR struct note_driver_s *drv, int nr,
 static void notesnap_irqhandler(FAR struct note_driver_s *drv, int irq,
                                 FAR void *handler, bool enter);
 #endif
+#ifdef CONFIG_SCHED_INSTRUMENTATION_WDOG
+static void notesnap_wdog(FAR struct note_driver_s *drv, uint8_t event,
+                          FAR void *handler, FAR const void *arg);
+#endif
+#ifdef CONFIG_SCHED_INSTRUMENTATION_WQUEUE
+static void notesnap_wqueue(FAR struct note_driver_s *drv, uint8_t event,
+                            FAR void *worker, FAR const void *arg);
+#endif
+#ifdef CONFIG_SCHED_INSTRUMENTATION_HEAP
+static void notesnap_heap(FAR struct note_driver_s *drv, uint8_t event,
+                          FAR void *heap, FAR void *mem, size_t size,
+                          size_t curused);
+#endif
 
 /****************************************************************************
  * Private Data
@@ -114,6 +129,7 @@ static const struct note_driver_ops_s g_notesnap_ops =
 #ifdef CONFIG_SCHED_INSTRUMENTATION_SWITCH
   notesnap_suspend,
   notesnap_resume,
+  notesnap_ready,
 #endif
 #ifdef CONFIG_SMP
   notesnap_cpu_start,
@@ -135,6 +151,15 @@ static const struct note_driver_ops_s g_notesnap_ops =
 #ifdef CONFIG_SCHED_INSTRUMENTATION_IRQHANDLER
   notesnap_irqhandler,
 #endif
+#ifdef CONFIG_SCHED_INSTRUMENTATION_WDOG
+  notesnap_wdog,
+#endif
+#ifdef CONFIG_SCHED_INSTRUMENTATION_WQUEUE
+  notesnap_wqueue,
+#endif
+#ifdef CONFIG_SCHED_INSTRUMENTATION_HEAP
+  notesnap_heap,
+#endif
 };
 
 static FAR const char *g_notesnap_type[] =
@@ -144,6 +169,7 @@ static FAR const char *g_notesnap_type[] =
   "NOTE_STOP",
   "NOTE_SUSPEND",
   "NOTE_RESUME",
+  "NOTE_READY",
   "NOTE_TASKNAME",
   "NOTE_CPU_START",
   "NOTE_CPU_STARTED",
@@ -163,6 +189,10 @@ static FAR const char *g_notesnap_type[] =
   "NOTE_WDOG_CANCEL",
   "NOTE_WDOG_ENTER",
   "NOTE_WDOG_LEAVE",
+  "NOTE_WQUEUE_START",
+  "NOTE_WQUEUE_CANCEL",
+  "NOTE_WQUEUE_ENTER",
+  "NOTE_WQUEUE_LEAVE",
   "NOTE_HEAP_ADD",
   "NOTE_HEAP_REMOVE",
   "NOTE_HEAP_ALLOC",
@@ -174,6 +204,8 @@ static FAR const char *g_notesnap_type[] =
   "NOTE_DUMP_BINARY",
   "NOTE_DUMP_COUNTER",
   "NOTE_DUMP_THREADTIME",
+  "NOTE_DUMP_ASYNC_BEGIN",
+  "NOTE_DUMP_ASYNC_END",
 };
 
 static_assert(
@@ -188,12 +220,12 @@ static_assert(
 DEFINE_PER_CPU_BMP(struct notesnap_s, g_notesnap) =
 {
   {
-    "snap",
 #ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
+    "snap",
     {
       {
         CONFIG_DRIVERS_NOTESNAP_FILTER_DEFAULT_MODE,
-#  ifdef CONFIG_SMP
+#  ifndef CONFIG_UP
         CONFIG_DRIVERS_NOTESNAP_CPUSET
 #  endif
       },
@@ -273,6 +305,12 @@ static void notesnap_resume(FAR struct note_driver_s *drv,
 {
   notesnap_common(drv, tcb, NOTE_RESUME, 0);
 }
+
+static void notesnap_ready(FAR struct note_driver_s *drv,
+                           FAR struct tcb_s *tcb, uint8_t state)
+{
+  notesnap_common(drv, tcb, NOTE_READY, state);
+}
 #endif
 
 #ifdef CONFIG_SMP
@@ -339,6 +377,31 @@ static void notesnap_syscall_leave(FAR struct note_driver_s *drv, int nr,
 }
 #endif
 
+#ifdef CONFIG_SCHED_INSTRUMENTATION_WDOG
+static void notesnap_wdog(FAR struct note_driver_s *drv, uint8_t event,
+                          FAR void *handler, FAR const void *arg)
+{
+  notesnap_common(drv, this_task(), event, (uintptr_t)handler);
+}
+#endif
+
+#ifdef CONFIG_SCHED_INSTRUMENTATION_WQUEUE
+static void notesnap_wqueue(FAR struct note_driver_s *drv, uint8_t event,
+                            FAR void *worker, FAR const void *arg)
+{
+  notesnap_common(drv, this_task(), event, (uintptr_t)worker);
+}
+#endif
+
+#ifdef CONFIG_SCHED_INSTRUMENTATION_HEAP
+static void notesnap_heap(FAR struct note_driver_s *drv, uint8_t event,
+                          FAR void *heap, FAR void *mem, size_t size,
+                          size_t curused)
+{
+  notesnap_common(drv, this_task(), event, (uintptr_t)mem);
+}
+#endif
+
 #ifdef CONFIG_DRIVERS_NOTESNAP_CRASH_DUMP
 static void notesnap_dump(void)
 {
@@ -398,20 +461,22 @@ void notesnap_dump_with_stream(FAR struct lib_outstream_s *stream)
       FAR struct notesnap_chunk_s *note = &g_notesnap.buffer
           [(index + i) % CONFIG_DRIVERS_NOTESNAP_NBUFFERS];
       struct timespec time;
+      char name[CONFIG_TASK_NAME_SIZE + 1];
 
       NOTE_PERF_CONVERT(note->count, &time);
+      nxtask_namepool_get(note->pid, name, sizeof(name));
       lib_sprintf(stream,
-                  "snapshoot: [%" PRIu64 ".%09ld] "
-#ifdef CONFIG_SMP
-                  "[CPU%d] "
-#endif
-                  "[%d] %-16s %#" PRIxPTR "\n",
-                  time.tv_sec,
-                  time.tv_nsec,
+                  "snapshoot: %8s-%-3d [%d] %3" PRIu64 ".%09u: "
+                  "%-16s %#" PRIxPTR "\n",
+                  name, note->pid,
 #ifdef CONFIG_SMP
                   note->cpu,
+#else
+                  0,
 #endif
-                  note->pid, g_notesnap_type[note->type], note->args);
+                  (uint64_t)time.tv_sec,
+                  (unsigned)time.tv_nsec,
+                  g_notesnap_type[note->type], note->args);
     }
 
   atomic_set(&g_notesnap.dumping, false);

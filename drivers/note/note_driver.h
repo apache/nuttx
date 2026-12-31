@@ -57,11 +57,11 @@ static_assert(NOTE_BUFFER_SIZE >= sizeof(struct note_event_s),
 
 #ifdef CONFIG_SCHED_INSTRUMENTATION_DUMP
 void note_driver_printf_ip(FAR struct note_driver_s *driver, uint8_t tag,
-                           uint8_t level, uintptr_t ip, uint32_t type,
+                           uint8_t level, uintptr_t ip, uint64_t type,
                            FAR const char *fmt, ...) printf_like(6, 7);
 
 void note_driver_vprintf_ip(FAR struct note_driver_s *driver, uint8_t tag,
-                            uint8_t level, uintptr_t ip, uint32_t type,
+                            uint8_t level, uintptr_t ip, uint64_t type,
                             FAR const char *fmt,
                             va_list *va) printf_like(6, 0);
 
@@ -72,6 +72,18 @@ size_t note_driver_event_ip(FAR struct note_driver_s *driver, uint8_t tag,
 #  define note_driver_printf_ip(d,t,l,i,p,f,a)
 #  define note_driver_vprintf_ip(d,t,l,i,p,f,a)
 #  define note_driver_event_ip(d,t,l,i,e,b,n)
+#endif
+
+/* Sometimes perf_getime is not a syscall */
+
+#ifdef CONFIG_ARCH_PERF_EVENTS_USER_ACCESS
+#  define NOTE_PERF_GETTIME perf_gettime
+#  define NOTE_PERF_CONVERT(e, t) perf_convert(e, t)
+#else
+clock_t UP_REALSYM(perf_gettime)(void);
+void UP_REALSYM(perf_convert)(clock_t elapsed, FAR struct timespec *ts);
+#  define NOTE_PERF_GETTIME UP_REALSYM(perf_gettime)
+#  define NOTE_PERF_CONVERT(e, t) UP_REALSYM(perf_convert)(e, t)
 #endif
 
 /****************************************************************************
@@ -95,7 +107,7 @@ DECLARE_PER_CPU_BMP(struct noterpmsg_driver_s, g_noterpmsg_driver);
 #endif
 
 #ifdef CONFIG_DRIVERS_NOTELOWEROUT
-DECLARE_PER_CPU_BMP(struct notestream_driver_s, g_notestream_lowerout);
+DECLARE_PER_CPU_BMP(struct note_driver_s, g_notelowout);
 #endif
 
 #ifdef CONFIG_DRIVERS_NOTET32FDX
@@ -106,9 +118,50 @@ DECLARE_PER_CPU_BMP(struct notefdx_s, g_notefdx);
 DECLARE_PER_CPU_BMP(struct notesnap_s, g_notesnap);
 #endif
 
+#ifdef CONFIG_DRIVERS_NOTENET
+extern struct notenet_driver_s g_notenet;
+#endif
+
+#ifdef CONFIG_DRIVERS_NOTESTREAM
+DECLARE_PER_CPU_BMP(struct notestream_s, g_notestream);
+#endif
+
 /****************************************************************************
  * Public Function Prototypes
  ****************************************************************************/
+
+static inline bool note_is_safe(FAR const void *note, size_t len,
+                                bool noswitches)
+{
+  FAR const struct note_common_s *cmn =
+    (FAR const struct note_common_s *)note;
+
+  if (noswitches)
+    {
+      return false;
+    }
+
+  switch (cmn->nc_type)
+    {
+      case NOTE_SUSPEND:
+      case NOTE_RESUME:
+      case NOTE_PREEMPT_LOCK:
+      case NOTE_PREEMPT_UNLOCK:
+      case NOTE_CSECTION_ENTER:
+      case NOTE_CSECTION_LEAVE:
+      case NOTE_SPINLOCK_LOCK:
+      case NOTE_SPINLOCK_LOCKED:
+      case NOTE_SPINLOCK_UNLOCK:
+      case NOTE_SPINLOCK_ABORT:
+      case NOTE_IRQ_ENTER:
+      case NOTE_IRQ_LEAVE:
+      case NOTE_WDOG_ENTER:
+      case NOTE_WDOG_LEAVE:
+        return false;
+      default:
+        return true;
+    }
+}
 
 /****************************************************************************
  * Name: note_common
@@ -129,24 +182,6 @@ DECLARE_PER_CPU_BMP(struct notesnap_s, g_notesnap);
 
 void note_common(FAR struct tcb_s *tcb, FAR struct note_common_s *note,
                  uint8_t length, uint8_t type);
-
-/****************************************************************************
- * Name: note_get_taskname
- *
- * Description:
- *   Get the task name string of the specified PID
- *
- * Input Parameters:
- *   PID - Task ID
- *   buf - A writable buffer to hold the task name
- *   len - The length of the buffer
- *
- * Returned Value:
- *   Return name if task name can be retrieved, otherwise "<noname>"
- *
- ****************************************************************************/
-
-FAR char *note_get_taskname(pid_t pid, FAR char *buf, size_t len);
 
 /****************************************************************************
  * Name: noteram_register

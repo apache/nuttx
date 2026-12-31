@@ -59,9 +59,9 @@ struct noterpmsg_driver_s
  * Private Function Prototypes
  ****************************************************************************/
 
-static void noterpmsg_add(FAR struct note_driver_s *driver,
-                          FAR const void *note, size_t notelen,
-                          bool noswitches);
+static int noterpmsg_add(FAR struct note_driver_s *driver,
+                         FAR const void *note, size_t notelen,
+                         bool noswitches);
 static void noterpmsg_vprintf(FAR struct note_driver_s *drv, uint8_t tag,
                               uint8_t level, uintptr_t ip, uint64_t type,
                               FAR const char *fmt, va_list va);
@@ -84,8 +84,8 @@ static const struct note_driver_ops_s g_noterpmsg_ops =
 DEFINE_PER_CPU_BMP(struct noterpmsg_driver_s, g_noterpmsg_driver) =
 {
   {
-    "rpmsg",
 #ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
+    "rpmsg",
     {
       {
         CONFIG_DRIVERS_NOTERPMSG_FILTER_DEFAULT_MODE,
@@ -232,9 +232,9 @@ static void noterpmsg_work(FAR void *priv)
     }
 }
 
-static void noterpmsg_add(FAR struct note_driver_s *driver,
-                          FAR const void *note, size_t notelen,
-                          bool noswitches)
+static int noterpmsg_add(FAR struct note_driver_s *driver,
+                         FAR const void *note, size_t notelen,
+                         bool noswitches)
 {
   FAR struct noterpmsg_driver_s *drv =
     (FAR struct noterpmsg_driver_s *)driver;
@@ -284,6 +284,8 @@ static void noterpmsg_add(FAR struct note_driver_s *driver,
       work_queue(HPWORK, &drv->work, noterpmsg_work, drv,
                  NOTE_RPMSG_WORK_DELAY);
     }
+
+  return 0;
 }
 
 static void noterpmsg_vprintf(FAR struct note_driver_s *drv, uint8_t tag,
