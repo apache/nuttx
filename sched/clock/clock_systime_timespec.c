@@ -70,15 +70,21 @@ void clock_systime_timespec(FAR struct timespec *ts)
       flags = spin_lock_irqsave(&g_basetime_lock);
       clock_timespec_subtract(ts, &g_basetime, ts);
       spin_unlock_irqrestore(&g_basetime_lock, flags);
+      return;
     }
-  else
-    {
-      ts->tv_sec = 0;
-      ts->tv_nsec = 0;
-    }
-#elif defined(CONFIG_ALARM_ARCH) || \
-      defined(CONFIG_TIMER_ARCH) || \
-      defined(CONFIG_SCHED_TICKLESS)
+
+  /* The RTC is not ready yet.  Use the system timer until then, because the
+   * time must advance for the watchdog timers.  Some RTC drivers wait with a
+   * watchdog timer before they enable the RTC.
+   */
+
+  ts->tv_sec = 0;
+  ts->tv_nsec = 0;
+#endif
+
+#if defined(CONFIG_ALARM_ARCH) || \
+    defined(CONFIG_TIMER_ARCH) || \
+    defined(CONFIG_SCHED_TICKLESS)
   up_timer_gettime(ts);
 #else
   clock_ticks2time(ts, clock_get_sched_ticks());
