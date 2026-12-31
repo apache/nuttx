@@ -253,14 +253,11 @@ allocations.
 Dual, Partitioned Heaps
 -----------------------
 
-Two configuration options can change this behavior:
+One configuration option can change this behavior:
 
-* ``CONFIG_MM_MULTIHEAP=y``. This changes internal memory manager interfaces
-  so that multiple heaps can be supported.
-* ``CONFIG_MM_KERNEL_HEAP=y``. Uses the multi-heap capability to enable
-  a kernel heap
+* ``CONFIG_MM_KERNEL_HEAP=y``. Enables a separate kernel heap
 
-If this both options are defined defined, the two heap partitions and
+If this option is defined, the two heap partitions and
 two copies of the memory allocators are built:
 
 One un-protected heap partition that will allocate user accessible memory
@@ -349,8 +346,6 @@ configuration from a "flat" to a protected build:
   be expected to reside at this location.
 * ``CONFIG_PASS1_TARGET="all"``. This is the build target to use for
   invoking the pass1 make.
-* ``CONFIG_MM_MULTIHEAP=y``. This changes internal memory manager
-  interfaces so that multiple heaps can be supported.
 * ``CONFIG_MM_KERNEL_HEAP=y``. NuttX supports the option of using a
   single user-accessible heap or, if this options is defined,
   two heaps: (1) one that will allocate user accessible memory
@@ -387,21 +382,22 @@ configuration from a "flat" to a protected build:
 
 Architecture-Specific Options:
 
-* ``CONFIG_SYS_RESERVED=8``. The user application logic
+* ``CONFIG_SYS_RESERVED``. The user application logic
   interfaces with the kernel blob using system calls.
   The architecture-specific logic may need to reserved a
-  few system calls for its own internal use. The ARMv7-M
-  architectures all require 8 reserved system calls.
+  few system calls for its own internal use. This is not a
+  configuration option: the architecture defines the value in
+  its ``syscall.h``.
 * ``CONFIG_SYS_NNEST=2``. System calls may be nested. The
   system must retain information about each nested system
   call and this setting is used to set aside resources for
   nested system calls. In the current architecture, a maximum
   nesting level of two is all that is needed.
-* ``CONFIG_ARMV7M_MPU=y``. This settings enables support for
+* ``CONFIG_ARM_MPU=y``. This settings enables support for
   the ARMv7-M Memory Protection Unit (MPU). The MPU is used
   to prohibit user-mode access to kernel resources.
-* ``CONFIG_ARMV7M_MPU_NREGIONS=8``. The ARMv7-M MPU supports 8
-  protection regions.
+* ``CONFIG_ARM_MPU_NREGIONS=8``. The number of protection regions
+  of the MPU: 8, or 16 on some Cortex-M7 chips.
 
 Size Expansion
 ==============
