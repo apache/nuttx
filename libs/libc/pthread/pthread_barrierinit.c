@@ -88,7 +88,7 @@ int pthread_barrier_init(FAR pthread_barrier_t *barrier,
       sem_init(&barrier->sem, 0, 0);
       barrier->count = count;
       barrier->wait_count = 0;
-      nxmutex_init(&barrier->mutex);
+      sem_init(&barrier->gate, 0, 1);
     }
 
   return ret;

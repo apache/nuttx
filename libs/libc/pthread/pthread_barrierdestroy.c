@@ -63,7 +63,6 @@
 
 int pthread_barrier_destroy(FAR pthread_barrier_t *barrier)
 {
-  int semcount;
   int ret = OK;
 
   if (!barrier)
@@ -72,19 +71,24 @@ int pthread_barrier_destroy(FAR pthread_barrier_t *barrier)
     }
   else
     {
-      ret = nxsem_get_value(&barrier->sem, &semcount);
+      ret = nxsem_trywait(&barrier->gate);
       if (ret < 0)
         {
-          return -ret;
+          return ret == -EAGAIN ? EBUSY : -ret;
         }
 
-      if (semcount < 0)
+      if (barrier->wait_count != 0)
         {
+          nxsem_post(&barrier->gate);
           return EBUSY;
         }
 
       ret = -nxsem_destroy(&barrier->sem);
-      barrier->count = 0;
+      if (ret == OK)
+        {
+          ret = -nxsem_destroy(&barrier->gate);
+          barrier->count = 0;
+        }
     }
 
   return ret;
