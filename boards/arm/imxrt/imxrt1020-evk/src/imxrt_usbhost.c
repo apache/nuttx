@@ -29,13 +29,11 @@
 #include <sys/types.h>
 #include <stdint.h>
 #include <stdbool.h>
-#include <sched.h>
 #include <errno.h>
-#include <assert.h>
+#include <syslog.h>
 
 #include <nuttx/debug.h>
 #include <nuttx/irq.h>
-#include <nuttx/kthread.h>
 #include <nuttx/usb/usbdev.h>
 #include <nuttx/usb/usbhost.h>
 #include <nuttx/usb/usbdev_trace.h>
@@ -53,70 +51,6 @@
 #if defined(CONFIG_IMXRT_USBOTG) || defined(CONFIG_USBHOST)
 
 /****************************************************************************
- * Pre-processor Definitions
- ****************************************************************************/
-
-#ifndef CONFIG_USBHOST_DEFPRIO
-#  define CONFIG_USBHOST_DEFPRIO 50
-#endif
-
-#ifndef CONFIG_USBHOST_STACKSIZE
-#  ifdef CONFIG_USBHOST_HUB
-#    define CONFIG_USBHOST_STACKSIZE 1536
-#  else
-#    define CONFIG_USBHOST_STACKSIZE 1024
-#  endif
-#endif
-
-/****************************************************************************
- * Private Data
- ****************************************************************************/
-
-/* Retained device driver handle */
-
-static struct usbhost_connection_s *g_ehciconn;
-
-/****************************************************************************
- * Private Functions
- ****************************************************************************/
-
-/****************************************************************************
- * Name: ehci_waiter
- *
- * Description:
- *   Wait for USB devices to be connected to the EHCI root hub.
- *
- ****************************************************************************/
-
-static int ehci_waiter(int argc, char *argv[])
-{
-  struct usbhost_hubport_s *hport;
-
-  uinfo("ehci_waiter:  Running\n");
-  for (; ; )
-    {
-      /* Wait for the device to change state */
-
-      DEBUGVERIFY(CONN_WAIT(g_ehciconn, &hport));
-      syslog(LOG_INFO, "ehci_waiter: %s\n",
-             hport->connected ? "connected" : "disconnected");
-
-      /* Did we just become connected? */
-
-      if (hport->connected)
-        {
-          /* Yes.. enumerate the newly connected device */
-
-          CONN_ENUMERATE(g_ehciconn, hport);
-        }
-    }
-
-  /* Keep the compiler from complaining */
-
-  return 0;
-}
-
-/****************************************************************************
  * Public Functions
  ****************************************************************************/
 
@@ -131,8 +65,10 @@ static int ehci_waiter(int argc, char *argv[])
  *
  ****************************************************************************/
 
+#ifdef CONFIG_USBHOST
 int imxrt_usbhost_initialize(void)
 {
+  struct usbhost_connection_s *conn;
   int ret;
 
   imxrt_clockall_usboh3();
@@ -196,9 +132,9 @@ int imxrt_usbhost_initialize(void)
 
   /* Then get an instance of the USB EHCI interface. */
 
-  g_ehciconn = imxrt_ehci_initialize(0);
+  conn = imxrt_ehci_initialize(0);
 
-  if (!g_ehciconn)
+  if (!conn)
     {
       uerr("ERROR: imxrt_ehci_initialize failed\n");
       return -ENODEV;
@@ -206,17 +142,16 @@ int imxrt_usbhost_initialize(void)
 
   /* Start a thread to handle device connection. */
 
-  ret = kthread_create("EHCI Monitor", CONFIG_USBHOST_DEFPRIO,
-                       CONFIG_USBHOST_STACKSIZE,
-                       ehci_waiter, NULL);
+  ret = usbhost_waiter_initialize(conn);
   if (ret < 0)
     {
-      uerr("ERROR: Failed to create ehci_waiter task: %d\n", ret);
+      uerr("ERROR: usbhost_waiter_initialize failed: %d\n", ret);
       return -ENODEV;
     }
 
   return OK;
 }
+#endif /* CONFIG_USBHOST */
 
 /****************************************************************************
  * Name: imxrt_usbhost_vbusdrive
@@ -227,6 +162,7 @@ int imxrt_usbhost_initialize(void)
  *   interface
  *
  * Input Parameters:
+ *   ctrid  - Selects the EHCI controller.
  *   rhport - Selects root hub port to be powered host interface.
  *            Since the IMXRT has only a downstream port, zero is
  *            the only possible value for this parameter.
@@ -237,9 +173,9 @@ int imxrt_usbhost_initialize(void)
  *
  ****************************************************************************/
 
-#define HCOR ((volatile struct ehci_hcor_s *)IMXRT_USBOTG_HCOR_BASE)
+#define HCOR(n) ((volatile struct ehci_hcor_s *)IMXRT_USBOTG_HCOR_BASE(n))
 
-void imxrt_usbhost_vbusdrive(int rhport, bool enable)
+void imxrt_usbhost_vbusdrive(int ctrid, int rhport, bool enable)
 {
   uint32_t regval;
 
@@ -251,14 +187,14 @@ void imxrt_usbhost_vbusdrive(int rhport, bool enable)
     {
       /* Then enable or disable VBUS power */
 
-      regval = HCOR->portsc[rhport];
+      regval = HCOR(ctrid)->portsc[rhport];
       regval &= ~EHCI_PORTSC_PP;
       if (enable)
         {
           regval |= EHCI_PORTSC_PP;
         }
 
-      HCOR->portsc[rhport] = regval;
+      HCOR(ctrid)->portsc[rhport] = regval;
     }
 }
 
