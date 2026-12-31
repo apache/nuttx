@@ -111,7 +111,7 @@ int               iswpunct(wint_t);
 int               iswspace(wint_t);
 int               iswupper(wint_t);
 int               iswxdigit(wint_t);
-int               towctrans(wint_t, wctrans_t);
+wint_t            towctrans(wint_t, wctrans_t);
 wint_t            towlower(wint_t);
 wint_t            towupper(wint_t);
 wctrans_t         wctrans(FAR const char *);
