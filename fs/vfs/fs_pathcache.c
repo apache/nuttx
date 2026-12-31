@@ -217,13 +217,19 @@ static int pathcache_create(FAR struct file *filep, FAR char *abspath,
       goto errout_with_file;
     }
 
-  /* Insert the entry into cache (internally locked) */
+  /* Take a reference before exposing the snapshot to the cache: a
+   * concurrent invalidation between the insert and the ready flag would
+   * otherwise free the snapshot while we still hold it.
+   */
+
+  pathcache_get(cached_file);
 
   ret = lru_cache_insert(&g_pathcache, abspath, strlen(abspath) + 1,
                          cached_file);
   if (ret < 0)
     {
-      goto errout_with_cached_file;
+      pathcache_put(cached_file);
+      return ret;
     }
 
   /* The snapshot is inserted unready so a concurrent lookup cannot hit it
@@ -240,10 +246,9 @@ static int pathcache_create(FAR struct file *filep, FAR char *abspath,
       cached_file->f_pathcache_ready = true;
     }
 
-  return OK;
+  pathcache_put(cached_file);
 
-errout_with_cached_file:
-  inode->u.i_mops->close(cached_file);
+  return OK;
 
 errout_with_file:
   inode_release(inode);
@@ -428,10 +433,12 @@ int pathcache_open(FAR struct file *filep, FAR const char *relpath,
 
   /* The snapshot is opened read-only, so only read-only opens use the
    * cache: a writable open would get a read-only descriptor, and O_EXCL
-   * must fail on an existing file instead of hitting the cache.
+   * must fail on an existing file instead of hitting the cache.  O_TRUNC
+   * changes the file, so it must bypass the cache too.
    */
 
   if ((oflags & O_ACCMODE) != O_RDONLY ||
+      (oflags & O_TRUNC) ||
       ((oflags & O_CREAT) && (oflags & O_EXCL)))
     {
       /* A writable open invalidates the cached read-only snapshot, and a
@@ -524,26 +531,6 @@ int pathcache_open(FAR struct file *filep, FAR const char *relpath,
       if (ret < 0)
         {
           goto errout_with_pathbuffer;
-        }
-
-      /* Drop the cached snapshot before O_TRUNC changes the state it
-       * describes.
-       */
-
-      if (oflags & O_TRUNC)
-        {
-          lru_cache_remove(&g_pathcache, abspath, strlen(abspath) + 1);
-        }
-
-      /* If the file is opened with O_TRUNC, truncate it */
-
-      if (oflags & O_TRUNC)
-        {
-          ret = inode->u.i_mops->truncate(filep, 0);
-          if (ret < 0)
-            {
-              goto errout_with_filep;
-            }
         }
 
       /* If the file is opened with O_APPEND, seek to the end */
