@@ -73,6 +73,10 @@
 #  include <rp23xx_romfsimg.h>
 #endif
 
+#ifdef CONFIG_NET_OA_TC6
+#  include "rp23xx_oa_tc6.h"
+#endif
+
 #if defined(CONFIG_RP23XX_BOARD_HAS_WS2812) && defined(CONFIG_WS2812)
 #  include "rp23xx_ws2812.h"
 #ifdef CONFIG_WS2812_HAS_WHITE
@@ -623,6 +627,16 @@ int rp23xx_common_bringup(void)
                  CONFIG_RP23XX_ROMFS_MOUNT_MOUNTPOINT,
                  ret);
         }
+    }
+
+#endif
+
+#if defined(CONFIG_NET_OA_TC6)
+
+  ret = board_oa_tc6_initialize();
+  if (ret < 0)
+    {
+      syslog(LOG_ERR, "ERROR: board_oa_tc6_initialize failed: %d\n", ret);
     }
 
 #endif
