@@ -78,7 +78,7 @@ uintptr_t g_cpu_intstack_top[CONFIG_NCPUS] =
  ****************************************************************************/
 
 #if CONFIG_ARCH_INTERRUPTSTACK > 7
-uintptr_t up_get_intstackbase(int cpu)
+uintptr_t noinstrument_function up_get_intstackbase(int cpu)
 {
 #ifdef CONFIG_UP
   return (uintptr_t)g_intstackalloc;

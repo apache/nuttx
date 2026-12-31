@@ -2615,7 +2615,7 @@ size_t up_check_intstack(int cpu, size_t check_size);
 #endif
 
 #if defined(CONFIG_ARCH_INTERRUPTSTACK) && CONFIG_ARCH_INTERRUPTSTACK > 3
-uintptr_t up_get_intstackbase(int cpu);
+uintptr_t up_get_intstackbase(int cpu) noinstrument_function;
 #endif
 
 /****************************************************************************
