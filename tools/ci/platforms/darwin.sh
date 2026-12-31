@@ -42,14 +42,18 @@ arm_clang_toolchain() {
 
   if [ ! -f "${NUTTXTOOLS}/clang-arm-none-eabi/bin/clang" ]; then
     local basefile
-    basefile=LLVMEmbeddedToolchainForArm-17.0.1-Darwin
+    basefile=ATfE-21.1.1-Darwin-universal
     cd "${NUTTXTOOLS}"
     # Download the latest ARM clang toolchain prebuilt by ARM
-    curl -O -L -s https://github.com/ARM-software/LLVM-embedded-toolchain-for-Arm/releases/download/release-17.0.1/${basefile}.dmg
+    curl -O -L -s https://github.com/arm/arm-toolchain/releases/download/release-21.1.1-ATfE/${basefile}.dmg
     sudo hdiutil attach ${basefile}.dmg
     sudo cp -R /Volumes/${basefile}/${basefile} "${NUTTXTOOLS}"/${basefile}
     sudo mv ${basefile} clang-arm-none-eabi
-    rm ${basefile}.dmg
+    # The newlib overlay provides the newlib runtime (incl. libm) and newlib.cfg
+    curl -O -L -s https://github.com/arm/arm-toolchain/releases/download/release-21.1.1-ATfE/ATfE-newlib-overlay-21.1.1.tar.xz
+    xz -d ATfE-newlib-overlay-21.1.1.tar.xz
+    sudo tar xf ATfE-newlib-overlay-21.1.1.tar -C clang-arm-none-eabi
+    rm ATfE-newlib-overlay-21.1.1.tar ${basefile}.dmg
   fi
 
   command clang --version
