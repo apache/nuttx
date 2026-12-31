@@ -234,36 +234,6 @@ else
   fi
 fi
 
-
-# Okay... Everything looks good.  Setup the configuration
-
-echo "  Copy files"
-
-# Resolve the board glob and directory components, but not Make.defs
-# itself, which may be a symlink.
-
-rootdir=$(cd -P "${TOPDIR}" && pwd -P)
-makedir=$(cd -P "$(dirname ${src_makedefs})" && pwd -P)
-
-# Keep external boards absolute since they need not move with the tree.
-
-src_makedefs=${makedir}/Make.defs
-src_makedefs=${src_makedefs#"${rootdir}/"}
-ln -sf "${src_makedefs}" "${TOPDIR}/Make.defs" || \
-  { echo "Failed to symlink ${src_makedefs}" ; exit 8 ; }
-
-${TOPDIR}/tools/process_config.sh -I ${configpath}/../../common/configs \
-  -I ${configpath}/../common -I ${configpath} -I ${TOPDIR}/../apps -I ${TOPDIR}/../nuttx-apps \
-  -o ${dest_config} ${src_config}
-install -m 644 ${src_config} "${backup_config}" || \
-  { echo "Failed to backup ${src_config}" ; exit 10 ; }
-
-# Install any optional files
-
-for opt in ${OPTFILES}; do
-  test -f ${configpath}/${opt} && install ${configpath}/${opt} "${TOPDIR}/"
-done
-
 # Extract values needed from the defconfig file.  We need:
 # (1) The CONFIG_WINDOWS_NATIVE setting to know it this is target for a
 #     native Windows
@@ -339,6 +309,34 @@ if [ ! -z "${appdir}" -a ! -d "${TOPDIR}/${posappdir}" ]; then
   exit 7
 fi
 
+# Okay... Everything looks good.  Setup the configuration
+
+echo "  Copy files"
+
+# Resolve the board glob and directory components, but not Make.defs
+# itself, which may be a symlink.
+
+rootdir=$(cd -P "${TOPDIR}" && pwd -P)
+makedir=$(cd -P "$(dirname ${src_makedefs})" && pwd -P)
+
+# Keep external boards absolute since they need not move with the tree.
+
+src_makedefs=${makedir}/Make.defs
+src_makedefs=${src_makedefs#"${rootdir}/"}
+ln -sf "${src_makedefs}" "${TOPDIR}/Make.defs" || \
+  { echo "Failed to symlink ${src_makedefs}" ; exit 8 ; }
+
+${TOPDIR}/tools/process_config.sh -I ${configpath}/../../common/configs \
+  -I ${configpath}/../common -I ${configpath} -I ${TOPDIR}/../apps -I ${TOPDIR}/../nuttx-apps \
+  -o ${dest_config} ${src_config}
+install -m 644 ${src_config} "${backup_config}" || \
+  { echo "Failed to backup ${src_config}" ; exit 10 ; }
+
+# Install any optional files
+
+for opt in ${OPTFILES}; do
+  test -f ${configpath}/${opt} && install ${configpath}/${opt} "${TOPDIR}/"
+done
 
 # If we did not use the CONFIG_APPS_DIR that was in the defconfig config file,
 # then append the correct application information to the tail of the .config

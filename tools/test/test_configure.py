@@ -28,6 +28,7 @@ import subprocess
 import tarfile
 import tempfile
 import unittest
+from contextlib import contextmanager
 from pathlib import Path
 
 
@@ -38,7 +39,8 @@ class ConfigureTest(unittest.TestCase):
             with self.subTest(boardconfig=arg):
                 self._check_board_link(arg)
 
-    def _check_board_link(self, boardconfig):
+    @contextmanager
+    def _board_tree(self):
         with tempfile.TemporaryDirectory() as directory:
             workspace = Path(directory)
             root = workspace / "nuttx"
@@ -66,6 +68,28 @@ class ConfigureTest(unittest.TestCase):
             (root / board / "scripts").mkdir()
             (root / board / "scripts/Make.defs").touch()
 
+            yield root, board
+
+    def test_retry_after_invalid_apps_path(self):
+        with self._board_tree() as (root, _):
+            configure = root / "tools/configure.sh"
+            result = subprocess.run(
+                [configure, "-a", "../missing", "sim:nsh"], cwd=root
+            )
+            self.assertEqual(result.returncode, 7)
+            for name in (".config", "defconfig", "Make.defs"):
+                self.assertFalse((root / name).exists(), name)
+
+            subprocess.run([configure, "sim:nsh"], cwd=root, check=True)
+            config = (root / ".config").read_text(encoding="utf-8").splitlines()
+            self.assertIn('CONFIG_APPS_DIR="../apps"', config)
+            self.assertIn('CONFIG_BASE_DEFCONFIG="sim:nsh"', config)
+            self.assertTrue((root / ".config.orig").is_file())
+
+    def _check_board_link(self, boardconfig):
+        with self._board_tree() as (root, board):
+            workspace = root.parent
+            tools = root / "tools"
             subprocess.run(
                 [tools / "configure.sh", boardconfig.format(root=root)],
                 cwd=workspace,
