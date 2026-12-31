@@ -97,9 +97,13 @@
 #  error "Cannot enable both interrupt mode and DMA mode for SPI"
 #endif
 
-/* SPI DMA priority */
-
 #ifdef CONFIG_STM32_SPI_DMA
+
+/* DMA1 stream 0, channel 0 is a valid mapping encoded as zero. */
+
+#  define SPI_DMA_INVALID UINT16_MAX
+
+/* SPI DMA priority */
 
 #  if defined(CONFIG_STM32_HAVE_IP_DMA_V1) || \
       defined(CONFIG_ARCH_CHIP_STM32L4) || defined(CONFIG_ARCH_CHIP_STM32WB)
@@ -394,8 +398,8 @@ static struct stm32_spidev_s g_spi1dev =
   .buflen   = SPI1_DMABUFSIZE_ADJUSTED,
 #    endif
 #  else
-  .rxch     = 0,
-  .txch     = 0,
+  .rxch     = SPI_DMA_INVALID,
+  .txch     = SPI_DMA_INVALID,
 #  endif
   .rxsem    = SEM_INITIALIZER(0),
   .txsem    = SEM_INITIALIZER(0),
@@ -465,8 +469,8 @@ static struct stm32_spidev_s g_spi2dev =
   .buflen   = SPI2_DMABUFSIZE_ADJUSTED,
 #    endif
 #  else
-  .rxch     = 0,
-  .txch     = 0,
+  .rxch     = SPI_DMA_INVALID,
+  .txch     = SPI_DMA_INVALID,
 #  endif
   .rxsem    = SEM_INITIALIZER(0),
   .txsem    = SEM_INITIALIZER(0),
@@ -536,8 +540,8 @@ static struct stm32_spidev_s g_spi3dev =
   .buflen   = SPI3_DMABUFSIZE_ADJUSTED,
 #    endif
 #  else
-  .rxch     = 0,
-  .txch     = 0,
+  .rxch     = SPI_DMA_INVALID,
+  .txch     = SPI_DMA_INVALID,
 #  endif
   .rxsem    = SEM_INITIALIZER(0),
   .txsem    = SEM_INITIALIZER(0),
@@ -607,8 +611,8 @@ static struct stm32_spidev_s g_spi4dev =
   .buflen   = SPI4_DMABUFSIZE_ADJUSTED,
 #    endif
 #  else
-  .rxch     = 0,
-  .txch     = 0,
+  .rxch     = SPI_DMA_INVALID,
+  .txch     = SPI_DMA_INVALID,
 #  endif
   .rxsem    = SEM_INITIALIZER(0),
   .txsem    = SEM_INITIALIZER(0),
@@ -678,8 +682,8 @@ static struct stm32_spidev_s g_spi5dev =
   .buflen   = SPI5_DMABUFSIZE_ADJUSTED,
 #    endif
 #  else
-  .rxch     = 0,
-  .txch     = 0,
+  .rxch     = SPI_DMA_INVALID,
+  .txch     = SPI_DMA_INVALID,
 #  endif
   .rxsem    = SEM_INITIALIZER(0),
   .txsem    = SEM_INITIALIZER(0),
@@ -749,8 +753,8 @@ static struct stm32_spidev_s g_spi6dev =
   .buflen   = SPI6_DMABUFSIZE_ADJUSTED,
 #    endif
 #  else
-  .rxch     = 0,
-  .txch     = 0,
+  .rxch     = SPI_DMA_INVALID,
+  .txch     = SPI_DMA_INVALID,
 #  endif
   .rxsem    = SEM_INITIALIZER(0),
   .txsem    = SEM_INITIALIZER(0),
@@ -2342,7 +2346,7 @@ static void spi_bus_initialize(struct stm32_spidev_s *priv)
   spi_putreg(priv, STM32_SPI_CRCPR_OFFSET, 7);
 
 #ifdef CONFIG_STM32_SPI_DMA
-  if (priv->rxch && priv->txch)
+  if (priv->rxch != SPI_DMA_INVALID && priv->txch != SPI_DMA_INVALID)
     {
       /* Get DMA channels.  NOTE: stm32_dmachannel() will always assign the
        * DMA channel.  If the channel is not available, then
