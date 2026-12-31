@@ -153,6 +153,7 @@ ssize_t bchlib_read(FAR void *handle, FAR char *buffer, off_t offset,
           nsectors = bch->nsectors - sector;
         }
 
+#ifndef CONFIG_BCH_DEVICE_READONLY
       /* Flush the cached sector if it is dirty and overlaps this read */
 
       if (bch->dirty && sector <= bch->sector &&
@@ -165,6 +166,7 @@ ssize_t bchlib_read(FAR void *handle, FAR char *buffer, off_t offset,
               return ret;
             }
         }
+#endif
 
       ret = bch->inode->u.i_bops->read(bch->inode, (FAR uint8_t *)buffer,
                                        sector, nsectors);
