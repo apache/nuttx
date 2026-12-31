@@ -569,9 +569,10 @@ static int s512_ioctl(FAR struct mtd_dev_s *dev, int cmd, unsigned long arg)
           ret = priv->dev->ioctl(priv->dev, MTDIOC_BULKERASE, 0);
           if (ret >= 0)
             {
+              /* The cached data is stale, but keep the cache buffer */
+
               priv->flags    = 0;      /* Buffered sector flags */
               priv->eblockno = 0;      /* Erase sector number in the cache */
-              priv->eblock   = NULL;   /* Allocated erase block */
             }
         }
         break;
