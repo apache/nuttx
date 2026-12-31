@@ -461,8 +461,7 @@ example::
      512      985        2       983 /tmp
   nsh>
 
-If ``CONFIG_NSH_CMDOPT_DF_H`` is defined in the NuttX
-configuration, then the ``df`` will also support an option ``-h``
+The ``df`` command also supports an option ``-h``
 which may be used to show the volume information in *human
 readable* format.
 
@@ -2006,7 +2005,7 @@ using this ``telnetd`` command.
 Normally this command would be suppressed without
 ``CONFIG_SYSTEM_TELNETD`` because the Telnet daemon is
 automatically started in ``nsh_main.c``. The exception is when
-``CONFIG_NSH_NETLOCAL`` is selected. In that case, the network is not
+``CONFIG_NETINIT_NETLOCAL`` is selected. In that case, the network is not
 enabled at initialization but rather must be enabled from the NSH
 command line or via other applications.
 
@@ -2107,7 +2106,7 @@ Options:
       2     2     0 100 RR       Task      - Running            0000000000000000 0004048 0001952  48.2%   9.2% nsh_main
 
 NOTE: This command depends upon the *procfs* file system and CPU load
-measurement (``CONFIG_SCHED_CPULOAD``). The stack usage columns require
+measurement (``CONFIG_SCHED_CPULOAD_NONE`` must not be set). The stack usage columns require
 ``CONFIG_STACK_COLORATION``.
 
 .. _cmdtruncate:

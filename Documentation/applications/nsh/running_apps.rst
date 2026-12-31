@@ -82,7 +82,7 @@ There are currently be three ways to execute applications from NSH:
    Notice that the absolute path to the hello program was used. This can be
    simplified by setting the following in your configuration:
 
-     * ``CONFIG_BINFMT_EXEPATH=y`` Enable use of the path variable to find executable programs.
+     * ``CONFIG_LIBC_ENVPATH=y`` Enable use of the path variable to find executable programs.
 
 
    **Example**
@@ -137,7 +137,7 @@ There are currently be three ways to execute applications from NSH:
      * ``CONFIG_LIBC_EXECFUNCS=y`` Enable support for ``execv()``, ``execl()``, and
        ``posix_spawn()``,
      * ``CONFIG_NSH_FILE_APPS=y`` Enable execution of programs in a file system by NSH,
-     * ``CONFIG_BINFMT_EXEPATH=y`` Enable the (optional) use of the path variable to
+     * ``CONFIG_LIBC_ENVPATH=y`` Enable the (optional) use of the path variable to
        find executable programs, and
      * ``CONFIG_PATH_INITIAL="/mnt/sdcard:/bin"`` Optional initial value of the
        PATH variable.

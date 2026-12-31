@@ -51,7 +51,7 @@ Command                Depends on Configuration                    Can Be Disabl
 :ref:`cmdecho`         ``CONFIG_NSH_DISABLE_ECHO``                 .
 :ref:`cmdenv`          ``CONFIG_FS_PROCFS`` &&                     ``CONFIG_NSH_DISABLE_ENV``
                        ! ``CONFIG_DISABLE_ENVIRON`` && |br|
-                       ! ``CONFIG_PROCFS_EXCLUDE_ENVIRON``
+                       ! ``CONFIG_FS_PROCFS_EXCLUDE_ENVIRON``
 :ref:`cmdexec`         ``CONFIG_NSH_DISABLE_EXEC``                 .
 :ref:`cmdexit`         ``CONFIG_NSH_DISABLE_EXIT``                 .
 :ref:`cmdexport`       ``CONFIG_NSH_VARS`` &&
@@ -103,12 +103,12 @@ Command                Depends on Configuration                    Can Be Disabl
 :ref:`cmdpmconfig`     ``CONFIG_PM``                               ``CONFIG_NSH_DISABLE_PMCONFIG``
 :ref:`cmdpoweroff`     ``CONFIG_BOARDCTL_POWEROFF``                ``CONFIG_NSH_DISABLE_POWEROFF``
 :ref:`cmdps`           ``CONFIG_FS_PROCFS`` &&                     ``CONFIG_NSH_DISABLE_PS``
-                       ! ``CONFIG_FS_PROCFS_EXCLUDE_PROC``
+                       ! ``CONFIG_FS_PROCFS_EXCLUDE_PROCESS``
 :ref:`cmdput`          ``CONFIG_NET`` && ``CONFIG_NET_UDP`` &&     ``CONFIG_NSH_DISABLE_PUT``
                        ``MTU >= 558`` [#1]_, [#2]_
 :ref:`cmdpwd`          !  ``CONFIG_DISABLE_ENVIRON``               ``CONFIG_NSH_DISABLE_PWD``
 :ref:`cmdreadlink`     ``CONFIG_FS_LINKS``                         ``CONFIG_NSH_DISABLE_READLINK``
-:ref:`cmdreboot`       ``CONFIG_BOARD_RESET``                      ``CONFIG_NSH_DISABLE_REBOOT``
+:ref:`cmdreboot`       ``CONFIG_BOARDCTL_RESET``                   ``CONFIG_NSH_DISABLE_REBOOT``
 :ref:`cmdrm`           ! ``CONFIG_DISABLE_MOUNTPOINT`` \|\|        ``CONFIG_NSH_DISABLE_RM``
                        ! ``CONFIG_DISABLE_PSEUDOFS_OPERATIONS``
 :ref:`cmdrmdir`        ! ``CONFIG_DISABLE_MOUNTPOINT`` \|\
@@ -125,7 +125,7 @@ Command                Depends on Configuration                    Can Be Disabl
 :ref:`cmdset`          ``CONFIG_NSH_VARS`` \|\|                    ``CONFIG_NSH_DISABLE_SET``
                        ! ``CONFIG_DISABLE_ENVIRON``
 :ref:`cmdshutdown`     ``CONFIG_BOARDCTL_POWEROFF`` \|\|           ``CONFIG_NSH_DISABLE_SHUTDOWN``
-                       ``CONFIG_BOARD_RESET``
+                       ``CONFIG_BOARDCTL_RESET``
 :ref:`cmdsleep`        .                                           ``CONFIG_NSH_DISABLE_SLEEP``
 :ref:`cmdsource`       ``CONFIG_FILE_STREAM`` &&                   ``CONFIG_NSH_DISABLE_SOURCE``
                        ! ``CONFIG_NSH_DISABLESCRIPT``
@@ -342,7 +342,7 @@ Configuration                        Description
                                      If there are more than one USB slots, then a USB device minor
                                      number may also need to be provided:
 
-                                     -  ``CONFIG_NSH_UBSDEV_MINOR``: The minor device number of the USB device. Default: 0
+                                     -  ``CONFIG_NSH_USBDEV_MINOR``: The minor device number of the USB device. Default: 0
 
                                      If USB tracing is enabled (``CONFIG_USBDEV_TRACE``), then
                                      NSH will initialize USB tracing as requested by the following.
@@ -354,17 +354,17 @@ Configuration                        Description
                                      -  ``CONFIG_NSH_USBDEV_TRACECONTROLLER``: Show controller events
                                      -  ``CONFIG_NSH_USBDEV_TRACEINTERRUPTS``: Show interrupt-related events.
 
- ``CONFIG_NSH_ALTCONDEV`` and        If ``CONFIG_NSH_CONSOLE`` is set ``CONFIG_NSH_CONDEV``
+ ``CONFIG_NSH_ALTCONDEV``            If ``CONFIG_NSH_CONSOLE`` is set
                                      to *y*, then ``CONFIG_NSH_ALTCONDEV`` may also
                                      be selected to enable use of an alternate character device to
                                      support the NSH console. If ``CONFIG_NSH_ALTCONDEV`` is
-                                     selected, then ``CONFIG_NSH_CONDEV`` holds the
-                                     quoted name of a readable/write-able character
-                                     driver such as: ``CONFIG_NSH_CONDEV="/dev/ttyS1"``.
+                                     selected, then ``CONFIG_NSH_ALTSTDIN``,
+                                     ``CONFIG_NSH_ALTSTDOUT`` and ``CONFIG_NSH_ALTSTDERR``
+                                     hold the quoted names of the character drivers
+                                     such as: ``CONFIG_NSH_ALTSTDIN="/dev/ttyS1"``.
                                      This is useful, for example, to separate the NSH command line
                                      from the system console when the system console is used to provide
-                                     debug output. Default: ``stdin`` and ``stdout`` (probably
-                                     "``/dev/console``")
+                                     debug output. Default: "``/dev/console``"
 
                                      -  **NOTE 1:** When any other device other than
                                         ``/dev/console`` is used for a user interface, (1) linefeeds
@@ -374,7 +374,7 @@ Configuration                        Description
                                         And (2) input is not automatically echoed so you
                                         will have to turn local echo on.
                                      -  **NOTE 2:** This option forces the console of all sessions to
-                                        use NSH_CONDEV. Hence, this option only makes sense for a
+                                        use these devices. Hence, this option only makes sense for a
                                         system that supports only a single session. This option
                                         is, in particular, incompatible with Telnet
                                         sessions because each Telnet session must use a different
@@ -423,15 +423,13 @@ Configuration                           Description
 ``CONFIG_NET=y``                        Of course, networking must be enabled.
 ``CONFIG_NET_TCP=y``                    TCP/IP support is required for telnet (as well as various other
                                         TCP-related configuration settings).
-``CONFIG_NSH_DHCPC``                    Obtain the IP address via DHCP.
-``CONFIG_NSH_IPADDR``                   If ``CONFIG_NSH_DHCPC`` is NOT set, then the static IP address must be
+``CONFIG_NETINIT_DHCPC``                Obtain the IP address via DHCP.
+``CONFIG_NETINIT_IPADDR``               If ``CONFIG_NETINIT_DHCPC`` is NOT set, then the static IP address must be
                                         provided.
-``CONFIG_NSH_DRIPADDR``                 Default router IP address
-``CONFIG_NSH_NETMASK``                  Network mask
-``CONFIG_NSH_NOMAC``                    Set if your Ethernet hardware has no built-in MAC address. If set, a
+``CONFIG_NETINIT_DRIPADDR``             Default router IP address
+``CONFIG_NETINIT_NETMASK``              Network mask
+``CONFIG_NETINIT_NOMAC``                Set if your Ethernet hardware has no built-in MAC address. If set, a
                                         bogus MAC will be assigned.
-``CONFIG_NSH_MAX_ROUNDTRIP``            This is the maximum round trip for a response to a ICMP ECHO request. It
-                                        is in units of deciseconds. The default is 20 (2 seconds).
 ======================================  ================================
 
 If you use DHCPC, then some special configuration network options are
