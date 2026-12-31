@@ -1184,7 +1184,7 @@ static reg_errcode_t parse_atom(tre_parse_ctx_t *ctx, const char *s)
                 break;
 
               default:
-                if (isdigit(*s))
+                if (isdigit((unsigned char)*s))
                   {
                     /* back reference */
 
@@ -1200,7 +1200,9 @@ static reg_errcode_t parse_atom(tre_parse_ctx_t *ctx, const char *s)
                      * as a literal
                      */
 
-                    node = tre_ast_new_literal(ctx->mem, *s, *s,
+                    node = tre_ast_new_literal(ctx->mem,
+                                               (unsigned char)*s,
+                                               (unsigned char)*s,
                                                ctx->position);
                   }
 
