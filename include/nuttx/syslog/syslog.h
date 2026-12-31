@@ -425,10 +425,7 @@ int syslog_flush(void);
  * Name: syslog_flush_intbuffer
  *
  * Description:
- *   Output the data in the interrupt buffer to the SYSLOG channels.  The
- *   data of one call is written with a single write, so a message that was
- *   stored whole is not split by output from other tasks, provided that the
- *   channel supports sc_write() and CRLF conversion is not used.
+ *   Output the data in the interrupt buffer to the SYSLOG channels.
  *
  *   If another flush is already in progress, the call returns without
  *   doing anything and the data is left to that flush.
