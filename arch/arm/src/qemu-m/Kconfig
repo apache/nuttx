@@ -1,0 +1,59 @@
+############################################################################
+# arch/arm/src/qemu-m/Kconfig
+#
+# SPDX-License-Identifier: Apache-2.0
+#
+# Licensed to the Apache Software Foundation (ASF) under one or more
+# contributor license agreements.  See the NOTICE file distributed with
+# this work for additional information regarding copyright ownership.  The
+# ASF licenses this file to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance with the
+# License.  You may obtain a copy of the License at
+#
+#   http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+# WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  See the
+# License for the specific language governing permissions and limitations
+# under the License.
+#
+############################################################################
+#
+# For a description of the syntax of this configuration file,
+# see the file kconfig-language.txt in the NuttX tools repository.
+#
+
+if ARCH_CHIP_QEMU_M
+
+menu "QEMU virt-m Chip Selection"
+
+choice
+	prompt "QEMU virt-m CPU variant"
+	default ARCH_CHIP_QEMU_M_M55
+
+config ARCH_CHIP_QEMU_M_M7
+	bool "Cortex-M7 (ARMv7-M)"
+	select ARCH_CORTEXM7
+	select ARCH_HAVE_FPU
+	select ARCH_HAVE_MPU
+	select ARCH_HAVE_MPU_UNIFIED
+	select ARCH_HAVE_STACKCHECK
+
+config ARCH_CHIP_QEMU_M_M33
+	bool "Cortex-M33 (ARMv8-M)"
+	select ARCH_CORTEXM33
+	select ARCH_HAVE_MPU
+
+config ARCH_CHIP_QEMU_M_M55
+	bool "Cortex-M55 (ARMv8.1-M)"
+	select ARCH_CORTEXM55
+	select ARCH_HAVE_FPU
+	select ARCH_HAVE_MPU
+	select ARM_HAVE_MVE
+
+endchoice
+
+endmenu
+
+endif

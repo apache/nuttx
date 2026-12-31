@@ -56,7 +56,6 @@
  */
 
 #define STACK_COLOR    's'
-#define INTSTACK_COLOR 's'
 #define HEAP_COLOR     'h'
 
 /* ATMega and similar chips have their registers memory-mapped,
