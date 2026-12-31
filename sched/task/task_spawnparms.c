@@ -126,7 +126,8 @@ static inline int nxspawn_open(FAR struct tcb_s *tcb,
     }
   else if (fd != action->fd)
     {
-      ret = fdlist_dup2(list, fd, action->fd);
+      ret = fdlist_dup3(list, fd, action->fd,
+                        action->oflags & O_CLOEXEC);
       if (ret >= 0)
         {
           ret = OK;
