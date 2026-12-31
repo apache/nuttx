@@ -314,6 +314,7 @@ static int progmem_ioctl(FAR struct mtd_dev_s *dev, int cmd,
       case MTDIOC_GEOMETRY:
         {
           FAR struct mtd_geometry_s *geo = (FAR struct mtd_geometry_s *)arg;
+
           if (geo)
             {
               memset(geo, 0, sizeof(*geo));
@@ -331,7 +332,7 @@ static int progmem_ioctl(FAR struct mtd_dev_s *dev, int cmd,
               geo->erasesize    = (1 << priv->ersshift);     /* Size of one erase block */
               geo->neraseblocks = up_progmem_neraseblocks(); /* Number of erase blocks */
               ret               = OK;
-          }
+            }
         }
         break;
 
@@ -339,6 +340,7 @@ static int progmem_ioctl(FAR struct mtd_dev_s *dev, int cmd,
         {
           FAR struct partition_info_s *info =
             (FAR struct partition_info_s *)arg;
+
           if (info != NULL)
             {
               info->numsectors  = up_progmem_neraseblocks() <<
@@ -378,6 +380,7 @@ static int progmem_ioctl(FAR struct mtd_dev_s *dev, int cmd,
       case MTDIOC_ERASESTATE:
         {
           FAR uint8_t *result = (FAR uint8_t *)arg;
+
           *result = up_progmem_erasestate();
 
           ret = OK;

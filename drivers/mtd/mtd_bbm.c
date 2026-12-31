@@ -654,6 +654,7 @@ static int bbm_ioctl(FAR struct mtd_dev_s *dev, int cmd, unsigned long arg)
     {
       FAR struct mtd_geometry_s *geo = (FAR struct mtd_geometry_s *)
                                        ((uintptr_t)arg);
+
       geo->neraseblocks = bbm->lpcount;
     }
 

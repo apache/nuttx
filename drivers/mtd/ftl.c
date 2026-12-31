@@ -796,18 +796,15 @@ int ftl_initialize_by_path(FAR const char *path, FAR struct mtd_dev_s *mtd,
       goto err;
     }
 
-      if (dev->geo.blocksize == 0 ||
-          dev->geo.erasesize < dev->geo.blocksize)
-        {
-          ferr("ERROR: Invalid MTD geometry: erasesize=%" PRIu32
-               " blocksize=%" PRIu32 "\n",
-               dev->geo.erasesize, dev->geo.blocksize);
-          kmm_free(dev);
-          return -EINVAL;
-        }
-
-      dev->blkper = dev->geo.erasesize / dev->geo.blocksize;
-      DEBUGASSERT(dev->blkper * dev->geo.blocksize == dev->geo.erasesize);
+  if (dev->geo.blocksize == 0 ||
+      dev->geo.erasesize < dev->geo.blocksize)
+    {
+      ferr("ERROR: Invalid MTD geometry: erasesize=%" PRIu32
+           " blocksize=%" PRIu32 "\n",
+           dev->geo.erasesize, dev->geo.blocksize);
+      kmm_free(dev);
+      return -EINVAL;
+    }
 
   dev->blkper = dev->geo.erasesize / dev->geo.blocksize;
   DEBUGASSERT(dev->blkper * dev->geo.blocksize == dev->geo.erasesize);
