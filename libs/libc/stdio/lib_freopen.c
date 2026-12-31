@@ -26,6 +26,7 @@
 
 #include <nuttx/config.h>
 
+#include <sys/ioctl.h>
 #include <stdio.h>
 #include <string.h>
 #include <fcntl.h>
@@ -228,6 +229,18 @@ FAR FILE *freopen(FAR const char *path, FAR const char *mode,
           /* Set the new file mode for the file descriptor */
 
           ret = fcntl(fd, F_SETFL, oflags);
+          if (ret < 0)
+            {
+              funlockfile(stream);
+              return NULL;
+            }
+
+          /* F_SETFL cannot change the close-on-exec flag, so set or
+           * clear it to match the 'e' in the mode string.
+           */
+
+          ret = ioctl(fd, (oflags & O_CLOEXEC) != 0 ? FIOCLEX : FIONCLEX,
+                      0);
           if (ret < 0)
             {
               funlockfile(stream);
