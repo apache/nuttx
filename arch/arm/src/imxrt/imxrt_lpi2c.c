@@ -70,29 +70,14 @@
  * Instead, CPU-intensive polling will be used.
  */
 
-/* Interrupt wait timeout in seconds and milliseconds */
+/* Fixed timeout in system timer ticks */
 
-#if !defined(CONFIG_IMXRT_LPI2C_TIMEOSEC) && \
-    !defined(CONFIG_IMXRT_LPI2C_TIMEOMS)
-#  define CONFIG_IMXRT_LPI2C_TIMEOSEC 0
-#  define CONFIG_IMXRT_LPI2C_TIMEOMS  500   /* Default is 500 milliseconds */
-#elif !defined(CONFIG_IMXRT_LPI2C_TIMEOSEC)
-#  define CONFIG_IMXRT_LPI2C_TIMEOSEC 0     /* User provided milliseconds */
-#elif !defined(CONFIG_IMXRT_LPI2C_TIMEOMS)
-#  define CONFIG_IMXRT_LPI2C_TIMEOMS  0     /* User provided seconds */
-#endif
-
-/* Interrupt wait time timeout in system timer ticks */
-
-#ifndef CONFIG_IMXRT_LPI2C_TIMEOTICKS
-#  define CONFIG_IMXRT_LPI2C_TIMEOTICKS \
-     (SEC2TICK(CONFIG_IMXRT_LPI2C_TIMEOSEC) + \
-      MSEC2TICK(CONFIG_IMXRT_LPI2C_TIMEOMS))
-#endif
-
-#ifndef CONFIG_IMXRT_LPI2C_DYNTIMEO_STARTSTOP
-#  define CONFIG_IMXRT_LPI2C_DYNTIMEO_STARTSTOP \
-     TICK2USEC(CONFIG_IMXRT_LPI2C_TIMEOTICKS)
+#ifdef CONFIG_IMXRT_LPI2C_TIMEO_IN_TICKS
+#  define LPI2C_TIMEOUT CONFIG_IMXRT_LPI2C_TIMEOTICKS
+#elif !defined(CONFIG_IMXRT_LPI2C_DYNTIMEO)
+#  define LPI2C_TIMEOUT \
+    MSEC2TICK(CONFIG_IMXRT_LPI2C_TIMEOSEC * MSEC_PER_SEC + \
+              CONFIG_IMXRT_LPI2C_TIMEOMS)
 #endif
 
 /* Debug ********************************************************************/
@@ -736,7 +721,7 @@ imxrt_lpi2c_sem_waitdone(struct imxrt_lpi2c_priv_s *priv)
                        imxrt_lpi2c_toticks(priv->msgc, priv->msgv));
 #else
       ret = nxsem_tickwait_uninterruptible(&priv->sem_isr,
-                                           CONFIG_IMXRT_LPI2C_TIMEOTICKS);
+                                           LPI2C_TIMEOUT);
 #endif
       if (ret < 0)
         {
@@ -785,7 +770,7 @@ imxrt_lpi2c_sem_waitdone(struct imxrt_lpi2c_priv_s *priv)
 #ifdef CONFIG_IMXRT_LPI2C_DYNTIMEO
   timeout = imxrt_lpi2c_toticks(priv->msgc, priv->msgv);
 #else
-  timeout = CONFIG_IMXRT_LPI2C_TIMEOTICKS;
+  timeout = LPI2C_TIMEOUT;
 #endif
   start = clock_systime_ticks();
 
@@ -838,7 +823,7 @@ imxrt_lpi2c_sem_waitstop(struct imxrt_lpi2c_priv_s *priv)
 #ifdef CONFIG_IMXRT_LPI2C_DYNTIMEO
   timeout = USEC2TICK(CONFIG_IMXRT_LPI2C_DYNTIMEO_STARTSTOP);
 #else
-  timeout = CONFIG_IMXRT_LPI2C_TIMEOTICKS;
+  timeout = LPI2C_TIMEOUT;
 #endif
 
   /* Wait as stop might still be in progress; but stop might also
