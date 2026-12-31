@@ -38,6 +38,10 @@ ifeq ($(CONFIG_DAC),y)
 CSRCS += stm32_dac_init.c
 endif
 
+ifeq ($(CONFIG_ADC),y)
+CSRCS += stm32_adc.c
+endif
+
 ifeq ($(CONFIG_STM32_SDMMC),y)
 CSRCS += stm32_sdmmc.c
 endif

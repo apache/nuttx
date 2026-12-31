@@ -210,4 +210,8 @@ int stm32_w25qxxx_setup(void);
 int board_dac_initialize(void);
 #endif
 
+#ifdef CONFIG_ADC
+int stm32_adc_setup(void);
+#endif
+
 #endif /* __BOARDS_ARM_STM32H7_DEVEBOX_STM32H743_SRC_DEVEBOX_STM32H743_H */
