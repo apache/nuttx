@@ -40,7 +40,8 @@
 #include <nuttx/irq.h>
 #include <nuttx/poll.h>
 #include <nuttx/wdog.h>
-#include <nuttx/mutex.h>
+#include <nuttx/atomic.h>
+#include <nuttx/spinlock.h>
 #include <nuttx/nuttx.h>
 #include <nuttx/clock_notifier.h>
 
@@ -69,14 +70,14 @@ typedef struct timerfd_waiter_sem_s
 
 struct timerfd_priv_s
 {
-  mutex_t                   lock;    /* Enforces device exclusive access */
+  spinlock_t                lock;    /* Lock to protect the driver state */
   FAR timerfd_waiter_sem_t *rdsems;  /* List of blocking readers */
   int                       clock;   /* Clock to use as the timing base */
   clock_t                   delay;   /* If non-zero, used to reset repetitive
                                       * timers */
   struct wdog_s             wdog;    /* The watchdog that provides the timing */
   timerfd_t                 counter; /* timerfd counter */
-  uint8_t                   crefs;   /* References counts on timerfd (max: 255) */
+  atomic_t                  crefs;   /* References counts on timerfd (max: 255) */
   struct notifier_block     nb;      /* The clock notifier node */
   bool                      cancel;  /* Canceled by discontinuous change to the clock */
 
@@ -105,7 +106,8 @@ static int timerfd_poll(FAR struct file *filep, FAR struct pollfd_s *fds,
 
 static int timerfd_blocking_io(FAR struct timerfd_priv_s *dev,
                                FAR timerfd_waiter_sem_t  *sem,
-                               FAR timerfd_waiter_sem_t **slist);
+                               FAR timerfd_waiter_sem_t **slist,
+                               FAR irqstate_t *intflags);
 
 static FAR struct timerfd_priv_s *timerfd_allocdev(void);
 static void timerfd_destroy(FAR struct timerfd_priv_s *dev);
@@ -153,9 +155,8 @@ static FAR struct timerfd_priv_s *timerfd_allocdev(void)
     {
       /* Initialize the private structure */
 
-      nxmutex_init(&dev->lock);
-      nxmutex_lock(&dev->lock);
-      dev->crefs++;
+      spin_lock_init(&dev->lock);
+      atomic_set(&dev->crefs, 1);
     }
 
   return dev;
@@ -175,65 +176,29 @@ static void timerfd_destroy(FAR struct timerfd_priv_s *dev)
 {
   timerfd_unregister_clock_notifier(dev);
   wd_cancel(&dev->wdog);
-  nxmutex_unlock(&dev->lock);
-  nxmutex_destroy(&dev->lock);
   fs_heap_free(dev);
 }
 
 static int timerfd_open(FAR struct file *filep)
 {
   FAR struct timerfd_priv_s *priv = filep->f_priv;
-  int ret;
 
-  /* Get exclusive access to the device structures */
-
-  ret = nxmutex_lock(&priv->lock);
-  if (ret < 0)
-    {
-      return ret;
-    }
-
-  if (priv->crefs >= 255)
-    {
-      /* More than 255 opens; uint8_t would overflow to zero */
-
-      ret = -EMFILE;
-    }
-  else
-    {
-      /* Save the new open count on success */
-
-      priv->crefs += 1;
-      ret = OK;
-    }
-
-  nxmutex_unlock(&priv->lock);
-  return ret;
+  atomic_add(&priv->crefs, 1);
+  return OK;
 }
 
 static int timerfd_close(FAR struct file *filep)
 {
   FAR struct timerfd_priv_s *priv = filep->f_priv;
-  int ret;
-
-  /* Get exclusive access to the device structures */
-
-  ret = nxmutex_lock(&priv->lock);
-  if (ret < 0)
-    {
-      return ret;
-    }
 
   /* Decrement the references to the driver.  If the reference count will
    * decrement to 0, then uninitialize the driver.
    */
 
-  if (priv->crefs > 1)
+  if (atomic_sub(&priv->crefs, 1) > 1)
     {
       /* Just decrement the reference count and release the semaphore */
 
-      priv->crefs--;
-      nxmutex_unlock(&priv->lock);
       return OK;
     }
 
@@ -247,7 +212,8 @@ static int timerfd_close(FAR struct file *filep)
 
 static int timerfd_blocking_io(FAR struct timerfd_priv_s *dev,
                                FAR  timerfd_waiter_sem_t *sem,
-                               FAR timerfd_waiter_sem_t **slist)
+                               FAR timerfd_waiter_sem_t **slist,
+                               FAR irqstate_t *intflags)
 {
   int ret;
 
@@ -256,7 +222,9 @@ static int timerfd_blocking_io(FAR struct timerfd_priv_s *dev,
 
   /* Wait for timerfd to notify */
 
+  spin_unlock_irqrestore(&dev->lock, *intflags);
   ret = nxsem_wait(&sem->sem);
+  *intflags = spin_lock_irqsave(&dev->lock);
   if (ret < 0)
     {
       FAR timerfd_waiter_sem_t *cur_sem;
@@ -288,6 +256,7 @@ static ssize_t timerfd_read(FAR struct file *filep, FAR char *buffer,
                             size_t len)
 {
   FAR struct timerfd_priv_s *dev = filep->f_priv;
+  timerfd_waiter_sem_t sem;
   irqstate_t intflags;
   ssize_t ret;
 
@@ -301,17 +270,20 @@ static ssize_t timerfd_read(FAR struct file *filep, FAR char *buffer,
       return -EINVAL;
     }
 
+  nxsem_init(&sem.sem, 0, 0);
+
   /* Ensure that interrupts are disabled and we do not lose counts
    * if expiration occurs after read, but before setting counter
    * to zero
    */
 
-  intflags = enter_critical_section();
+  intflags = spin_lock_irqsave(&dev->lock);
 
   if (dev->cancel)
     {
       dev->cancel = false;
-      leave_critical_section(intflags);
+      spin_unlock_irqrestore(&dev->lock, intflags);
+      nxsem_destroy(&sem.sem);
       return -ECANCELED;
     }
 
@@ -319,21 +291,19 @@ static ssize_t timerfd_read(FAR struct file *filep, FAR char *buffer,
 
   if (dev->counter == 0)
     {
-      timerfd_waiter_sem_t sem;
-
       if (filep->f_oflags & O_NONBLOCK)
         {
-          leave_critical_section(intflags);
+          spin_unlock_irqrestore(&dev->lock, intflags);
+          nxsem_destroy(&sem.sem);
           return -EAGAIN;
         }
 
-      nxsem_init(&sem.sem, 0, 0);
       do
         {
-          ret = timerfd_blocking_io(dev, &sem, &dev->rdsems);
+          ret = timerfd_blocking_io(dev, &sem, &dev->rdsems, &intflags);
           if (ret < 0)
             {
-              leave_critical_section(intflags);
+              spin_unlock_irqrestore(&dev->lock, intflags);
               nxsem_destroy(&sem.sem);
               return ret;
             }
@@ -341,20 +311,19 @@ static ssize_t timerfd_read(FAR struct file *filep, FAR char *buffer,
           if (dev->cancel)
             {
               dev->cancel = false;
-              leave_critical_section(intflags);
+              spin_unlock_irqrestore(&dev->lock, intflags);
               nxsem_destroy(&sem.sem);
               return -ECANCELED;
             }
         }
       while (dev->counter == 0);
-
-      nxsem_destroy(&sem.sem);
     }
 
   memcpy(buffer, &dev->counter, sizeof(timerfd_t));
   dev->counter = 0;
 
-  leave_critical_section(intflags);
+  spin_unlock_irqrestore(&dev->lock, intflags);
+  nxsem_destroy(&sem.sem);
 
   return sizeof(timerfd_t);
 }
@@ -368,7 +337,7 @@ static int timerfd_poll(FAR struct file *filep, FAR struct pollfd_s *fds,
   int ret = OK;
   int i;
 
-  intflags = enter_critical_section();
+  intflags = spin_lock_irqsave(&dev->lock);
   if (!setup)
     {
       /* This is a request to tear down the poll. */
@@ -415,11 +384,13 @@ static int timerfd_poll(FAR struct file *filep, FAR struct pollfd_s *fds,
 
   if (dev->counter > 0 || dev->cancel)
     {
+      spin_unlock_irqrestore(&dev->lock, intflags);
       poll_notify(&fds, 1, POLLIN);
+      return OK;
     }
 
 out:
-  leave_critical_section(intflags);
+  spin_unlock_irqrestore(&dev->lock, intflags);
   return ret;
 }
 #endif
@@ -462,11 +433,14 @@ static int timerfd_changed_handler(FAR struct notifier_block *nb,
   if (action == CLOCK_REALTIME)
     {
       FAR struct timerfd_priv_s *dev;
+      irqstate_t intflags;
 
       dev = container_of(nb, struct timerfd_priv_s, nb);
+      intflags = spin_lock_irqsave(&dev->lock);
       dev->cancel = true;
       wd_cancel(&dev->wdog);
       timerfd_notify(dev);
+      spin_unlock_irqrestore(&dev->lock, intflags);
     }
 
   return 0;
@@ -481,11 +455,11 @@ static void timerfd_timeout(wdparm_t arg)
    * atomically
    */
 
-  intflags = enter_critical_section();
+  intflags = spin_lock_irqsave_nopreempt(&dev->lock);
 
   if (dev->cancel)
     {
-      leave_critical_section(intflags);
+      spin_unlock_irqrestore_nopreempt(&dev->lock, intflags);
       return;
     }
 
@@ -495,7 +469,7 @@ static void timerfd_timeout(wdparm_t arg)
 
   timerfd_notify(dev);
 
-  leave_critical_section(intflags);
+  spin_unlock_irqrestore_nopreempt(&dev->lock, intflags);
 }
 
 /****************************************************************************
@@ -542,8 +516,6 @@ int timerfd_create(int clockid, int flags)
     }
 
   /* Device is ready for use */
-
-  nxmutex_unlock(&new_dev->lock);
 
   return new_fd;
 
@@ -606,7 +578,7 @@ int timerfd_settime(int fd, int flags,
    * atomicaly.
    */
 
-  intflags = enter_critical_section();
+  intflags = spin_lock_irqsave(&dev->lock);
 
   if (old_value)
     {
@@ -708,7 +680,7 @@ int timerfd_settime(int fd, int flags,
     }
 
 errout_with_csection:
-  leave_critical_section(intflags);
+  spin_unlock_irqrestore(&dev->lock, intflags);
 errout_with_filep:
   file_put(filep);
 errout:
