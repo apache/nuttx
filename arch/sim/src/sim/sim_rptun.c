@@ -672,7 +672,7 @@ static int sim_rptun_stop(struct rptun_dev_s *dev)
 
   if (priv->shmem && (priv->shmem->boots & SIM_RPTUN_STATUS_OK))
     {
-      host_freeshmem(priv->shmem);
+      host_freeshmem(priv->shmem, sizeof(*priv->shmem));
       priv->shmem = NULL;
       host_unlinkshmem(priv->shmemname);
     }

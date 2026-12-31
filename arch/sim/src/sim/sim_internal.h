@@ -275,7 +275,7 @@ int   host_kill(pid_t pid, int sig);
 void *host_allocheap(size_t size, bool exec);
 void  host_freeheap(void *mem);
 void *host_allocshmem(const char *name, size_t size);
-void  host_freeshmem(void *mem);
+void  host_freeshmem(void *mem, size_t size);
 
 size_t host_mallocsize(void *mem);
 void *host_memalign(size_t alignment, size_t size);
