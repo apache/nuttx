@@ -42,11 +42,10 @@ SMP can be enabled on NuttX with the following configuration settings:
   on a multi-CPU platform.
 * ``CONFIG_NCPUS`` - This value identifies the number of CPUs support
   by the processor that will be used for SMP.
-* ``CONFIG_SMP_IDLETHREAD_STACKSIZE`` - Each CPU will have its own IDLE task.
-  System initialization occurs on CPU0 and uses
-  ``CONFIG_IDLETHREAD_STACKSIZE``.
-  This setting provides the stack size for the IDLE task on CPUS 1
-  through ``(CONFIG_NCPUS-1)``.
+* ``CONFIG_IDLETHREAD_STACKSIZE`` - Each CPU will have its own IDLE task.
+  This setting provides the stack size for the IDLE task on all the CPUs.
+* ``CONFIG_ARCH_INTERRUPTSTACK`` - The size of the interrupt stack.  It
+  must not be 0.
 
 This section provides the origin design specification for the implementation.
 As a result, you may find that the test uses future and conditional tenses
