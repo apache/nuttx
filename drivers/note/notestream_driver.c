@@ -24,31 +24,45 @@
  * Included Files
  ****************************************************************************/
 
-#include <stdint.h>
 #include <fcntl.h>
+#include <sys/stat.h>
 
+#include <nuttx/atomic.h>
+#include <nuttx/fs/fs.h>
 #include <nuttx/kmalloc.h>
-#include <nuttx/note/notestream_driver.h>
+#include <nuttx/streams.h>
+#include <nuttx/note/note_driver.h>
+
+#include "note_driver.h"
+
+/****************************************************************************
+ * Pre-processor Definitions
+ ****************************************************************************/
+
+#define NOTESTREAM_IDLE     0
+#define NOTESTREAM_OPENING  1
+#define NOTESTREAM_READY    2
 
 /****************************************************************************
  * Private Types
  ****************************************************************************/
 
-#ifdef CONFIG_DRIVERS_NOTEFILE
-struct notestream_file_s
+struct notestream_s
 {
-  struct notestream_driver_s driver;
+  struct note_driver_s driver;
+  FAR char *path;
+  atomic_t state;
   struct lib_fileoutstream_s filestream;
 };
-#endif
 
 /****************************************************************************
  * Private Function Prototypes
  ****************************************************************************/
 
-static void notestream_add(FAR struct note_driver_s *drv,
-                           FAR const void *note, size_t len,
-                           bool noswitches);
+static int notestream_add(FAR struct note_driver_s *drv,
+                          FAR const void *note, size_t len,
+                          bool noswitches);
+static void notestream_flush(FAR struct note_driver_s *drv);
 
 /****************************************************************************
  * Private Data
@@ -56,121 +70,97 @@ static void notestream_add(FAR struct note_driver_s *drv,
 
 static const struct note_driver_ops_s g_notestream_ops =
 {
-  notestream_add
+  .add = notestream_add,
+  .flush = notestream_flush,
 };
 
 /****************************************************************************
  * Public Data
  ****************************************************************************/
 
-#ifdef CONFIG_DRIVERS_NOTELOWEROUT
-DEFINE_PER_CPU_BMP(struct notestream_driver_s, g_notestream_lowerout) =
+DEFINE_PER_CPU_BMP(struct notestream_s, g_notestream) =
 {
   {
-    "lowerout",
-#  ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
+#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
+    "stream",
     {
       {
-        CONFIG_DRIVERS_NOTELOWEROUT_FILTER_DEFAULT_MODE,
-#    ifdef CONFIG_SMP
-        CONFIG_DRIVERS_NOTELOWEROUT_CPUSET
-#    endif
+        CONFIG_DRIVERS_NOTESTREAM_FILTER_DEFAULT_MODE,
+#  ifndef CONFIG_UP
+        CONFIG_DRIVERS_NOTESTREAM_CPUSET,
+#  endif
       },
-
-#    ifdef CONFIG_SCHED_INSTRUMENTATION_DUMP
+#  ifdef CONFIG_SCHED_INSTRUMENTATION_DUMP
       {
         CONFIG_DRIVERS_NOTE_DEFAULT_LEVEL,
       },
-#    endif
+#  endif
     },
-#  endif
-    &g_notestream_ops
-  },
-#  ifndef CONFIG_BMP
-  &g_lowoutstream
-#  endif
-};
-#  define g_notestream_lowerout this_cpu_var_bmp(g_notestream_lowerout)
 #endif
+    &g_notestream_ops,
+  },
+  (FAR char *)CONFIG_DRIVERS_NOTESTREAM_PATH,
+};
 
 /****************************************************************************
  * Private Functions
  ****************************************************************************/
 
-#if defined(CONFIG_BMP) && defined(CONFIG_DRIVERS_NOTELOWEROUT)
-static void notestream_lowerout_initialize(void)
+static void notestream_flush(FAR struct note_driver_s *drv)
 {
-  if (g_notestream_lowerout.stream == NULL)
+  FAR struct notestream_s *stream = (FAR struct notestream_s *)drv;
+
+  if (atomic_read(&stream->state) == NOTESTREAM_READY)
     {
-      g_notestream_lowerout.stream = &g_lowoutstream;
+      file_fsync(&stream->filestream.file);
     }
 }
-#else
-#  define notestream_lowerout_initialize()
-#endif
 
-static void notestream_add(FAR struct note_driver_s *drv,
-                           FAR const void *note, size_t len,
-                           bool noswitches)
+static int notestream_add(FAR struct note_driver_s *drv,
+                          FAR const void *note, size_t len,
+                          bool noswitches)
 {
-  FAR struct notestream_driver_s *drivers =
-      (FAR struct notestream_driver_s *)drv;
-
-  notestream_lowerout_initialize();
-
-  lib_stream_puts(drivers->stream, note, len);
-}
-
-/****************************************************************************
- * Public Functions
- ****************************************************************************/
-
-#ifdef CONFIG_DRIVERS_NOTEFILE
-int notefile_register(FAR const char *filename)
-{
-  FAR struct notestream_file_s *notefile;
-#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
-  size_t len = strlen(filename) + 1;
-#else
-  size_t len = 0;
-#endif
+  FAR struct notestream_s *stream = (FAR struct notestream_s *)drv;
+  int32_t expected = NOTESTREAM_IDLE;
+  FAR char *slash;
   int ret;
 
-  notefile = kmm_zalloc(sizeof(struct notestream_file_s) + len);
-  if (notefile == NULL)
+  if (atomic_read(&stream->state) != NOTESTREAM_READY)
     {
-      return -ENOMEM;
+      if (!note_is_safe(note, len, noswitches) ||
+          !atomic_cmpxchg(&stream->state, &expected, NOTESTREAM_OPENING))
+        {
+          return -EAGAIN;
+        }
+
+      ret = lib_fileoutstream_open(&stream->filestream,
+                                   stream->path,
+                                   O_WRONLY | O_CREAT, 0666);
+      if (ret == -ENOENT)
+        {
+          slash = strrchr(stream->path, '/');
+          if (slash > stream->path)
+            {
+              *slash = '\0';
+              mkdir(stream->path, 0777);
+              *slash = '/';
+              ret = lib_fileoutstream_open(&stream->filestream,
+                                           stream->path,
+                                           O_WRONLY | O_CREAT,
+                                           0666);
+            }
+        }
+
+      if (ret < 0)
+        {
+          atomic_set(&stream->state, NOTESTREAM_IDLE);
+          return ret;
+        }
+
+      atomic_set(&stream->state, NOTESTREAM_READY);
     }
 
-#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
-  memcpy(notefile + 1, filename, len);
-  notefile->driver.driver.name  = (FAR const char *)(notefile + 1);
-  notefile->driver.driver.filter.mode.type_mask =
-                      CONFIG_DRIVERS_NOTEFILE_FILTER_DEFAULT_MODE;
-
-#  ifdef CONFIG_SMP
-  notefile->driver.driver.filter.mode.cpuset =
-                      CONFIG_DRIVERS_NOTEFILE_CPUSET;
-#  endif
-
-#  ifdef CONFIG_SCHED_INSTRUMENTATION_DUMP
-  notefile->driver.driver.filter.level.level =
-                      CONFIG_DRIVERS_NOTE_DEFAULT_LEVEL;
-#  endif
-
-#endif
-
-  notefile->driver.stream = &notefile->filestream.common;
-  notefile->driver.driver.ops = &g_notestream_ops;
-  ret = lib_fileoutstream_open(&notefile->filestream,
-                               filename, O_WRONLY, 0666);
-  if (ret < 0)
-    {
-      kmm_free(notefile);
-      return ret;
-    }
-
-  return note_driver_register(&notefile->driver.driver);
+  ret = lib_stream_puts(&stream->filestream, note, len);
+  return ret < 0 ? ret : 0;
 }
-#endif
 

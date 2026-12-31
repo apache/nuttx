@@ -29,8 +29,16 @@ ifeq ($(CONFIG_DRIVERS_NOTE),y)
   NOTE_CSRCS += note_initialize.c
 endif
 
-ifneq ($(CONFIG_DRIVERS_NOTEFILE)$(CONFIG_DRIVERS_NOTELOWEROUT),)
+ifeq ($(CONFIG_DRIVERS_NOTESTREAM),y)
   NOTE_CSRCS += notestream_driver.c
+endif
+
+ifeq ($(CONFIG_DRIVERS_NOTELOWEROUT),y)
+  NOTE_CSRCS += notelowout_driver.c
+endif
+
+ifeq ($(CONFIG_DRIVERS_NOTEBUF),y)
+  NOTE_CSRCS += notebuf_driver.c
 endif
 
 ifeq ($(CONFIG_DRIVERS_NOTERAM),y)
