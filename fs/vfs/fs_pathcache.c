@@ -171,13 +171,15 @@ static void pathcache_gen_bump(void)
  * Input Parameters:
  *   filep      - File structure of the opened file
  *   abspath    - Absolute path used as cache key
+ *   gen_before - Invalidation generation recorded before the open
  *
  * Returned Value:
  *   OK on success; a negated errno value on failure
  *
  ****************************************************************************/
 
-static int pathcache_create(FAR struct file *filep, FAR char *abspath)
+static int pathcache_create(FAR struct file *filep, FAR char *abspath,
+                            int gen_before)
 {
   FAR struct file *cached_file;
   FAR struct inode *inode;
@@ -222,6 +224,20 @@ static int pathcache_create(FAR struct file *filep, FAR char *abspath)
   if (ret < 0)
     {
       goto errout_with_cached_file;
+    }
+
+  /* The snapshot is inserted unready so a concurrent lookup cannot hit it
+   * before the stale check below.  Drop it if an invalidation happened
+   * while the file was being opened, otherwise publish it.
+   */
+
+  if (atomic_read(&g_pathcache_gen) != gen_before)
+    {
+      lru_cache_remove(&g_pathcache, abspath, strlen(abspath) + 1);
+    }
+  else
+    {
+      cached_file->f_pathcache_ready = true;
     }
 
   return OK;
@@ -347,6 +363,12 @@ static FAR struct file *pathcache_lookup(FAR const char *key, bool isdir)
       return NULL;
     }
 
+  if (!cached_file->f_pathcache_ready)
+    {
+      pathcache_put(cached_file);
+      return NULL;
+    }
+
   if (((cached_file->f_oflags & O_DIRECTORY) != 0) != isdir)
     {
       pathcache_put(cached_file);
@@ -427,6 +449,15 @@ int pathcache_open(FAR struct file *filep, FAR const char *relpath,
         }
 
       ret = inode->u.i_mops->open(filep, relpath, oflags, mode);
+      if (ret >= 0)
+        {
+          /* A concurrent reader may have re-cached the file or the parent
+           * listing while the open was in flight; invalidate them again.
+           */
+
+          pathcache_remove(abspath, PATHCACHE_SELF | PATHCACHE_PARENT);
+        }
+
       goto errout_with_pathbuffer;
     }
 
@@ -457,6 +488,15 @@ int pathcache_open(FAR struct file *filep, FAR const char *relpath,
           goto errout_with_pathbuffer;
         }
 
+      if (oflags & O_CREAT)
+        {
+          /* A concurrent reader may have re-cached the parent listing
+           * while the create was in flight; invalidate it again.
+           */
+
+          pathcache_remove(abspath, PATHCACHE_PARENT);
+        }
+
       /* File opened successfully. Now try to create a cache entry.
        * Only cache files opened in read-only mode here.
        * If caching fails for any reason, we still return success because
@@ -465,17 +505,7 @@ int pathcache_open(FAR struct file *filep, FAR const char *relpath,
 
       if (!(oflags & O_WRONLY))
         {
-          pathcache_create(filep, abspath);
-
-          /* A concurrent write invalidated the cache while this read open
-           * was in flight; drop the stale snapshot we just inserted.
-           */
-
-          if (atomic_read(&g_pathcache_gen) != gen_before)
-            {
-              lru_cache_remove(&g_pathcache, abspath,
-                               strlen(abspath) + 1);
-            }
+          pathcache_create(filep, abspath, gen_before);
         }
 
       goto errout_with_pathbuffer;
@@ -564,6 +594,7 @@ int pathcache_opendir(FAR struct inode *inode, FAR const char *relpath,
   FAR struct fs_dirent_s *tmpdir;
   FAR struct dirent entry;
   int count;
+  int gen_before;
   int i;
   int ret;
 
@@ -572,6 +603,8 @@ int pathcache_opendir(FAR struct inode *inode, FAR const char *relpath,
   cached_file = pathcache_lookup(path, true);
   if (cached_file == NULL)
     {
+      gen_before = atomic_read(&g_pathcache_gen);
+
       /* Open the real directory and snapshot its entry names. */
 
       ret = inode->u.i_mops->opendir(inode, relpath, &tmpdir);
@@ -657,6 +690,19 @@ int pathcache_opendir(FAR struct inode *inode, FAR const char *relpath,
 
       (void)lru_cache_insert(&g_pathcache, path, strlen(path) + 1,
                              cached_file);
+
+      /* A concurrent change invalidated the cache while this opendir was
+       * in flight; drop the stale listing, otherwise publish it.
+       */
+
+      if (atomic_read(&g_pathcache_gen) != gen_before)
+        {
+          lru_cache_remove(&g_pathcache, path, strlen(path) + 1);
+        }
+      else
+        {
+          cached_file->f_pathcache_ready = true;
+        }
     }
 
   /* Build a replay stream over the snapshot. */
@@ -770,6 +816,8 @@ void pathcache_remove(FAR const char *path, int flags)
   abspath = pathbuffer;
   len = strlen(abspath);
 
+  pathcache_gen_bump();
+
   if ((flags & PATHCACHE_SUBTREE) != 0)
     {
       match.path = abspath;
@@ -786,8 +834,6 @@ void pathcache_remove(FAR const char *path, int flags)
     {
       lru_cache_remove(&g_pathcache, abspath, len + 1);
     }
-
-  pathcache_gen_bump();
 
 out:
   lib_put_tempbuffer(pathbuffer);
@@ -891,6 +937,7 @@ errout_with_pathbuffer:
 
 void pathcache_umount(FAR struct inode *mountpt)
 {
+  pathcache_gen_bump();
   lru_cache_remove_if(&g_pathcache, pathcache_is_match, mountpt);
 }
 
