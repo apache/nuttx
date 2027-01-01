@@ -151,5 +151,14 @@
     "map_file": "nuttx.map",
     "linker_vars": "",
     "config_overrides": ""
+  },
+  {
+    "target_name": "ab32vg1-generic-ostest",
+    "board_config": "ab32vg1-generic:ostest",
+    "elf": "nuttx",
+    "ld": "boards/risc-v/ab32vg1/ab32vg1-generic/scripts/ld.script",
+    "map_file": "nuttx.map",
+    "linker_vars": "",
+    "config_overrides": ""
   }
 ]
