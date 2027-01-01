@@ -1,5 +1,5 @@
 /****************************************************************************
- * boards/risc-v/rp23xx-rv/xiao-rp2350/scripts/memmap_copy_to_ram.ld
+ * boards/risc-v/rp23xx-rv/raspberrypi-pico-2-rv/scripts/memmap_copy_to_ram.ld
  *
  * SPDX-License-Identifier: Apache-2.0
  *
