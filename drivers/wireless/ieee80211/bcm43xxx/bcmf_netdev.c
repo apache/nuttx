@@ -52,6 +52,7 @@
 #include "bcmf_driver.h"
 #include "bcmf_cdc.h"
 #include "bcmf_bdc.h"
+#include "bcmf_interface.h"
 #include "bcmf_ioctl.h"
 #include "bcmf_netdev.h"
 
@@ -225,6 +226,7 @@ static int bcmf_transmit(FAR struct bcmf_dev_s *priv,
 static void bcmf_receive(FAR struct bcmf_dev_s *priv)
 {
   struct bcmf_frame_s *frame;
+  unsigned int offset;
 
   do
     {
@@ -276,6 +278,31 @@ static void bcmf_receive(FAR struct bcmf_dev_s *priv)
 
           priv->bc_dev.d_buf = frame->data = frame->data + 4;
           priv->bc_dev.d_len -= 4;
+        }
+
+      /* The network writes its answer to the same buffer, and the answer can
+       * be longer than this packet.  The chip can put more in front of a
+       * packet than the headers of a frame that is sent.  So move the packet
+       * to where the one of such a frame begins: there is room for the
+       * longest answer.
+       */
+
+      offset = frame->data - frame->base;
+
+      if (frame->len < offset + ETH_HDRLEN)
+        {
+          NETDEV_RXDROPPED(&priv->bc_dev);
+          priv->bus->free_frame(priv, frame);
+          continue;
+        }
+
+      if (offset > HEADER_SIZE)
+        {
+          memmove(frame->base + HEADER_SIZE, frame->data,
+                  frame->len - offset);
+
+          frame->len -= offset - HEADER_SIZE;
+          priv->bc_dev.d_buf = frame->data = frame->base + HEADER_SIZE;
         }
 
       /* We only accept IP packets of the configured type and ARP packets */
