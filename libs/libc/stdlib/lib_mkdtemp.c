@@ -39,7 +39,7 @@
  * Pre-processor definitions
  ****************************************************************************/
 
-#define MKDTEMP_MAXXS    6
+#define MKDTEMP_MINXS    6
 #define MKDTEMP_RETRIES  238328  /* 62**3 */
 
 /****************************************************************************
@@ -64,8 +64,7 @@
  * Input Parameters:
  *   template - The base directory name that will be modified to produce
  *     the unique name. This must be a full path beginning with /tmp.
- *     This function will modify only the first XXXXXX characters within
- *     that full path.
+ *     This function will replace all trailing X characters in the path.
  *
  * Returned Value:
  *   Upon successful completion, the mkdtemp() function shall return the
@@ -87,10 +86,10 @@ FAR char *mkdtemp(FAR char *path_template)
     }
 
   len = strlen(path_template);
-  for (xlen = 0; xlen < MKDTEMP_MAXXS && xlen < len &&
-       path_template[len - xlen - 1] == 'X'; xlen++);
+  for (xlen = 0; xlen < len && path_template[len - xlen - 1] == 'X';
+       xlen++);
 
-  if (xlen < MKDTEMP_MAXXS)
+  if (xlen < MKDTEMP_MINXS)
     {
       set_errno(EINVAL);
       return NULL;
