@@ -44,8 +44,8 @@
 #include <nuttx/debug.h>
 #include <string.h>
 
-#include <nuttx/arch.h>
 #include <nuttx/kmalloc.h>
+#include <nuttx/sched.h>
 #include <nuttx/wqueue.h>
 #include <nuttx/fs/fs.h>
 #include <nuttx/mutex.h>
@@ -95,7 +95,8 @@ static void bmg160_read_measurement_data(FAR struct bmg160_dev_s *dev);
 static void bmg160_read_gyroscope_data(FAR struct bmg160_dev_s *dev,
                                        uint16_t * x_gyr, uint16_t * y_gyr,
                                        uint16_t * z_gyr);
-static int bmg160_interrupt_handler(int irq, FAR void *context);
+static int bmg160_interrupt_handler(int irq, FAR void *context,
+                                    FAR void *arg);
 static void bmg160_worker(FAR void *arg);
 
 static int bmg160_open(FAR struct file *filep);
@@ -203,7 +204,7 @@ static void bmg160_reset(FAR struct bmg160_dev_s *dev)
 {
   bmg160_write_register(dev, BMG160_BGW_SOFTRESET_REG, 0xb6);
 
-  up_mdelay(100);
+  nxsched_msleep(100);
 }
 
 /****************************************************************************
@@ -294,7 +295,8 @@ static void bmg160_read_gyroscope_data(FAR struct bmg160_dev_s *dev,
  * Name: bmg160_interrupt_handler
  ****************************************************************************/
 
-static int bmg160_interrupt_handler(int irq, FAR void *context)
+static int bmg160_interrupt_handler(int irq, FAR void *context,
+                                    FAR void *arg)
 {
   /* This function should be called upon a rising edge on the BMG160 new data
    * interrupt pin since it signals that new data has been measured.
