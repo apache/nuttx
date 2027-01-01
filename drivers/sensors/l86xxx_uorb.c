@@ -60,18 +60,13 @@
 #  error fixed-point data type not supported yet
 #endif
 
-#ifndef CONFIG_SENSORS_L86_XXX_THREAD_STACKSIZE
-#define CONFIG_SENSORS_L86_XXX_THREAD_STACKSIZE 10000
-#endif
-
-#ifndef CONFIG_L86_XXX_BAUD
-#define CONFIG_L86_XXX_BAUD 9600
-#endif
-
-#if CONFIG_L86_XXX_BAUD == 4800 || CONFIG_L86_XXX_BAUD == 9600 || CONFIG_L86_XXX_BAUD == 14400 || CONFIG_L86_XXX_BAUD == 19200 || CONFIG_L86_XXX_BAUD == 38400 || CONFIG_L86_XXX_BAUD == 57600 || CONFIG_L86_XXX_BAUD == 115200
-  #define L86_XXX_BAUD_RATE CONFIG_L86_XXX_BAUD
-#else
-  #error "Invalid baud rate. Supported baud rates are: 4800, 5600, 14400, 19200, 38400, 57600, 115200"
+#ifdef CONFIG_SERIAL_TERMIOS
+#  if CONFIG_L86_XXX_BAUD != 4800 && CONFIG_L86_XXX_BAUD != 9600 && \
+      CONFIG_L86_XXX_BAUD != 14400 && CONFIG_L86_XXX_BAUD != 19200 && \
+      CONFIG_L86_XXX_BAUD != 38400 && CONFIG_L86_XXX_BAUD != 57600 && \
+      CONFIG_L86_XXX_BAUD != 115200
+#    error "Invalid baud rate for L86-XXX"
+#  endif
 #endif
 
 /* Helper to get array length */
@@ -666,7 +661,7 @@ int l86xxx_register(FAR const char *uartpath, int devno)
     }
 
 #ifdef CONFIG_SERIAL_TERMIOS
-  err = send_command(priv, SET_NMEA_BAUDRATE, L86_XXX_BAUD_RATE);
+  err = send_command(priv, SET_NMEA_BAUDRATE, CONFIG_L86_XXX_BAUD);
   if (err < 0)
     {
       snwarn("Couldn't set baud rate of device: %d\n", err);
@@ -706,9 +701,7 @@ int l86xxx_register(FAR const char *uartpath, int devno)
       goto sensor_unreg;
     }
 
-  sninfo("Registered L86-XXX driver with kernel polling thread"
-         " with baud rate %d",
-         L86_XXX_BAUD_RATE);
+  sninfo("Registered L86-XXX driver with kernel polling thread\n");
 
   return 0;
 
