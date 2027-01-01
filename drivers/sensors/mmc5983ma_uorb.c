@@ -44,6 +44,9 @@
  *   that, and neither does SPI mode 0.  The driver always writes Internal
  *   Control 0 to 3 in one transfer, so that the extra byte is the 0x00 of
  *   Internal Control 3 and lands on the unused address 0x0d.
+ *
+ * - INT is only raised again once the host has both cleared Meas_M_Done
+ *   and read the output registers.
  */
 
 /****************************************************************************
@@ -660,10 +663,10 @@ static void mmc5983ma_stop(FAR struct mmc5983ma_dev_s *dev)
  *   Read the sample that raised the interrupt and push it.
  *
  *   INT stays high until Meas_M_Done is written (page 13), and the next
- *   measurement only raises a new edge if that was done.  So the flag is
- *   cleared first and the sample read next.  If another measurement
- *   completes meanwhile, what was read may be either sample: it is read
- *   again, as that newer one.
+ *   measurement only raises it again if that was done and the output was
+ *   read.  So the flag is cleared first and the sample read next.  If
+ *   another measurement completes meanwhile, what was read may be either
+ *   sample: it is read again, as that newer one.
  *
  *   push_event() takes the upper-half lock, and the upper half calls
  *   activate() and set_interval() with that lock held: dev->lock is never
@@ -682,6 +685,7 @@ static void mmc5983ma_sample(FAR struct mmc5983ma_dev_s *dev)
   uint32_t newseq;
   uint32_t period;
   uint32_t seq;
+  bool valid;
   int tries;
 
   nxmutex_lock(&dev->lock);
@@ -692,23 +696,14 @@ static void mmc5983ma_sample(FAR struct mmc5983ma_dev_s *dev)
       return;
     }
 
+  /* Woken with no new interrupt: by the timeout, or by a wake-up that an
+   * earlier read already served.  The sensor is read all the same, as
+   * this is what makes it raise INT again if an interrupt was missed, but
+   * a sample is only pushed with the time of its interrupt.
+   */
+
   mmc5983ma_irq_state(dev, &seq, &time);
-  if (seq == dev->seq)
-    {
-      /* No interrupt: woken by the timeout, or by a wake-up that an
-       * earlier read already served.  A completed measurement here means
-       * that its edge was missed.
-       */
-
-      if ((mmc5983ma_getreg(dev, MMC5983MA_STATUS) &
-           STATUS_MEAS_M_DONE) == 0)
-        {
-          nxmutex_unlock(&dev->lock);
-          return;
-        }
-
-      time = mmc5983ma_now(dev);
-    }
+  valid = seq != dev->seq;
 
   for (tries = MMC5983MA_READ_TRIES; ; )
     {
@@ -721,11 +716,19 @@ static void mmc5983ma_sample(FAR struct mmc5983ma_dev_s *dev)
           break;
         }
 
-      seq  = newseq;
-      time = newtime;
+      seq   = newseq;
+      time  = newtime;
+      valid = true;
     }
 
-  dev->seq  = seq;
+  dev->seq = seq;
+
+  if (!valid)
+    {
+      nxmutex_unlock(&dev->lock);
+      return;
+    }
+
   timestamp = mmc5983ma_timestamp(dev, time);
 
   /* Count the samples lost, from the gap to the previous one.  The system
