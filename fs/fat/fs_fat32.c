@@ -3964,8 +3964,12 @@ static int fat_mkdir(FAR struct inode *mountpt, FAR const char *relpath,
   DIR_PUTFSTCLUSTHI(direntry, dircluster >> 16);
   DIR_PUTFSTCLUSTLO(direntry, dircluster);
 
+  /* The root directory is cluster 0 here.  Only FAT32 has a cluster number
+   * in fs_rootbase, it is a sector number on FAT12/16.
+   */
+
   parentcluster = dirinfo.dir.fd_startcluster;
-  if (parentcluster == fs->fs_rootbase)
+  if (fs->fs_type == FSTYPE_FAT32 && parentcluster == fs->fs_rootbase)
     {
       parentcluster = 0;
     }
