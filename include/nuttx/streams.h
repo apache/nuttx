@@ -30,6 +30,10 @@
 #include <nuttx/compiler.h>
 #include <nuttx/percpu.h>
 
+#ifdef CONFIG_NET_NETPOLL
+#  include <netinet/in.h>
+#endif
+
 #ifdef CONFIG_LIBC_LZF
 #  include <lzf.h>
 #endif

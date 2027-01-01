@@ -242,18 +242,12 @@ int lib_mtdsistream_open(FAR struct lib_mtdsistream_s *stream,
       return ret;
     }
 
-  /* Add bad block management on top of the device.  Returns the device
-   * unchanged when it reports no bad blocks, so NOR flash is unaffected.
-   * The geometry is queried afterwards on purpose: the wrapper reports the
-   * number of good blocks, which is what the size checks below have to use.
+  /* Use the MTD device owned by the inode.  Bad block management belongs
+   * to the MTD/FTL layer that registers the device, not to this generic
+   * byte-stream adapter.
    */
 
-  stream->mtd = mtd_bbm_initialize(stream->inode->u.i_mtd);
-  if (stream->mtd == NULL)
-    {
-      ret = -ENOMEM;
-      goto err;
-    }
+  stream->mtd = stream->inode->u.i_mtd;
 
   if (stream->mtd->ioctl == NULL ||
       (stream->mtd->read == NULL && stream->mtd->bread == NULL) ||
@@ -292,7 +286,6 @@ int lib_mtdsistream_open(FAR struct lib_mtdsistream_s *stream,
   return OK;
 
 err:
-  mtd_bbm_uninitialize(stream->mtd);
   close_mtddriver(stream->inode);
   stream->mtd   = NULL;
   stream->inode = NULL;
@@ -313,7 +306,6 @@ void lib_mtdsistream_close(FAR struct lib_mtdsistream_s *stream)
           stream->cache = NULL;
         }
 
-      mtd_bbm_uninitialize(stream->mtd);
       stream->mtd = NULL;
 
       if (stream->inode != NULL)
