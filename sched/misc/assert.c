@@ -862,6 +862,8 @@ static void dump_core_info(FAR struct tcb_s *rtcb, FAR const char *filename,
     }
 }
 
+#if defined(CONFIG_COREDUMP) && defined(CONFIG_ARCH_LOWPUTC) && \
+    defined(CONFIG_SERIAL_CONSOLE)
 /****************************************************************************
  * Name: dump_mini_info
  *
@@ -935,6 +937,7 @@ static void dump_mini_info(FAR uintptr_t *regs)
     }
 #endif
 }
+#endif /* CONFIG_COREDUMP && CONFIG_ARCH_LOWPUTC && CONFIG_SERIAL_CONSOLE */
 
 /****************************************************************************
  * Name: reset_board
@@ -999,7 +1002,10 @@ void nx_assert(FAR const char *filename, int linenum,
        * the nested fault are the only thing still worth reporting.
        */
 
+#if defined(CONFIG_COREDUMP) && defined(CONFIG_ARCH_LOWPUTC) && \
+    defined(CONFIG_SERIAL_CONSOLE)
       dump_mini_info(regs);
+#endif /* CONFIG_COREDUMP && CONFIG_ARCH_LOWPUTC && CONFIG_SERIAL_CONSOLE */
       reset_board(); /* Should not return. */
     }
 
