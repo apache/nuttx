@@ -188,5 +188,17 @@ int stm32_dma2dinitialize(void);
 
 void stm32_dma2duninitialize(void);
 
+#ifdef CONFIG_STM32_DMA2D_L8_COPY
+/* Copy aligned pairs of L8 indices. Strides and width are in bytes. */
+
+int stm32_dma2d_genesis_pipeline(const void *src, void *dst,
+                                 unsigned src_stride, unsigned dst_stride,
+                                 unsigned width_bytes, unsigned height,
+                                 void (*prepare)(void *), void *arg);
+int stm32_dma2d_genesis_copy_l8x2(const void *src, void *dst,
+                                  unsigned src_stride, unsigned dst_stride,
+                                  unsigned width_bytes, unsigned height);
+#endif
+
 #endif /* CONFIG_FB_OVERLAY */
 #endif /* __ARCH_ARM_SRC_COMMON_STM32_STM32_DMA2D_V1_H */

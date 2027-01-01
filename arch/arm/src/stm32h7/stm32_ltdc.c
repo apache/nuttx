@@ -50,6 +50,10 @@
 #include "stm32_rcc.h"
 #include "stm32_gpio.h"
 #include "stm32_ltdc.h"
+#ifdef CONFIG_STM32_DMA2D
+#  include "hardware/stm32_dma2d.h"
+#  include "stm32_dma2d.h"
+#endif
 
 /****************************************************************************
  * Pre-processor Definitions
@@ -1446,7 +1450,8 @@ static void stm32_ltdc_linepos(void)
 {
   /* Configure LTDC_LIPCR */
 
-  reginfo("set LTDC_LIPCR=%08x\n", STM32_LTDC_LIPCR_LIPOS);
+  reginfo("set LTDC_LIPCR=%08" PRIx32 "\n",
+          (uint32_t)STM32_LTDC_LIPCR_LIPOS);
   putreg32(STM32_LTDC_LIPCR_LIPOS, STM32_LTDC_LIPCR);
   reginfo("configured LTDC_LIPCR=%08" PRIx32 "\n",
           getreg32(STM32_LTDC_LIPCR));
@@ -1780,7 +1785,7 @@ static void stm32_ltdc_lframebuffer(struct stm32_ltdc_s *layer)
   uint8_t  layerno = layer->layerno;
 
   DEBUGASSERT(layer->layerno < LTDC_NLAYERS);
-  reginfo("xpos = %d, ypos = %d, xres = %d, yres = %d\n", 0, 0,
+  reginfo("xpos = 0, ypos = 0, xres = %" PRIu32 ", yres = %" PRIu32 "\n",
           stm32_width_layer_t[layerno], stm32_height_layer_t[layerno]);
 
   /* Calculate register position */

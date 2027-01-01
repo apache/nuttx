@@ -60,6 +60,15 @@
 #include "stm32_otg_phyif.h"
 #include "stm32_usbhost.h"
 
+#if defined(CONFIG_STM32_OTGHS_HOST) && \
+    defined(CONFIG_STM32_OTGHS_EXTERNAL_ULPI)
+#  ifdef BOARD_OTGHS_ULPI_PREPARE
+#    define STM32_ULPI_HOST 1
+#  else
+#    warning "STM32 ULPI host requires BOARD_OTGHS_ULPI_PREPARE"
+#  endif
+#endif
+
 #if defined(CONFIG_USBHOST) && \
     (defined(CONFIG_STM32_OTGFS) || defined(CONFIG_STM32_OTGHS))
 
@@ -3369,7 +3378,7 @@ static inline void stm32_gint_hprtisr(struct stm32_usbhost_s *priv)
 {
   uint32_t hprt;
   uint32_t newhprt;
-#ifndef STM32_OTG_EMBEDDED_HSPHY
+#if !defined(STM32_OTG_EMBEDDED_HSPHY) && !defined(STM32_ULPI_HOST)
   uint32_t hcfg;
 #endif
 
@@ -3409,7 +3418,9 @@ static inline void stm32_gint_hprtisr(struct stm32_usbhost_s *priv)
 
       usbhost_vtrace1(OTG_VTRACE1_GINT_HPRT_PCDET, 0);
       newhprt |= OTG_HPRT_PCDET;
+#ifndef STM32_ULPI_HOST
       stm32_portreset(priv);
+#endif
       stm32_gint_connected(priv);
     }
 
@@ -3430,7 +3441,13 @@ static inline void stm32_gint_hprtisr(struct stm32_usbhost_s *priv)
 
           stm32_gint_connected(priv);
 
-#ifndef STM32_OTG_EMBEDDED_HSPHY
+#ifdef STM32_ULPI_HOST
+          /* ULPI runs at 60 MHz even for low and full speed devices. */
+
+          stm32_putreg(STM32_OTG_HFIR,
+                       (hprt & OTG_HPRT_PSPD_MASK) == OTG_HPRT_PSPD_HS ?
+                       7500 : 60000);
+#elif !defined(STM32_OTG_EMBEDDED_HSPHY)
           /* Check the Host ConFiGuration register (HCFG) */
 
           hcfg = stm32_getreg(STM32_OTG_HCFG);
@@ -3991,9 +4008,28 @@ static int stm32_rh_enumerate(struct stm32_usbhost_s *priv,
 
   nxsched_usleep(10 * 1000);
 
+#ifdef STM32_ULPI_HOST
+  /* A powered device can detach and reattach during warm-start debounce
+   * or port reset.  Leave the new event for stm32_wait() rather than
+   * allocating EP0 and binding a class twice for the same attachment.
+   */
+
+  if (priv->change || !priv->connected)
+    {
+      return -ENODEV;
+    }
+#endif
+
   /* Get the current device speed */
 
   regval = stm32_getreg(STM32_OTG_HPRT);
+#ifdef STM32_ULPI_HOST
+  if ((regval & OTG_HPRT_PSPD_MASK) == OTG_HPRT_PSPD_HS)
+    {
+      priv->rhport.hport.speed = USB_SPEED_HIGH;
+    }
+  else
+#endif
   if ((regval & OTG_HPRT_PSPD_MASK) == OTG_HPRT_PSPD_LS)
     {
       priv->rhport.hport.speed = USB_SPEED_LOW;
@@ -4994,12 +5030,26 @@ static void stm32_portreset(struct stm32_usbhost_s *priv)
   regval |= OTG_HPRT_PRST;
   stm32_putreg(STM32_OTG_HPRT, regval);
 
+#ifdef STM32_ULPI_HOST
+  /* The external PHY can still see a powered peripheral at MCU reset.
+   * Issue one root-port reset after debounce, in the host thread, not
+   * another short reset from the connect interrupt.  Allow at least
+   * 50 ms of reset signalling and time for the device to recover.
+   */
+
+  nxsched_usleep(60 * 1000);
+#else
   up_mdelay(20);
+#endif
 
   regval &= ~OTG_HPRT_PRST;
   stm32_putreg(STM32_OTG_HPRT, regval);
 
+#ifdef STM32_ULPI_HOST
+  nxsched_usleep(100 * 1000);
+#else
   up_mdelay(20);
+#endif
 }
 
 /****************************************************************************
@@ -5156,7 +5206,7 @@ static void stm32_host_initialize(struct stm32_usbhost_s *priv)
 
   regval  = stm32_getreg(STM32_OTG_HCFG);
   regval &= ~OTG_HCFG_FSLSPCS_MASK;
-#ifdef STM32_OTG_EMBEDDED_HSPHY
+#if defined(STM32_OTG_EMBEDDED_HSPHY) || defined(STM32_ULPI_HOST)
   regval |= OTG_HCFG_FSLSPCS_HS3060MHz;
 #else
   regval |= OTG_HCFG_FSLSPCS_FS48MHz;
@@ -5165,7 +5215,11 @@ static void stm32_host_initialize(struct stm32_usbhost_s *priv)
 
   /* Reset the host port */
 
+#ifdef STM32_ULPI_HOST
+  stm32_vbusdrive(priv, false);
+#else
   stm32_portreset(priv);
+#endif
 
   /* The driver supports full and low speed only.  The embedded HS PHY is
    * limited to them with the FS-/LS-only support bit; otherwise the bit is
@@ -5329,7 +5383,11 @@ static inline int stm32_hw_initialize(struct stm32_usbhost_s *priv)
   uint32_t regval;
   unsigned long timeout;
 
-#ifdef STM32_OTG_EMBEDDED_HSPHY
+#ifdef STM32_ULPI_HOST
+  regval = stm32_getreg(STM32_OTG_GUSBCFG);
+  regval &= ~(OTG_GUSBCFG_PHYSEL | OTG_GUSBCFG_ULPIFSL);
+  stm32_putreg(STM32_OTG_GUSBCFG, regval);
+#elif defined(STM32_OTG_EMBEDDED_HSPHY)
   /* Clear the PHYSEL bit in the GUSBCFG register to select the embedded
    * high speed PHY on the UTMI+ interface.
    */
@@ -5361,6 +5419,13 @@ static inline int stm32_hw_initialize(struct stm32_usbhost_s *priv)
         }
     }
 
+#ifdef STM32_ULPI_HOST
+  if (timeout == STM32_READY_DELAY)
+    {
+      return -ETIMEDOUT;
+    }
+#endif
+
   /* Then perform the core soft reset. */
 
   stm32_putreg(STM32_OTG_GRSTCTL, OTG_GRSTCTL_CSRST);
@@ -5373,11 +5438,21 @@ static inline int stm32_hw_initialize(struct stm32_usbhost_s *priv)
         }
     }
 
+#ifdef STM32_ULPI_HOST
+  if (timeout == STM32_READY_DELAY)
+    {
+      return -ETIMEDOUT;
+    }
+#endif
+
   /* Wait for 3 PHY Clocks */
 
   up_udelay(3);
 
-#ifdef STM32_OTG_EMBEDDED_HSPHY
+#ifdef STM32_ULPI_HOST
+  regval = stm32_getreg(STM32_OTG_GCCFG);
+  regval &= ~(OTG_GCCFG_PWRDWN | OTG_GCCFG_VBDEN);
+#elif defined(STM32_OTG_EMBEDDED_HSPHY)
   /* The embedded HS PHY is powered through its PHY controller.  Enable the
    * host pull-down resistors on DP and DM.
    */
@@ -5404,6 +5479,13 @@ static inline int stm32_hw_initialize(struct stm32_usbhost_s *priv)
   up_mdelay(50);
 
   /* Initialize host mode and return success */
+#ifdef STM32_ULPI_HOST
+  if (!(stm32_getreg(STM32_OTG_GINTSTS) & OTG_GINTSTS_CMOD))
+    {
+      uerr("ERROR: ULPI: host mode not active\n");
+      return -EIO;
+    }
+#endif
 
   stm32_host_initialize(priv);
   return OK;
@@ -5497,7 +5579,7 @@ struct usbhost_connection_s *stm32_otgfshost_initialize(int controller)
    * *Pins may vary from device-to-device.
    */
 
-#ifndef STM32_OTG_EMBEDDED_HSPHY
+#if !defined(STM32_OTG_EMBEDDED_HSPHY) && !defined(STM32_ULPI_HOST)
   stm32_configgpio(GPIO_OTG_DM);
   stm32_configgpio(GPIO_OTG_DP);
   stm32_configgpio(GPIO_OTG_ID);    /* Only needed for OTG */
@@ -5511,7 +5593,50 @@ struct usbhost_connection_s *stm32_otgfshost_initialize(int controller)
 
   /* Initialize the USB OTG FS core */
 
+#ifdef STM32_ULPI_HOST
+  /* Reset the controller, not the external PHY. Retry a stuck handshake
+   * once, never an empty port alone.
+   */
+
+  for (unsigned int attempt = 1; attempt <= 2; attempt++)
+    {
+      uint32_t regval;
+
+      stm32_ulpi_prepare();
+      if (stm32_hw_initialize(priv) < 0)
+        {
+          if (attempt == 2)
+            {
+              return NULL;
+            }
+
+          continue;
+        }
+
+      regval = stm32_getreg(STM32_OTG_HPRT);
+      if (regval & (OTG_HPRT_POCA | OTG_HPRT_POCCHNG))
+        {
+          stm32_vbusdrive(priv, false);
+          uerr("ERROR: ULPI: overcurrent, port off\n");
+          return NULL;
+        }
+
+      if ((regval & OTG_HPRT_PCSTS) ||
+          !stm32_gpioread(GPIO_OTG_HS_ULPI_DIR) ||
+          !stm32_gpioread(GPIO_OTG_HS_ULPI_STP))
+        {
+          break;
+        }
+
+      stm32_vbusdrive(priv, false);
+      if (attempt == 2)
+        {
+          return NULL;
+        }
+    }
+#else
   stm32_hw_initialize(priv);
+#endif
 
   /* Attach USB host controller interrupt handler */
 
