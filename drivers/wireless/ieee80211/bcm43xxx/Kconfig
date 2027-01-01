@@ -154,12 +154,14 @@ config IEEE80211_BROADCOM_FULLMAC_GSPI
 		FullMAC-compliant devices using gSPI bus.
 
 config IEEE80211_BROADCOM_FULLMAC_GSPI_MAX_FRAME
-	int "Broadcom FullMAC driver on gSPI bus"
-	default 2048
+	int "Longest frame on the gSPI bus"
+	default 1536
 	depends on IEEE80211_BROADCOM_FULLMAC_GSPI
 	---help---
-		This is the maximum frame size for data transfers
-		with the chip.
+		The longest frame that the driver reads from the chip,
+		in bytes.  Each buffer of the frame pool has at least
+		this size.  Longer frames are dropped.  The CYW43439
+		sends a full Ethernet packet in a frame of 1536 bytes.
 
 config IEEE80211_BROADCOM_SCHED_PRIORITY
 	int "Broadcom BCMF daemon thread schedule priority"

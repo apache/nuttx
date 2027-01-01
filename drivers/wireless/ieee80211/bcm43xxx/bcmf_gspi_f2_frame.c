@@ -220,6 +220,15 @@ int bcmf_gspi_read_f2_frame(FAR struct bcmf_dev_s *priv, int frame_length)
       return -EINVAL;
     }
 
+  if (header->size > frame_length)
+    {
+      /* The header gives more data than the chip has sent */
+
+      wlerr("Invalid size %d > %d\n", header->size, frame_length);
+      ret = -EINVAL;
+      goto exit_free_frame;
+    }
+
   /* Process and validate header */
 
   ret = process_f2_frame_header(gbus, header);
