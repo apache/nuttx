@@ -94,9 +94,6 @@ function(nuttx_create_symlink old new)
     SYMBOLIC)
 
   if(NOT symlink_result STREQUAL "0")
-    message(STATUS "nuttx_create_symlink: ${new} -> ${old} failed"
-                   " (${symlink_result}), copying instead")
-
     if(IS_DIRECTORY ${old})
       execute_process(COMMAND ${CMAKE_COMMAND} -E copy_directory ${old} ${new})
     else()
