@@ -60,18 +60,9 @@
 static bool nxsem_same_object(FAR struct tcb_s *wtcb, FAR sem_t *sem)
 {
   FAR struct tcb_s *rtcb = this_task();
-  FAR struct addrenv_s *renv = rtcb->group != NULL ?
-                              rtcb->group->tg_addrenv_own : NULL;
-  FAR struct addrenv_s *wenv = wtcb->group != NULL ?
-                              wtcb->group->tg_addrenv_own : NULL;
   uintptr_t page;
 
-  if (renv == NULL || wenv == NULL)
-    {
-      return false;
-    }
-
-  page = up_addrenv_find_page(&renv->addrenv, (uintptr_t)sem);
+  page = up_addrenv_find_page(&rtcb->addrenv_curr->addrenv, (uintptr_t)sem);
   if (page == 0)
     {
       return false;
@@ -93,7 +84,7 @@ static bool nxsem_same_object(FAR struct tcb_s *wtcb, FAR sem_t *sem)
 #else
   /* waitobj is the address of the semaphore in the memory of the waiter */
 
-  return up_addrenv_find_page(&wenv->addrenv,
+  return up_addrenv_find_page(&wtcb->addrenv_curr->addrenv,
                               (uintptr_t)wtcb->waitobj) == page;
 #endif
 }
@@ -118,8 +109,10 @@ static bool nxsem_same_object(FAR struct tcb_s *wtcb, FAR sem_t *sem)
  *   true if the wait list was a copy and is now empty.
  *
  * Assumptions:
- *   Called in a critical section, with the address environment of the
- *   caller current.
+ *   Called in a critical section.  The semaphore is in the current address
+ *   environment of the caller (addrenv_curr).  It is not its own one when
+ *   the caller works in the memory of another process: the release of a TCB
+ *   frees the stack in the heap of its process (nxsched_release_tcb()).
  *
  ****************************************************************************/
 
@@ -127,15 +120,14 @@ bool nxsem_drop_copied_waiters(FAR sem_t *sem)
 {
   FAR struct tcb_s *rtcb = this_task();
   FAR struct tcb_s *wtcb;
-  FAR struct addrenv_s *renv = rtcb->group != NULL ?
-                              rtcb->group->tg_addrenv_own : NULL;
   int32_t count;
 
   /* Only a semaphore in user memory has copies.  An interrupt handler and
-   * a kernel thread post kernel semaphores only.
+   * a kernel thread without a selected address environment post kernel
+   * semaphores only.
    */
 
-  if (up_interrupt_context() || renv == NULL ||
+  if (up_interrupt_context() || rtcb->addrenv_curr == NULL ||
       !up_addrenv_user_vaddr((uintptr_t)sem))
     {
       return false;
@@ -147,18 +139,16 @@ bool nxsem_drop_copied_waiters(FAR sem_t *sem)
       return false;
     }
 
-  /* A live waiter in the same address environment (a thread of the same
-   * process), or one that waits on the same memory (a shared semaphore),
-   * waits on this semaphore.  A waiter without an address environment
-   * waits on a kernel semaphore.
+  /* A live waiter in the same address environment (usually a thread of the
+   * same process), or one that waits on the same memory (a shared
+   * semaphore), waits on this semaphore.  A waiter without an address
+   * environment waits on a kernel semaphore.
    */
 
   if (g_pidhash[PIDHASH(wtcb->pid)] == wtcb)
     {
-      FAR struct addrenv_s *wenv = wtcb->group != NULL ?
-                                  wtcb->group->tg_addrenv_own : NULL;
-
-      if (wenv == renv || wenv == NULL)
+      if (wtcb->addrenv_curr == rtcb->addrenv_curr ||
+          wtcb->addrenv_curr == NULL)
         {
           return false;
         }
