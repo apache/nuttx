@@ -2431,6 +2431,13 @@ config ARCH_BOARD_LINUM_STM32H753BI
 	---help---
 		The Linum board is based on the STMicro STM32H753BI MCU.
 
+config ARCH_BOARD_MTHCOREH743_V1
+	bool "mthCoreH743-v1"
+	depends on ARCH_CHIP_STM32H743XI
+	select STM32_HAVE_OTGHS_HOST if STM32_OTGHS_EXTERNAL_ULPI
+	help
+		STM32H743XI board with external SDRAM and an LTDC panel.
+
 config ARCH_BOARD_NUCLEO_H753ZI
 	bool "STM32H753 Nucleo H753ZI"
 	depends on ARCH_CHIP_STM32H753ZI
@@ -4582,6 +4589,7 @@ config ARCH_BOARD
 	default "stm32h745i-disco"             if ARCH_BOARD_STM32H745I_DISCO
 	default "stm32h750b-dk"                if ARCH_BOARD_STM32H750B_DK
 	default "linum-stm32h753bi"            if ARCH_BOARD_LINUM_STM32H753BI
+	default "mthCoreH743-v1"               if ARCH_BOARD_MTHCOREH743_V1
 	default "nucleo-h753zi"                if ARCH_BOARD_NUCLEO_H753ZI
 	default "nucleo-h7s3l8"                if ARCH_BOARD_NUCLEO_H7S3L8
 	default "stm32h7s8-dk"                 if ARCH_BOARD_STM32H7S8_DK
@@ -5486,6 +5494,9 @@ source "boards/arm/stm32h7/stm32h750b-dk/Kconfig"
 endif
 if ARCH_BOARD_LINUM_STM32H753BI
 source "boards/arm/stm32h7/linum-stm32h753bi/Kconfig"
+endif
+if ARCH_BOARD_MTHCOREH743_V1
+source "boards/arm/stm32h7/mthCoreH743-v1/Kconfig"
 endif
 if ARCH_BOARD_NUCLEO_H753ZI
 source "boards/arm/stm32h7/nucleo-h753zi/Kconfig"
