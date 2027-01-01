@@ -3320,7 +3320,15 @@ int fat_remove(FAR struct fat_mountpt_s *fs, FAR const char *relpath,
           /* Get the next directory entry */
 
           ret = fat_nextdirentry(fs, &dirinfo.dir);
-          if (ret < 0)
+          if (ret == -ENOSPC)
+            {
+              /* The last cluster has no unused entry, but all entries are
+               * deleted, so the directory is empty, too.
+               */
+
+              break;
+            }
+          else if (ret < 0)
             {
               return ret;
             }
