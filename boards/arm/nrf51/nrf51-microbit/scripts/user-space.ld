@@ -1,5 +1,5 @@
 /****************************************************************************
- * boards/arm/mps/microbit/scripts/user-space.ld
+ * boards/arm/nrf51/nrf51-microbit/scripts/user-space.ld
  *
  * SPDX-License-Identifier: Apache-2.0
  *

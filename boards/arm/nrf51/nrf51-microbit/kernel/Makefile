@@ -1,5 +1,5 @@
 ############################################################################
-# boards/arm/mps/microbit/kernel/Makefile
+# boards/arm/nrf51/nrf51-microbit/kernel/Makefile
 #
 # SPDX-License-Identifier: Apache-2.0
 #
