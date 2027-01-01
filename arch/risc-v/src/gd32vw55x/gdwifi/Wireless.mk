@@ -123,6 +123,12 @@ CHIP_CSRCS += $(GDWIFI_PLF)time$(DELIM)systime.c
 CHIP_CSRCS += $(GDWIFI_PLF)trng$(DELIM)trng.c
 CHIP_CSRCS += $(GDWIFI_PLF)nvds$(DELIM)nvds_flash.c
 CHIP_CSRCS += $(GDWIFI_PLF)raw_flash$(DELIM)raw_flash_api.c
+
+# The crc32() of the SDK is not the one of zlib, which has the same name:
+# rename it in the only files that use it.
+
+$(GDWIFI_UTIL)crc.c_CFLAGS += -Dcrc32=gdwifi_crc32 -Dcrc_table=gdwifi_crc_table
+$(GDWIFI_PLF)nvds$(DELIM)nvds_flash.c_CFLAGS += -Dcrc32=gdwifi_crc32
 CHIP_CSRCS += $(GDWIFI_PLF)dma$(DELIM)dma.c
 
 # mbedTLS 3.6 compiled from source, exactly like the vendor demo
