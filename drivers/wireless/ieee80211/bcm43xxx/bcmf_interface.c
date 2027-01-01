@@ -167,7 +167,7 @@ bcmf_interface_frame_t
     }
 
 #if defined(CONFIG_IEEE80211_BROADCOM_FULLMAC_GSPI)
-  iframe->header.len  = CONFIG_IEEE80211_BROADCOM_FULLMAC_GSPI_MAX_FRAME;
+  iframe->header.len  = BCMF_FRAME_BUFSIZE;
 #else
   iframe->header.len  = BCMF_FRAME_MAXLEN;
 #endif
