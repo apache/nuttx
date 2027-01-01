@@ -47,6 +47,11 @@
  *
  * - INT is only raised again once the host has both cleared Meas_M_Done
  *   and read the output registers.
+ *
+ * - The rates of the continuous mode are those of the oscillator of the
+ *   sensor, not trimmed: the 1000 Hz setting gave 1237 Hz and the 10 Hz
+ *   setting 10.8 Hz on the part tested.  The timestamps tell the real
+ *   rate.
  */
 
 /****************************************************************************
@@ -211,6 +216,7 @@ struct mmc5983ma_dev_s
   uint64_t                  ts_ns;       /* Last timestamp, ns */
   uint64_t                  ts_rem;      /* Fraction of a ns carried over */
   uint64_t                  ts_prev;     /* Previous sample, us, 0: none */
+  uint32_t                  period;      /* Measured sample period, us */
 };
 
 /****************************************************************************
@@ -621,6 +627,7 @@ static void mmc5983ma_start(FAR struct mmc5983ma_dev_s *dev)
 
   dev->lost      = 0;
   dev->ts_prev   = 0;
+  dev->period    = dev->interval;
   dev->poll_time = 0;
 
   if (dev->polled)
@@ -731,11 +738,12 @@ static void mmc5983ma_sample(FAR struct mmc5983ma_dev_s *dev)
 
   timestamp = mmc5983ma_timestamp(dev, time);
 
-  /* Count the samples lost, from the gap to the previous one.  The system
-   * clock is too coarse for that.
+  /* Count the samples lost, from the gap to the previous one.  The period
+   * is the measured one, as the sensor may be 25 % off the nominal rate.
+   * The system clock is too coarse for this.
    */
 
-  period = dev->interval;
+  period = dev->period;
   if (dev->perf_freq != 0 && dev->ts_prev != 0)
     {
       gap = timestamp - dev->ts_prev;
@@ -746,6 +754,10 @@ static void mmc5983ma_sample(FAR struct mmc5983ma_dev_s *dev)
             {
               snwarn("WARNING: %" PRIu32 " samples lost\n", dev->lost);
             }
+        }
+      else if (gap > period / 2)
+        {
+          dev->period = (7 * period + (uint32_t)gap + 4) / 8;
         }
     }
 
