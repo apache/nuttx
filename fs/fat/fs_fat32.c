@@ -4087,6 +4087,10 @@ static int fat_rename(FAR struct inode *mountpt, FAR const char *oldrelpath,
   uint8_t *direntry;
   uint8_t dirstate[DIR_SIZE - DIR_ATTRIBUTES];
   uint8_t ntres;
+  uint32_t oldparent;
+  uint32_t newparent;
+  uint32_t dircluster = 0;
+  off_t dotdotsector = 0;
   int ret;
 
   /* Sanity checks */
@@ -4153,6 +4157,15 @@ static int fat_rename(FAR struct inode *mountpt, FAR const char *oldrelpath,
   direntry = &fs->fs_buffer[dirinfo.fd_seq.ds_offset];
   memcpy(dirstate, &direntry[DIR_ATTRIBUTES], DIR_SIZE - DIR_ATTRIBUTES);
 
+  /* A directory has a ".." entry that must follow it to a new parent */
+
+  oldparent = dirinfo.dir.fd_startcluster;
+  if ((DIR_GETATTRIBUTES(direntry) & FATATTR_DIRECTORY) != 0)
+    {
+      dircluster = ((uint32_t)DIR_GETFSTCLUSTHI(direntry) << 16) |
+                   DIR_GETFSTCLUSTLO(direntry);
+    }
+
   /* Now find the directory where we should create the newpath object */
 
   ret = fat_finddirentry(fs, &dirinfo, newrelpath);
@@ -4185,6 +4198,27 @@ static int fat_rename(FAR struct inode *mountpt, FAR const char *oldrelpath,
         }
 
       goto errout_with_lock;
+    }
+
+  /* If a directory gets a new parent, its ".." entry must be updated below.
+   * Make sure that it can be read before anything is changed.
+   */
+
+  newparent = dirinfo.dir.fd_startcluster;
+  if (dircluster != 0 && newparent != oldparent)
+    {
+      dotdotsector = fat_cluster2sector(fs, dircluster);
+      if (dotdotsector < 0)
+        {
+          ret = dotdotsector;
+          goto errout_with_lock;
+        }
+
+      ret = fat_fscacheread(fs, dotdotsector);
+      if (ret < 0)
+        {
+          goto errout_with_lock;
+        }
     }
 
   /* Reserve a directory entry. If long file name support is enabled, then
@@ -4254,6 +4288,29 @@ static int fat_rename(FAR struct inode *mountpt, FAR const char *oldrelpath,
           shared->s_dirsector = newsector;
           shared->s_dirindex  = newindex;
         }
+    }
+
+  /* Update the ".." entry, the second entry in the first sector */
+
+  if (dotdotsector != 0)
+    {
+      ret = fat_fscacheread(fs, dotdotsector);
+      if (ret < 0)
+        {
+          goto errout_with_lock;
+        }
+
+      /* The root directory is always cluster 0 in a ".." entry */
+
+      if (fs->fs_type == FSTYPE_FAT32 && newparent == fs->fs_rootbase)
+        {
+          newparent = 0;
+        }
+
+      direntry = &fs->fs_buffer[DIR_SIZE];
+      DIR_PUTFSTCLUSTHI(direntry, newparent >> 16);
+      DIR_PUTFSTCLUSTLO(direntry, newparent);
+      fs->fs_dirty = true;
     }
 
   /* Write the old entry to disk and update FSINFO if necessary */
