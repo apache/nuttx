@@ -42,6 +42,7 @@
 #include <nuttx/arch.h>
 #include <nuttx/signal.h>
 #include <nuttx/mutex.h>
+#include <nuttx/wqueue.h>
 #include <nuttx/semaphore.h>
 #include <nuttx/kmalloc.h>
 #include <nuttx/spi/spi.h>
@@ -142,6 +143,10 @@
 #  define MCP2515_LOOPBACK 1
 #endif
 
+/* Bound each pass so sustained CAN traffic cannot monopolize HPWORK. */
+
+#define MCP2515_IRQ_BUDGET    16
+
 /* Interrupts ***************************************************************/
 
 /* Interrupts Errors
@@ -209,6 +214,7 @@ struct mcp2515_can_s
   uint8_t state;               /* See enum can_state_s */
   uint8_t nalloc;              /* Number of allocated filters */
   mutex_t lock;                /* Enforces mutually exclusive access */
+  struct work_s irqwork;       /* Deferred interrupt processing */
   sem_t txfsem;                /* Used to wait for TX FIFO availability */
   uint32_t btp;                /* Current bit timing */
   uint8_t rxints;              /* Configured RX interrupts */
@@ -283,8 +289,8 @@ static void mcp2515_error(FAR struct can_dev_s *dev, uint8_t status,
               uint8_t oldstatus);
 #endif
 static void mcp2515_receive(FAR struct can_dev_s *dev, uint8_t offset);
-static int  mcp2515_interrupt(FAR struct mcp2515_config_s *config,
-             FAR void *arg);
+static void mcp2515_interrupt(FAR struct mcp2515_config_s *config,
+                              FAR void *arg);
 
 /* Hardware initialization */
 
@@ -1185,6 +1191,7 @@ static int mcp2515_del_stdfilter(FAR struct mcp2515_can_s *priv, int ndx)
 static void mcp2515_reset_lowlevel(FAR struct mcp2515_can_s *priv)
 {
   FAR struct mcp2515_config_s *config;
+  irqstate_t flags;
   int ret;
 
   DEBUGASSERT(priv);
@@ -1192,6 +1199,13 @@ static void mcp2515_reset_lowlevel(FAR struct mcp2515_can_s *priv)
   DEBUGASSERT(config);
 
   UNUSED(config);
+
+  /* Stop new work before waiting for a worker that may own priv->lock. */
+
+  flags = enter_critical_section();
+  priv->state = MCP2515_STATE_RESET;
+  leave_critical_section(flags);
+  work_cancel_sync(HPWORK, &priv->irqwork);
 
   /* Get exclusive access to the MCP2515 peripheral */
 
@@ -1214,14 +1228,17 @@ static void mcp2515_reset_lowlevel(FAR struct mcp2515_can_s *priv)
 
   nxsched_usleep(1000);
 
-  /* Make sure that all buffers are released. */
+  /* Reset invalidates all filter slots and releases all TX buffers. */
 
+  priv->filters = 0;
+  priv->nalloc = 0;
   nxsem_reset(&priv->txfsem, MCP2515_NUM_TX_BUFFERS);
   priv->txbuffers = (1 << MCP2515_NUM_TX_BUFFERS) - 1;
 
-  /* Define the current state and unlock */
+#ifdef CONFIG_CAN_ERRORS
+  priv->olderrors = 0;
+#endif
 
-  priv->state = MCP2515_STATE_RESET;
   nxmutex_unlock(&priv->lock);
 }
 
@@ -1274,6 +1291,7 @@ static int mcp2515_setup(FAR struct can_dev_s *dev)
 {
   FAR struct mcp2515_can_s *priv;
   FAR struct mcp2515_config_s *config;
+  irqstate_t flags;
   int ret;
 
   DEBUGASSERT(dev);
@@ -1297,23 +1315,23 @@ static int mcp2515_setup(FAR struct can_dev_s *dev)
     {
       canerr("ERROR: MCP2515%d H/W initialization failed: %d\n",
             config->devid, ret);
+      nxmutex_unlock(&priv->lock);
       return ret;
     }
 
   /* Attach the MCP2515 interrupt handler. */
 
-  ret = config->attach(config, (mcp2515_handler_t)mcp2515_interrupt,
-                       (FAR void *)dev);
+  ret = config->attach(config, mcp2515_interrupt, dev);
   if (ret < 0)
     {
       canerr("ERROR: Failed to attach to IRQ Handler!\n");
+      nxmutex_unlock(&priv->lock);
       return ret;
     }
 
-  /* Enable receive interrupts */
-
+  flags = enter_critical_section();
   priv->state = MCP2515_STATE_SETUP;
-  mcp2515_rxint(dev, true);
+  leave_critical_section(flags);
 
   nxmutex_unlock(&priv->lock);
   return OK;
@@ -1336,7 +1354,7 @@ static int mcp2515_setup(FAR struct can_dev_s *dev)
 
 static void mcp2515_shutdown(FAR struct can_dev_s *dev)
 {
-  /* Nothing to do here! */
+  mcp2515_reset(dev);
 }
 
 /****************************************************************************
@@ -1757,20 +1775,18 @@ static int mcp2515_send(FAR struct can_dev_s *dev, FAR struct can_msg_s *msg)
     }
 #endif
 
-  /* Get exclusive access to the MCP2515 peripheral */
+  /* The interrupt worker needs the device lock to release TX buffers. */
 
-  ret = nxmutex_lock(&priv->lock);
+  ret = nxsem_wait(&priv->txfsem);
   if (ret < 0)
     {
       return ret;
     }
 
-  /* Acquire buffer */
-
-  ret = nxsem_wait(&priv->txfsem);
+  ret = nxmutex_lock(&priv->lock);
   if (ret < 0)
     {
-      nxmutex_unlock(&priv->lock);
+      nxsem_post(&priv->txfsem);
       return ret;
     }
 
@@ -2196,24 +2212,18 @@ static void mcp2515_receive(FAR struct can_dev_s *dev, uint8_t offset)
 }
 
 /****************************************************************************
- * Name: mcp2515_interrupt
+ * Name: mcp2515_irqworker
  *
  * Description:
- *   Common MCP2515 interrupt handler
- *
- * Input Parameters:
- *   dev - CAN-common state data
- *
- * Returned Value:
- *   None
+ *   INT stays low until all enabled sources have been acknowledged.
  *
  ****************************************************************************/
 
-static int mcp2515_interrupt(FAR struct mcp2515_config_s *config,
-                             FAR void *arg)
+static void mcp2515_irqworker(FAR void *arg)
 {
   FAR struct can_dev_s *dev = (FAR struct can_dev_s *)arg;
   FAR struct mcp2515_can_s *priv;
+  unsigned int budget = MCP2515_IRQ_BUDGET;
   uint8_t ir;
   uint8_t ie;
   uint8_t pending;
@@ -2225,7 +2235,12 @@ static int mcp2515_interrupt(FAR struct mcp2515_config_s *config,
   DEBUGASSERT(priv != NULL);
   DEBUGASSERT(priv && priv->config);
 
-  /* Loop while there are pending interrupt events */
+  /* SPI exchanges share the transfer buffers with mcp2515_send(). */
+
+  if (nxmutex_lock(&priv->lock) < 0)
+    {
+      return;
+    }
 
   do
     {
@@ -2239,24 +2254,21 @@ static int mcp2515_interrupt(FAR struct mcp2515_config_s *config,
 
       if (pending == 0)
         {
-          return OK;
+          break;
         }
 
       /* Check for any errors */
 
       if ((pending & MCP2515_ERROR_INTS) != 0)
         {
-          /* Clear interrupt errors */
+          /* Acknowledge only error sources present in this snapshot. */
 
+          clrmask = pending & MCP2515_ERROR_INTS;
           pending &= ~MCP2515_ERROR_INTS;
-          clrmask |= MCP2515_ERROR_INTS;
 
 #ifdef CONFIG_CAN_ERRORS
-          /* Report errors */
-
-          mcp2515_error(dev, pending & MCP2515_ERROR_INTS, priv->olderrors);
-
-          priv->olderrors = (pending & MCP2515_ERROR_INTS);
+          mcp2515_error(dev, clrmask, priv->olderrors);
+          priv->olderrors = clrmask;
 #endif
           handled = true;
         }
@@ -2375,9 +2387,38 @@ static int mcp2515_interrupt(FAR struct mcp2515_config_s *config,
 
       mcp2515_modifyreg(priv, MCP2515_CANINTF, clrmask, pending);
     }
-  while (handled);
+  while (handled && --budget > 0);
 
-  return OK;
+  nxmutex_unlock(&priv->lock);
+  if (budget == 0)
+    {
+      mcp2515_interrupt(priv->config, dev);
+    }
+}
+
+/****************************************************************************
+ * Name: mcp2515_interrupt
+ *
+ * Description:
+ *   Defer SPI access to task context.  Serialize queuing with shutdown.
+ *
+ ****************************************************************************/
+
+static void mcp2515_interrupt(FAR struct mcp2515_config_s *config,
+                              FAR void *arg)
+{
+  FAR struct can_dev_s *dev = arg;
+  FAR struct mcp2515_can_s *priv = dev->cd_priv;
+  irqstate_t flags;
+
+  flags = enter_critical_section();
+  if (priv->state == MCP2515_STATE_SETUP && work_available(&priv->irqwork))
+    {
+      DEBUGVERIFY(work_queue(HPWORK, &priv->irqwork, mcp2515_irqworker,
+                             dev, 0));
+    }
+
+  leave_critical_section(flags);
 }
 
 /****************************************************************************
