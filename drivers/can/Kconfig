@@ -236,7 +236,7 @@ comment "CAN Bus Controllers:"
 config CAN_MCP2515
 	bool "Microchip MCP2515 CAN Bus Controller over SPI"
 	default n
-	depends on SPI
+	depends on SPI && SCHED_HPWORK
 	select ARCH_HAVE_CAN_ERRORS
 	---help---
 		Enable driver support for Microchip MCP2515.
