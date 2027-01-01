@@ -771,6 +771,7 @@ static int fat_open(FAR struct file *filep, FAR const char *relpath,
       shared->s_attr         = DIR_GETATTRIBUTES(direntry);
       shared->s_dirindex     = dirinfo.dir.fd_index;
       shared->s_dirsector    = fs->fs_currentsector;
+      shared->s_dircluster   = dirinfo.dir.fd_startcluster;
       shared->s_size         = DIR_GETFILESIZE(direntry);
       shared->s_startcluster =
         ((uint32_t)DIR_GETFSTCLUSTHI(direntry) << 16) |
@@ -1856,99 +1857,6 @@ errout_with_lock:
 }
 
 /****************************************************************************
- * Name: fat_findlfnstart
- *
- * Description:
- *   Given a short filename directory entry position, find the start of
- *   the LFN sequence (if any). Returns the index of the first LFN entry
- *   or the original index if no LFN exists.
- *
- ****************************************************************************/
-
-#ifdef CONFIG_FAT_LFN
-static int fat_findlfnstart(FAR struct fat_mountpt_s *fs,
-                            off_t sector, uint16_t index,
-                            FAR off_t *lfnsector, FAR uint16_t *lfnindex)
-{
-  FAR uint8_t *direntry;
-  uint8_t seqno;
-  int ret;
-
-  *lfnsector = sector;
-  *lfnindex = index;
-  seqno = 1;
-
-  while (index > 0 || sector > fs->fs_database)
-    {
-      uint16_t previndex;
-      off_t prevsector;
-
-      /* Move to previous entry */
-
-      if (index > 0)
-        {
-          previndex = index - 1;
-          prevsector = sector;
-        }
-      else
-        {
-          /* Need to go to previous sector */
-
-          prevsector = sector - 1;
-          if (prevsector < fs->fs_database)
-            {
-              break;
-            }
-
-          previndex = DIRSEC_NDIRS(fs) - 1;
-        }
-
-      /* Read the previous sector */
-
-      ret = fat_fscacheread(fs, prevsector);
-      if (ret < 0)
-        {
-          return ret;
-        }
-
-      direntry = &fs->fs_buffer[DIRSEC_BYTENDX(fs, previndex)];
-
-      /* Check if this is an LFN entry */
-
-      if (DIR_GETATTRIBUTES(direntry) != LDDIR_LFNATTR)
-        {
-          break;
-        }
-
-      /* Verify sequence number */
-
-      if ((LDIR_GETSEQ(direntry) & LDIR0_SEQ_MASK) != seqno)
-        {
-          break;
-        }
-
-      /* Update position to this LFN entry */
-
-      *lfnsector = prevsector;
-      *lfnindex = previndex;
-      sector = prevsector;
-      index = previndex;
-
-      /* Check if this is the last (first appearing) LFN entry */
-
-      if ((LDIR_GETSEQ(direntry) & LDIR0_LAST) != 0)
-        {
-          break;
-        }
-
-      seqno++;
-    }
-
-  return OK;
-}
-#endif
-
-/****************************************************************************
  * Name: fat_getfilepath
  *
  * Description:
@@ -1961,26 +1869,23 @@ static int fat_getfilepath(FAR struct fat_mountpt_s *fs,
                            FAR struct fat_file_s *ff,
                            FAR char *path, size_t pathlen)
 {
-  struct fat_dirent_s fdir;
+  FAR struct fat_shared_s *shared = ff->ff_shared;
   FAR uint8_t *direntry;
+  struct fat_dirent_s fdir;
   char names[PATH_MAX];
   struct dirent entry;
   size_t totallen = 0;
-  off_t currdircluster;
-  off_t parentcluster;
   size_t pathbaselen;
-  uint16_t dirindex;
   size_t namelen;
-  off_t dirsector;
+  off_t dircluster;
+  off_t childcluster = 0;
   int ret;
 
   names[0] = '\0';
-  dirsector = ff->ff_shared->s_dirsector;
-  dirindex = ff->ff_shared->s_dirindex;
 
   /* An unlinked file has no path anymore */
 
-  if (ff->ff_shared->s_pending)
+  if (shared->s_pending)
     {
       return -ENOENT;
     }
@@ -1994,58 +1899,132 @@ static int fat_getfilepath(FAR struct fat_mountpt_s *fs,
       pathbaselen--;
     }
 
-  /* Loop to traverse parent directories */
+  /* Loop to traverse parent directories, beginning with the directory that
+   * contains the file.
+   */
 
-  while (dirsector != 0)
+  dircluster = shared->s_dircluster;
+
+  for (; ; )
     {
-      off_t readsector = dirsector;
-      uint16_t readindex = dirindex;
-      off_t currsector;
-      off_t searchcluster;
-      unsigned int idx = 0;
-      bool found = false;
-      bool fat1x_root = false;
-
 #ifdef CONFIG_FAT_LFN
-      /* Find the start of LFN sequence for this entry */
-
-      ret = fat_findlfnstart(fs, dirsector, dirindex,
-                             &readsector, &readindex);
-      if (ret < 0)
-        {
-          return ret;
-        }
+      struct fat_dirent_s lfn;
+      bool haslfn = false;
 #endif
 
-      /* Read the directory sector containing this entry */
-
-      ret = fat_fscacheread(fs, readsector);
-      if (ret < 0)
-        {
-          return ret;
-        }
-
-      /* Get the directory entry and extract the filename */
+      /* Start with the first entry of the directory.  Cluster zero is the
+       * root directory of FAT12/16.
+       */
 
       memset(&fdir, 0, sizeof(fdir));
-      fdir.dir.fd_currsector = readsector;
-      fdir.dir.fd_index = readindex;
-
-      ret = fat_dirname2path(fs, (FAR struct fs_dirent_s *)&fdir, &entry);
-      if (ret < 0)
+      fdir.dir.fd_currcluster = dircluster;
+      fdir.dir.fd_currsector  = dircluster == 0 ? fs->fs_rootbase :
+                                fat_cluster2sector(fs, dircluster);
+      if (fdir.dir.fd_currsector < 0)
         {
-          return ret;
+          return (int)fdir.dir.fd_currsector;
         }
 
-      /* Skip "." and ".." entries - these are special directory entries */
+      /* Search for the short file name entry of the file or, in the parent
+       * directories, of the directory that we come from.
+       */
 
-      if (entry.d_name[0] == '.' &&
-          (entry.d_name[1] == '\0' ||
-           (entry.d_name[1] == '.' && entry.d_name[2] == '\0')))
+      for (; ; )
         {
-          /* This is "." or "..", skip to root check */
+          uint8_t attr;
 
-          break;
+          ret = fat_fscacheread(fs, fdir.dir.fd_currsector);
+          if (ret < 0)
+            {
+              return ret;
+            }
+
+          direntry = &fs->fs_buffer[DIRSEC_BYTENDX(fs, fdir.dir.fd_index)];
+          attr     = DIR_GETATTRIBUTES(direntry);
+
+          if (direntry[0] == DIR0_ALLEMPTY)
+            {
+              return -ENOENT;
+            }
+
+#ifdef CONFIG_FAT_LFN
+          if (direntry[0] != DIR0_EMPTY && attr == LDDIR_LFNATTR)
+            {
+              /* Remember where the long file name begins */
+
+              if ((LDIR_GETSEQ(direntry) & LDIR0_LAST) != 0)
+                {
+                  lfn    = fdir;
+                  haslfn = true;
+                }
+            }
+          else
+#endif
+            {
+              if (childcluster == 0)
+                {
+                  if (fdir.dir.fd_currsector == shared->s_dirsector &&
+                      fdir.dir.fd_index == shared->s_dirindex)
+                    {
+                      break;
+                    }
+                }
+              else if (direntry[0] != DIR0_EMPTY && direntry[0] != '.' &&
+                       (attr & FATATTR_DIRECTORY) != 0 &&
+                       (((off_t)DIR_GETFSTCLUSTHI(direntry) << 16) |
+                        DIR_GETFSTCLUSTLO(direntry)) == childcluster)
+                {
+                  break;
+                }
+
+#ifdef CONFIG_FAT_LFN
+              haslfn = false;
+#endif
+            }
+
+          if (fat_nextdirentry(fs, &fdir.dir) != OK)
+            {
+              return -ENOENT;
+            }
+        }
+
+      /* Get the long file name, if there is one.  Otherwise, get the short
+       * file name from the entry in the cache.
+       */
+
+#ifdef CONFIG_FAT_LFN
+      if (haslfn)
+        {
+          ret = fat_fscacheread(fs, lfn.dir.fd_currsector);
+          if (ret < 0)
+            {
+              return ret;
+            }
+
+          ret = fat_dirname2path(fs, (FAR struct fs_dirent_s *)&lfn,
+                                 &entry);
+          if (ret < 0)
+            {
+              /* These entries do not belong to the short file name */
+
+              haslfn = false;
+              ret    = fat_fscacheread(fs, fdir.dir.fd_currsector);
+              if (ret < 0)
+                {
+                  return ret;
+                }
+            }
+        }
+
+      if (!haslfn)
+#endif
+        {
+          ret = fat_dirname2path(fs, (FAR struct fs_dirent_s *)&fdir,
+                                 &entry);
+          if (ret < 0)
+            {
+              return ret;
+            }
         }
 
       /* Prepend this name to the accumulated path */
@@ -2069,174 +2048,34 @@ static int fat_getfilepath(FAR struct fat_mountpt_s *fs,
           totallen = namelen;
         }
 
-      /* Determine the cluster of the directory containing this entry */
+      /* Check if this was the root directory */
 
-      if (dirsector < fs->fs_database)
-        {
-          /* Already in root directory (FAT12/16), done */
-
-          break;
-        }
-
-      currdircluster = ((dirsector - fs->fs_database) /
-                        fs->fs_fatsecperclus) + 2;
-
-      /* Check if we're already at root directory (FAT32), done */
-
-      if (fs->fs_type == FSTYPE_FAT32 && currdircluster == fs->fs_rootbase)
+      if (dircluster == 0 ||
+          (fs->fs_type == FSTYPE_FAT32 && dircluster == fs->fs_rootbase))
         {
           break;
         }
 
-      /* Read the first sector of current directory to get ".." entry */
+      /* Read the first sector of the directory to get the ".." entry.  It is
+       * at index 1.
+       */
 
-      ret = fat_fscacheread(fs, fat_cluster2sector(fs, currdircluster));
+      ret = fat_fscacheread(fs, fat_cluster2sector(fs, dircluster));
       if (ret < 0)
         {
           return ret;
         }
 
-      /* ".." entry is at index 1, get parent cluster */
+      direntry     = &fs->fs_buffer[DIR_SIZE];
+      childcluster = dircluster;
+      dircluster   = ((off_t)DIR_GETFSTCLUSTHI(direntry) << 16) |
+                     DIR_GETFSTCLUSTLO(direntry);
 
-      direntry = &fs->fs_buffer[DIR_SIZE];
-      parentcluster = ((off_t)DIR_GETFSTCLUSTHI(direntry) << 16) |
-                      DIR_GETFSTCLUSTLO(direntry);
+      /* The ".." entry holds zero if the parent is the root directory */
 
-      /* If parent cluster is 0 or root, search in root directory */
-
-      if (parentcluster == 0 ||
-          (fs->fs_type == FSTYPE_FAT32 && parentcluster == fs->fs_rootbase))
+      if (dircluster == 0 && fs->fs_type == FSTYPE_FAT32)
         {
-          /* Root directory */
-
-          if (fs->fs_type == FSTYPE_FAT32)
-            {
-              /* FAT32: root directory starts at fs_rootbase cluster */
-
-              searchcluster = fs->fs_rootbase;
-              currsector = fat_cluster2sector(fs, fs->fs_rootbase);
-              if (currsector < 0)
-                {
-                  return (int)currsector;
-                }
-            }
-          else
-            {
-              /* FAT12/16: root directory is before data area */
-
-              fat1x_root = true;
-              searchcluster = 0;
-              currsector = fs->fs_rootbase;
-            }
-        }
-      else
-        {
-          /* Regular parent directory */
-
-          searchcluster = parentcluster;
-          currsector = fat_cluster2sector(fs, parentcluster);
-          if (currsector < 0)
-            {
-              return (int)currsector;
-            }
-        }
-
-      /* Search in parent directory for entry pointing to current dir */
-
-      while (!found)
-        {
-          ret = fat_fscacheread(fs, currsector);
-          if (ret < 0)
-            {
-              return ret;
-            }
-
-          for (; idx < DIRSEC_NDIRS(fs); idx++)
-            {
-              off_t cluster;
-#ifdef CONFIG_FAT_LFN
-              uint8_t attr;
-#endif
-
-              direntry = &fs->fs_buffer[idx * DIR_SIZE];
-
-              if (direntry[0] == DIR0_ALLEMPTY)
-                {
-                  return -ENOENT;
-                }
-
-              if (direntry[0] == DIR0_EMPTY)
-                {
-                  continue;
-                }
-
-#ifdef CONFIG_FAT_LFN
-              /* Skip LFN entries */
-
-              attr = DIR_GETATTRIBUTES(direntry);
-              if (attr == LDDIR_LFNATTR)
-                {
-                  continue;
-                }
-
-              if ((attr & FATATTR_DIRECTORY) == 0)
-#else
-              if ((DIR_GETATTRIBUTES(direntry) & FATATTR_DIRECTORY) == 0)
-#endif
-                {
-                  continue;
-                }
-
-              /* Skip "." and ".." */
-
-              if (direntry[0] == '.')
-                {
-                  continue;
-                }
-
-              cluster = ((off_t)DIR_GETFSTCLUSTHI(direntry) << 16) |
-                        DIR_GETFSTCLUSTLO(direntry);
-
-              if (cluster == currdircluster)
-                {
-                  dirsector = currsector;
-                  dirindex = idx;
-                  found = true;
-                  break;
-                }
-            }
-
-          if (!found)
-            {
-              idx = 0;
-              currsector++;
-
-              /* Check if we need to move to next cluster/sector */
-
-              if (fat1x_root)
-                {
-                  /* FAT12/16 root directory: check sector limit */
-
-                  if (currsector >= fs->fs_database)
-                    {
-                      return -ENOENT;
-                    }
-                }
-              else if ((currsector - fat_cluster2sector(fs, searchcluster))
-                        >= fs->fs_fatsecperclus)
-                {
-                  /* Move to next cluster */
-
-                  searchcluster = fat_getcluster(fs, searchcluster);
-                  if (searchcluster < 2 ||
-                      searchcluster >= fs->fs_nclusters + 2)
-                    {
-                      return -ENOENT;
-                    }
-
-                  currsector = fat_cluster2sector(fs, searchcluster);
-                }
-            }
+          dircluster = fs->fs_rootbase;
         }
     }
 
@@ -2247,11 +2086,8 @@ static int fat_getfilepath(FAR struct fat_mountpt_s *fs,
       return -ENAMETOOLONG;
     }
 
-  if (totallen > 0)
-    {
-      path[pathbaselen] = '/';
-      memcpy(path + pathbaselen + 1, names, totallen + 1);
-    }
+  path[pathbaselen] = '/';
+  memcpy(path + pathbaselen + 1, names, totallen + 1);
 
   return OK;
 }
@@ -4233,8 +4069,9 @@ static int fat_rename(FAR struct inode *mountpt, FAR const char *oldrelpath,
           shared->s_dirsector == oldsector &&
           shared->s_dirindex == oldindex)
         {
-          shared->s_dirsector = newsector;
-          shared->s_dirindex  = newindex;
+          shared->s_dirsector  = newsector;
+          shared->s_dirindex   = newindex;
+          shared->s_dircluster = dirinfo.dir.fd_startcluster;
         }
     }
 
