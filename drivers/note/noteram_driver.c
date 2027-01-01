@@ -284,6 +284,16 @@ static int noteram_deinitialize_by_name(FAR const char *name)
 
   drv = (FAR struct noteram_driver_s *)filep.f_inode->i_private;
   file_close(&filep);
+
+  /* /dev/note holds devices of every note driver; only a noteram
+   * instance can be destroyed here.
+   */
+
+  if (drv->driver.ops != &g_noteram_ops)
+    {
+      return -EINVAL;
+    }
+
   noteram_deinitialize(&drv->driver);
   return OK;
 }
@@ -1055,6 +1065,7 @@ static int noteram_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
           else
             {
               FAR struct note_driver_s *new_drv;
+
               new_drv = noteram_initialize(config->devname,
                                            config->bufsize,
                                            config->overwrite,
@@ -1807,6 +1818,7 @@ static int noteram_dump_one(FAR const struct note_max_s *p,
             {
               nlen = total;
             }
+
           ret += noteram_dump_header(s, &nev->nev_cmn, ctx);
           if (nlen < total)
             {

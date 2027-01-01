@@ -2231,7 +2231,17 @@ void note_driver_unregister(FAR struct note_driver_s *driver)
       if (g_note_drivers[i] == driver)
         {
           note_driver_fs_unregister(driver);
-          g_note_drivers[i] = NULL;
+
+          /* Keep the array compact: the note walkers stop at the first
+           * empty slot, so a hole would silence every driver after it.
+           */
+
+          for (; i < CONFIG_DRIVERS_NOTE_MAX - 1; i++)
+            {
+              g_note_drivers[i] = g_note_drivers[i + 1];
+            }
+
+          g_note_drivers[CONFIG_DRIVERS_NOTE_MAX - 1] = NULL;
           break;
         }
     }
