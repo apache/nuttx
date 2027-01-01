@@ -156,7 +156,7 @@ int bcmf_gspi_read_f2_frame(FAR struct bcmf_dev_s *priv, int frame_length)
 
   /* Request free frame buffer */
 
-  if (frame_length <= sizeof(f2_frame_header_t))
+  if (frame_length < sizeof(f2_frame_header_t))
     {
       return -EINVAL;
     }
@@ -216,8 +216,8 @@ int bcmf_gspi_read_f2_frame(FAR struct bcmf_dev_s *priv, int frame_length)
 
       bcmf_hexdump((FAR uint8_t *)header, MIN(header->size, 64), 0);
 
-      f2_frame_rx_fail(gbus, false);
-      return -EINVAL;
+      ret = -EINVAL;
+      goto exit_abort;
     }
 
   if (header->size > frame_length)
@@ -243,7 +243,8 @@ int bcmf_gspi_read_f2_frame(FAR struct bcmf_dev_s *priv, int frame_length)
     {
       /* Flow control update packet with no data */
 
-      return OK;
+      ret = OK;
+      goto exit_free_frame;
     }
 
   /* Update frame structure */
