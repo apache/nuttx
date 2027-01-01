@@ -48,6 +48,9 @@
  * - INT is only raised again once the host has both cleared Meas_M_Done
  *   and read the output registers.
  *
+ * - Writing the control registers while a single measurement is in
+ *   progress makes the first measurement after the next start wrong.
+ *
  * - The rates of the continuous mode are those of the oscillator of the
  *   sensor, not trimmed: the 1000 Hz setting gave 1237 Hz and the 10 Hz
  *   setting 10.8 Hz on the part tested.  The timestamps tell the real
@@ -266,11 +269,13 @@ static const struct mmc5983ma_odr_s g_mmc5983ma_odr[] =
   { 1000000, 1, 0 },        /* 1 Hz */
 };
 
-/* Measurement time of each CTRL1 BW setting, us (page 14) */
+/* Measurement time of each CTRL1 BW setting, us (page 14).  The last one
+ * is 500 us there, and took 570 us on the part tested.
+ */
 
 static const uint16_t g_mmc5983ma_meas[] =
 {
-  8000, 4000, 2000, 500
+  8000, 4000, 2000, 600
 };
 
 /****************************************************************************
@@ -598,6 +603,7 @@ static void mmc5983ma_update_temp(FAR struct mmc5983ma_dev_s *dev)
 
 static void mmc5983ma_start(FAR struct mmc5983ma_dev_s *dev)
 {
+  uint8_t raw[MMC5983MA_DATA_SIZE];
   irqstate_t flags;
   uint8_t bw;
 
@@ -619,6 +625,15 @@ static void mmc5983ma_start(FAR struct mmc5983ma_dev_s *dev)
     }
 
   dev->bw = bw;
+
+  /* Let a measurement in progress end, then read and acknowledge what
+   * the last run may have left.  Writing the control registers during a
+   * single measurement makes the first one after it wrong.
+   */
+
+  nxsched_usleep(g_mmc5983ma_meas[0]);
+  mmc5983ma_read(dev, MMC5983MA_XOUT0, raw, sizeof(raw));
+  mmc5983ma_clear(dev, STATUS_MEAS_M_DONE | STATUS_MEAS_T_DONE);
 
   /* SET magnetizes the sensing elements again.  This restores the sensor
    * if a field above 10 G disturbed it since the last start (page 2).
@@ -664,11 +679,18 @@ static void mmc5983ma_start(FAR struct mmc5983ma_dev_s *dev)
  *   Stop sampling.  The sensor powers down by itself between
  *   measurements, and INT returns to high impedance.
  *
+ *   When polling there is nothing to stop, and the last measurement may
+ *   still be in progress: the control registers are left alone, see
+ *   mmc5983ma_start().
+ *
  ****************************************************************************/
 
 static void mmc5983ma_stop(FAR struct mmc5983ma_dev_s *dev)
 {
-  mmc5983ma_putctrl(dev, 0, dev->bw, 0);
+  if (!dev->polled)
+    {
+      mmc5983ma_putctrl(dev, 0, dev->bw, 0);
+    }
 }
 
 /****************************************************************************
