@@ -56,8 +56,9 @@
 #endif
 
 /* nxsem_holder_check(): the holder is a thread of another process, and the
- * mutex has no priority inheritance.  The caller waits, but the holder gets
- * no holder record.
+ * mutex has no priority inheritance, or it is kernel code that works in the
+ * memory of the process.  The caller waits, but the holder gets no holder
+ * record.
  */
 
 #define NXSEM_HOLDER_FOREIGN 1
@@ -109,7 +110,7 @@ static bool nxsem_shared(FAR sem_t *sem)
  *   caller must not change.  The wait fails with EPERM, as FUTEX_LOCK_PI
  *   does on Linux, if the ID names:
  *
- *   - a kernel thread: it never holds a mutex in user memory;
+ *   - a kernel thread, except as below;
  *   - in a kernel build, a thread of another address environment (another
  *     process; a vfork() child shares the environment of its parent), the
  *     mutex is not in a shared mapping, and the mutex has priority
@@ -122,6 +123,12 @@ static bool nxsem_shared(FAR sem_t *sem)
  *   mutex that the parent held over fork() is an example.  The holder then
  *   gets no record, so the wait changes nothing outside the process of the
  *   caller.
+ *
+ *   In a kernel build, kernel code can hold a mutex of a process from any
+ *   thread: the release of a TCB frees the stack in the heap of its process
+ *   (nxsched_release_tcb()).  It selects the address environment of the
+ *   process first, so such a holder has the current address environment of
+ *   the caller.  The caller waits then too, without a record.
  *
  *   A thread that ends gets no record (nxsem_add_holder_tcb()).
  *
@@ -144,21 +151,28 @@ static int nxsem_holder_check(FAR struct tcb_s *rtcb,
                               FAR struct tcb_s *htcb,
                               FAR sem_t *sem, bool shared)
 {
-  if ((htcb->flags & TCB_FLAG_TTYPE_MASK) == TCB_FLAG_TTYPE_KERNEL)
-    {
-      return -EPERM;
-    }
+  bool kthread = (htcb->flags & TCB_FLAG_TTYPE_MASK) ==
+                 TCB_FLAG_TTYPE_KERNEL;
 
 #if defined(CONFIG_BUILD_KERNEL) && defined(CONFIG_ARCH_ADDRENV)
-  if ((htcb->group != NULL ? htcb->group->tg_addrenv_own : NULL) !=
-      (rtcb->group != NULL ? rtcb->group->tg_addrenv_own : NULL) && !shared)
+  if (kthread ||
+      ((htcb->group != NULL ? htcb->group->tg_addrenv_own : NULL) !=
+       (rtcb->group != NULL ? rtcb->group->tg_addrenv_own : NULL) &&
+       !shared))
     {
-      return (sem->flags & SEM_PRIO_MASK) == SEM_PRIO_INHERIT ?
+      /* It selected this address environment: it holds the mutex */
+
+      if (htcb->addrenv_curr == rtcb->addrenv_curr)
+        {
+          return NXSEM_HOLDER_FOREIGN;
+        }
+
+      return kthread || (sem->flags & SEM_PRIO_MASK) == SEM_PRIO_INHERIT ?
              -EPERM : NXSEM_HOLDER_FOREIGN;
     }
 #endif
 
-  return OK;
+  return kthread ? -EPERM : OK;
 }
 
 /****************************************************************************
