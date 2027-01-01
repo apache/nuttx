@@ -977,8 +977,8 @@ config SENSORS_MMC5983MA
 		magnetometer with SPI interface: +/-8 G, 18 bits, up to 1000 Hz.
 		Publishes the sensor_mag topic. A kernel thread reads each
 		sample when the sensor raises its interrupt. If the board has
-		no interrupt line the thread polls, at one sample per system
-		tick at most.
+		no interrupt line the thread polls, at one sample every two
+		system ticks at most.
 
 if SENSORS_MMC5983MA
 

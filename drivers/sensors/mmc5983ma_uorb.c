@@ -33,7 +33,7 @@
  * those from the gaps between timestamps.
  *
  * Without an interrupt line the thread starts single measurements itself,
- * one per system tick at most.
+ * one every two system ticks at most.
  *
  * Things found on the bench, which the datasheet does not tell:
  *
@@ -136,6 +136,12 @@
 #define MMC5983MA_SET_US            1000      /* After a SET pulse */
 #define MMC5983MA_TEMP_US           1000      /* Between Meas_T_Done polls */
 #define MMC5983MA_TEMP_TRIES        10
+
+/* Shortest period when polling, in system ticks: a timed wait cannot be
+ * shorter than one tick, and ends on the tick after that.
+ */
+
+#define MMC5983MA_POLL_TICKS        2
 
 /* Attempts to read a sample that the next one does not overwrite */
 
@@ -540,7 +546,9 @@ static void mmc5983ma_set_timeout(FAR struct mmc5983ma_dev_s *dev)
 {
   if (dev->polled)
     {
-      dev->timeout = MAX(USEC2TICK(dev->interval), 1);
+      /* A wait of n ticks ends on the tick n + 1 after this one */
+
+      dev->timeout = USEC2TICK(dev->interval) - 1;
     }
   else
     {
@@ -932,7 +940,7 @@ static int mmc5983ma_set_interval(FAR struct sensor_lowerhalf_s *lower,
   if (dev->polled)
     {
       interval = MAX(*period_us, g_mmc5983ma_meas[3]);
-      interval = TICK2USEC(MAX(USEC2TICK(interval), 1));
+      interval = TICK2USEC(MAX(USEC2TICK(interval), MMC5983MA_POLL_TICKS));
     }
   else
     {
@@ -989,7 +997,7 @@ static int mmc5983ma_get_info(FAR struct sensor_lowerhalf_s *lower,
                                       10);
   info->max_range  = mmc5983ma_field(MMC5983MA_FULL_SCALE);
   info->resolution = mmc5983ma_field(MMC5983MA_NULL_FIELD + 1);
-  info->min_delay  = dev->polled ? TICK2USEC(1) :
+  info->min_delay  = dev->polled ? TICK2USEC(MMC5983MA_POLL_TICKS) :
                                    g_mmc5983ma_odr[0].period;
   info->max_delay  = g_mmc5983ma_odr[last].period;
   strlcpy(info->name, "MMC5983MA", sizeof(info->name));
@@ -1046,7 +1054,7 @@ static int mmc5983ma_init(FAR struct mmc5983ma_dev_s *dev)
  *   spi    - An instance of the SPI interface to use to communicate with
  *            the MMC5983MA.
  *   config - Platform data, copied by the driver.  NULL selects polling,
- *            which is limited to one sample per system tick.
+ *            which is limited to one sample every two system ticks.
  *
  * Returned Value:
  *   Zero (OK) on success; a negated errno value on failure.

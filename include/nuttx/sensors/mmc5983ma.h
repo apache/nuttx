@@ -72,7 +72,7 @@ extern "C"
  *   spi    - An instance of the SPI interface to use to communicate with
  *            the MMC5983MA.
  *   config - Platform data, copied by the driver.  NULL selects polling,
- *            which is limited to one sample per system tick.
+ *            which is limited to one sample every two system ticks.
  *
  * Returned Value:
  *   Zero (OK) on success; a negated errno value on failure.
