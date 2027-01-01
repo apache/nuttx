@@ -450,6 +450,13 @@ int host_rename(const char *oldpath, const char *newpath)
       return 0;
     }
 
+  /* MoveFile() does not replace an existing file */
+
+  if (GetLastError() == ERROR_ALREADY_EXISTS)
+    {
+      return -EEXIST;
+    }
+
   return HRESULT_FROM_WIN32(GetLastError());
 }
 

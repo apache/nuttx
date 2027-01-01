@@ -401,8 +401,9 @@ struct mountpt_operations
                         mode_t mode);
   CODE int     (*rmdir)(FAR struct inode *mountpt, FAR const char *relpath);
 
-  /* rename() replaces an existing newrelpath in one step, or fails (for
-   * example with -EEXIST).  The VFS then removes newrelpath and retries.
+  /* rename() replaces an existing newrelpath in one step, or fails with
+   * -EEXIST.  The VFS then removes newrelpath and retries.  After any other
+   * error the VFS keeps newrelpath.
    */
 
   CODE int     (*rename)(FAR struct inode *mountpt,

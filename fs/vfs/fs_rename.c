@@ -571,12 +571,13 @@ static int mountptrename(FAR const char *oldpath, FAR struct inode *oldinode,
    */
 
   ret = oldinode->u.i_mops->rename(oldinode, oldrelpath, newrelpath);
-  if (ret < 0 && newexists)
+  if (ret == -EEXIST && newexists)
     {
       int ret2 = ret;
 
       /* It cannot.  Remove newrelpath first, then rename again.  If the
-       * removal fails, return the error of the rename.
+       * removal fails, return the error of the rename.  After any other
+       * error newrelpath must stay, as the rename would fail again.
        */
 
       if (newisdir && oldinode->u.i_mops->rmdir)
