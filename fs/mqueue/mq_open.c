@@ -91,6 +91,10 @@ static int nxmq_file_close(FAR struct file *filep)
           msgq->ntpid = INVALID_PROCESS_ID;
           memset(&msgq->ntevent, 0, sizeof(struct sigevent));
           nxsig_cancel_notification(&msgq->ntwork);
+#ifdef HAVE_SIGEV_PTHREAD
+          nxsig_release_thread(msgq->ntwork.thread);
+          msgq->ntwork.thread = NULL;
+#endif
         }
 
       leave_critical_section(flags);

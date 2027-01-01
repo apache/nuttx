@@ -50,20 +50,17 @@
  *   A thread joins the group when it is created.
  *
  * Input Parameters:
- *   tcb - The TCB of the new "child" task that need to join the group.
+ *   tcb  - The new thread.
+ *   ptcb - The thread whose group is inherited.
  *
  * Assumptions:
- * - The parent task from which the group will be inherited is the task at
- *   the head of the ready to run list.
  * - Called during thread creation in a safe context.  No special precautions
  *   are required here.
  *
  ****************************************************************************/
 
-void group_bind(FAR struct tcb_s *tcb)
+void group_bind(FAR struct tcb_s *tcb, FAR struct tcb_s *ptcb)
 {
-  FAR struct tcb_s *ptcb = this_task();
-
   DEBUGASSERT(ptcb && tcb && ptcb->group && !tcb->group);
 
   /* Copy the group reference from the parent to the child */
@@ -81,8 +78,6 @@ void group_bind(FAR struct tcb_s *tcb)
  *   tcb - The TCB of the new "child" task that need to join the group.
  *
  * Assumptions:
- * - The parent task from which the group will be inherited is the task at
- *   the head of the ready to run list.
  * - Called during thread creation in a safe context.  No special precautions
  *   are required here.
  *

@@ -51,6 +51,11 @@
   #define sigwork_init(work) (void)(work)
 #endif
 
+#if defined(CONFIG_SIG_EVTHREAD) && !defined(CONFIG_DISABLE_PTHREAD) && \
+    !defined(CONFIG_FDPIC) && !defined(CONFIG_BUILD_KERNEL)
+#  define HAVE_SIGEV_PTHREAD 1
+#endif
+
 /* Internal signal set definitions */
 
 #define _NO_SIGNALS     ((uint32_t)0x00000000)
@@ -74,9 +79,13 @@
  * Public Type Definitions
  ****************************************************************************/
 
+struct sigthread_s;
 struct sigwork_s
 {
   struct work_s work;           /* Work queue structure */
+#ifdef HAVE_SIGEV_PTHREAD
+  FAR struct sigthread_s *thread;
+#endif
 #ifdef CONFIG_FDPIC
   union sigval value;           /* Data passed with notification */
   struct fdpic_desc_s func;     /* Notification function, and the data base
@@ -840,6 +849,10 @@ int nxsig_event_valid(FAR const struct sigevent *event);
 
 int nxsig_notification(pid_t pid, FAR struct sigevent *event,
                        int code, FAR struct sigwork_s *work);
+
+#ifdef HAVE_SIGEV_PTHREAD
+void nxsig_release_thread(FAR struct sigthread_s *thread);
+#endif
 
 /****************************************************************************
  * Name: nxsig_cancel_notification

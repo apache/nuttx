@@ -228,6 +228,11 @@ void               nxsig_wake_waiters(FAR struct task_group_s *group,
 
 /* sig_notification.c */
 
+#ifdef HAVE_SIGEV_PTHREAD
+int nxsig_prepare_thread(FAR const struct sigevent *event, bool oneshot,
+                         FAR struct sigthread_s **result);
+#endif
+
 int                nxsig_notification_source(pid_t pid,
                                              FAR struct sigevent *event,
                                              int code,
