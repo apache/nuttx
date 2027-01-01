@@ -50,6 +50,7 @@
 #include <nuttx/sched.h>
 #include <nuttx/semaphore.h>
 #include <nuttx/wqueue.h>
+#include <unistd.h>
 
 #include "mmosal.h"
 
@@ -323,7 +324,7 @@ void mmosal_task_delete(FAR struct mmosal_task *task)
 
 FAR struct mmosal_task *mmosal_task_get_active(void)
 {
-  return (FAR struct mmosal_task *)(uintptr_t)nxsched_gettid();
+  return (FAR struct mmosal_task *)(uintptr_t)gettid();
 }
 
 void mmosal_task_yield(void)

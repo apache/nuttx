@@ -34,6 +34,7 @@
 #include <nuttx/list.h>
 #include <nuttx/sched.h>
 #include <nuttx/wqueue.h>
+#include <unistd.h>
 
 #include "wqueue/wqueue.h"
 
@@ -47,7 +48,7 @@ static int work_qcancel(FAR struct kwork_wqueue_s *wqueue, bool sync,
                         FAR struct work_s *work)
 {
   irqstate_t flags;
-  pid_t self = sync ? nxsched_gettid() : INVALID_PROCESS_ID;
+  pid_t self = sync ? gettid() : INVALID_PROCESS_ID;
   int ret = -ENOENT;
 
   if (wqueue == NULL || work == NULL)

@@ -48,6 +48,7 @@
 #include <nuttx/debug.h>
 #include <nuttx/memoryregion.h>
 #include <nuttx/streams.h>
+#include <unistd.h>
 
 /****************************************************************************
  * Pre-processor Definitions
@@ -1185,7 +1186,7 @@ static void gdb_update_regcache(FAR struct gdb_state_s *state)
   FAR struct tcb_s *tcb = nxsched_get_tcb(state->pid);
   FAR uint8_t *reg;
 
-  if (state->pid == _SCHED_GETTID())
+  if (state->pid == gettid())
     {
       if (up_interrupt_context() && running_regs())
         {
@@ -1932,7 +1933,7 @@ static int gdb_send_stop(FAR struct gdb_state_s *state, int stopreason,
   int ret;
   int pid;
 
-  state->pid = pid = _SCHED_GETTID();
+  state->pid = pid = gettid();
   if (pid == 0)
     {
       pid = PID0_REPLACE;
@@ -2466,7 +2467,7 @@ int gdb_process(FAR struct gdb_state_s *state, int stopreason,
 {
   int ret;
 
-  state->pid = _SCHED_GETTID();
+  state->pid = gettid();
 
   if (stopreason != GDB_STOPREASON_NONE)
     {

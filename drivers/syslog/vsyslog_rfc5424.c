@@ -35,6 +35,7 @@
 #include <nuttx/init.h>
 #include <nuttx/streams.h>
 #include <nuttx/syslog/syslog.h>
+#include <unistd.h>
 
 #include "syslog.h"
 
@@ -223,7 +224,7 @@ int nx_vsyslog(int priority, FAR const IPTR char *fmt, FAR va_list *ap)
       , get_task_name(tcb)
 #endif
 #ifdef CONFIG_SYSLOG_PROCESSID
-      , nxsched_gettid() /* PROCID */
+      , gettid() /* PROCID */
 #endif
       /* TODO: MSGID */
 

@@ -30,6 +30,11 @@
 #include <unistd.h>
 
 #include <nuttx/tls.h>
+#include <nuttx/sched.h>
+
+#if (defined(CONFIG_BUILD_FLAT) && !defined(CONFIG_ARCH_ADDRENV)) || defined(__KERNEL__)
+#  define TLS_FROM_TCB
+#endif
 
 /****************************************************************************
  * Public Functions
@@ -51,7 +56,13 @@
 
 pid_t gettid(void)
 {
+#ifdef TLS_FROM_TCB
+  FAR struct tcb_s *tcb = nxsched_self();
+
+  return tcb ? tcb->pid : (pid_t)0;
+#else
   FAR struct tls_info_s *tls = tls_get_info();
 
-  return tls->tl_tid;
+  return tls ? tls->tl_tid : IDLE_PROCESS_ID;
+#endif
 }

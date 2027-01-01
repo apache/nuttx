@@ -219,11 +219,9 @@
 #endif
 
 #if defined(CONFIG_BUILD_FLAT) || defined(__KERNEL__)
-#  define _SCHED_GETTID()            nxsched_gettid()
 #  define _SCHED_GETPID()            nxsched_getpid()
 #  define _SCHED_GETPPID()           nxsched_getppid()
 #else
-#  define _SCHED_GETTID()            gettid()
 #  define _SCHED_GETPID()            getpid()
 #  define _SCHED_GETPPID()           getppid()
 #endif
@@ -1782,22 +1780,6 @@ void nxsched_get_stateinfo(FAR struct tcb_s *tcb, FAR char *state,
 #ifdef CONFIG_SCHED_WAITPID
 pid_t nxsched_waitpid(pid_t pid, FAR int *stat_loc, int options);
 #endif
-
-/****************************************************************************
- * Name: nxsched_gettid
- *
- * Description:
- *   Get the thread ID of the currently executing thread.
- *
- * Input parameters:
- *   None
- *
- * Returned Value:
- *   On success, returns the thread ID of the calling process.
- *
- ****************************************************************************/
-
-pid_t nxsched_gettid(void);
 
 /****************************************************************************
  * Name: nxsched_getpid

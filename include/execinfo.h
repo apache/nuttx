@@ -35,6 +35,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <sys/types.h>
+#include <unistd.h>
 
 /* The OS calls the backtrace functions of the scheduler for its own thread
  * directly.  A program gets backtrace() and dump_stack() as functions of
@@ -58,8 +59,8 @@
 #define BACKTRACE_BUFFER_SIZE(d) (BACKTRACE_PTR_FMT_WIDTH * (d) + 1)
 
 #ifdef __KERNEL__
-#  define backtrace(b, s) sched_backtrace(_SCHED_GETTID(), b, s, 0)
-#  define dump_stack()    sched_dumpstack(_SCHED_GETTID())
+#  define backtrace(b, s) sched_backtrace(gettid(), b, s, 0)
+#  define dump_stack()    sched_dumpstack(gettid())
 #endif
 
 #ifndef CONFIG_LIBC_BACKTRACE_DEPTH

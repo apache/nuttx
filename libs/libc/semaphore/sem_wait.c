@@ -36,6 +36,7 @@
 #include <nuttx/semaphore.h>
 #include <nuttx/atomic.h>
 #include <nuttx/irq.h>
+#include <unistd.h>
 
 /****************************************************************************
  * Public Functions
@@ -180,7 +181,7 @@ int nxsem_wait(FAR sem_t *sem)
               break;
             }
 
-          new = NXSEM_MAKE_MHOLDER(_SCHED_GETTID());
+          new = NXSEM_MAKE_MHOLDER(gettid());
         }
       else
         {

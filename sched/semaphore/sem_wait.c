@@ -38,6 +38,7 @@
 #include <nuttx/mm/kmap.h>
 #include <nuttx/mm/map.h>
 #include <nuttx/signal.h>
+#include <unistd.h>
 
 #include "sched/sched.h"
 #include "semaphore/semaphore.h"
@@ -289,7 +290,7 @@ retry:
        */
 
       DEBUGASSERT((mholder & (~NXSEM_MBLOCKING_BIT)) !=
-                  NXSEM_MAKE_MHOLDER(nxsched_gettid()));
+                  NXSEM_MAKE_MHOLDER(gettid()));
 
       if (NXSEM_MACQUIRED(mholder))
         {

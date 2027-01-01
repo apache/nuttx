@@ -35,6 +35,7 @@
 #include <nuttx/irq.h>
 #include <nuttx/kthread.h>
 #include <nuttx/tls_task.h>
+#include <unistd.h>
 
 #include "esp_irq.h"
 #include "esp_hr_timer.h"
@@ -2723,7 +2724,7 @@ static void task_delete_wrapper(void *task_handle)
  *
  * Description:
  *   This function gets the current task's PID and returns it as a void
- *   pointer. This is a wrapper around the NuttX function nxsched_gettid.
+ *   pointer. This is a wrapper around the NuttX function gettid.
  *
  * Input Parameters:
  *   None
@@ -2735,7 +2736,7 @@ static void task_delete_wrapper(void *task_handle)
 
 static void *task_get_current_task_wrapper(void)
 {
-  pid_t pid = nxsched_gettid();
+  pid_t pid = gettid();
 
   return (void *)((uintptr_t)pid);
 }

@@ -468,7 +468,7 @@ errout_with_threads:
 void work_queue_dispatch(FAR struct kwork_wqueue_s *wqueue)
 {
   FAR struct kworker_s *kworker = wq_get_worker(wqueue);
-  pid_t pid = nxsched_gettid();
+  pid_t pid = gettid();
   uint8_t wndx;
 
   for (wndx = 0; wndx < wqueue->nthreads; wndx++)
@@ -598,7 +598,7 @@ static int work_queue_check(FAR struct kwork_wqueue_s *wqueue)
     }
 
   worker = wq_get_worker(wqueue);
-  self = nxsched_gettid();
+  self = gettid();
 
   for (wndx = 0; wndx < wqueue->nthreads; wndx++)
     {
@@ -821,7 +821,7 @@ int work_queue_run(FAR struct kwork_wqueue_s *wqueue)
       return -EBUSY;
     }
 
-  worker[wndx].pid = nxsched_gettid();
+  worker[wndx].pid = gettid();
   wqueue_unlock(wqueue, flags, true);
 
   work_loop(wqueue, &worker[wndx]);
@@ -904,7 +904,7 @@ int work_queue_free(FAR struct kwork_wqueue_s *wqueue)
 bool work_queue_in_queue(FAR struct kwork_wqueue_s *wqueue)
 {
   FAR struct kworker_s *worker = wq_get_worker(wqueue);
-  pid_t pid = nxsched_gettid();
+  pid_t pid = gettid();
   int i;
 
   for (i = 0; i < wqueue->nthreads; i++)

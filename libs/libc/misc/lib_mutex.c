@@ -30,6 +30,7 @@
 #include <nuttx/clock.h>
 #include <nuttx/mutex.h>
 #include <nuttx/semaphore.h>
+#include <unistd.h>
 
 /****************************************************************************
  * Public Functions
@@ -109,7 +110,7 @@ int nxmutex_init(FAR mutex_t *mutex)
 
 uint8_t nxmutex_is_hold(FAR mutex_t *mutex)
 {
-  return nxmutex_get_holder(mutex) == _SCHED_GETTID();
+  return nxmutex_get_holder(mutex) == gettid();
 }
 
 /****************************************************************************

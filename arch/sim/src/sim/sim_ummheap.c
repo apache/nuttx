@@ -43,7 +43,9 @@
 #include <nuttx/sched_note.h>
 #include <nuttx/spinlock.h>
 #include <nuttx/trace.h>
+#include <unistd.h>
 
+#include "sched/sched.h"
 #include "sim_internal.h"
 
 #ifdef CONFIG_MM_UMM_CUSTOMIZE_MANAGER
@@ -70,7 +72,7 @@
      do \
        { \
          struct mm_allocnode_s *tmp = (struct mm_allocnode_s *)(ptr); \
-         pid_t tid = _SCHED_GETTID(); \
+         pid_t tid = gettid(); \
          UNUSED(tid); \
          MM_INCSEQNO(tmp); \
          MM_RECORD_PID(tmp, tid); \
@@ -312,11 +314,12 @@ static void forcefree(struct mm_heap_s *heap, void *mem)
 {
   struct mm_allocnode_s *node;
 
-  if (up_interrupt_context() || nxsched_gettid() < 0)
+  if (up_interrupt_context() || this_task() == NULL ||
+      this_task()->task_state != TSTATE_TASK_RUNNING)
     {
-      /* In ISR, or nxsched_gettid() returns -ESRCH during context
-       * switching (see nxsched_gettid's comment): the block may be the
-       * running thread stack, add it to the delay list.
+      /* In ISR, or the current TCB is not running (during context
+       * switching): the block may be the running thread stack,
+       * add it to the delay list.
        */
 
       add_delaylist(heap, mem, NULL);

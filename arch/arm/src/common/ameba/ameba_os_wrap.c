@@ -63,6 +63,7 @@
 #include <nuttx/sched.h>
 #include <nuttx/signal.h>
 #include <nuttx/wqueue.h>
+#include <unistd.h>
 
 #include "arm_internal.h"
 #include "ameba_os_wrap.h"
@@ -538,7 +539,7 @@ int rtos_task_delete(rtos_task_t p_handle)
     {
       /* Delete the calling task. */
 
-      pid = nxsched_gettid();
+      pid = gettid();
     }
 
   kthread_delete(pid);
@@ -552,7 +553,7 @@ uint32_t rtos_task_priority_get(rtos_task_t p_handle)
 
   if (pid == 0)
     {
-      pid = nxsched_gettid();
+      pid = gettid();
     }
 
   if (nxsched_get_param(pid, &param) < 0)
@@ -582,7 +583,7 @@ int rtos_task_priority_set(rtos_task_t p_handle, uint16_t priority)
 
   if (pid == 0)
     {
-      pid = nxsched_gettid();
+      pid = gettid();
     }
 
   param.sched_priority = prio;
