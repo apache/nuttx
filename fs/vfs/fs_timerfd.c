@@ -578,7 +578,7 @@ int timerfd_settime(int fd, int flags,
    * atomicaly.
    */
 
-  intflags = spin_lock_irqsave(&dev->lock);
+  intflags = spin_lock_irqsave_nopreempt(&dev->lock);
 
   if (old_value)
     {
@@ -680,7 +680,7 @@ int timerfd_settime(int fd, int flags,
     }
 
 errout_with_csection:
-  spin_unlock_irqrestore(&dev->lock, intflags);
+  spin_unlock_irqrestore_nopreempt(&dev->lock, intflags);
 errout_with_filep:
   file_put(filep);
 errout:
