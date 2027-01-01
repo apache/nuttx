@@ -1102,6 +1102,9 @@ extern int    fat_finddirentry(FAR struct fat_mountpt_s *fs,
                                FAR const char *path);
 extern int    fat_dirnamewrite(FAR struct fat_mountpt_s *fs,
                                FAR struct fat_dirinfo_s *dirinfo);
+extern int    fat_dirnamereplace(FAR struct fat_mountpt_s *fs,
+                                 FAR struct fat_dirinfo_s *dirinfo,
+                                 FAR const struct fat_dirseq_s *seq);
 extern int    fat_dirwrite(FAR struct fat_mountpt_s *fs,
                            FAR struct fat_dirinfo_s *dirinfo,
                            uint8_t attributes, uint32_t fattime);
