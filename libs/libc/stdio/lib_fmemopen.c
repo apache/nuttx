@@ -127,11 +127,6 @@ static ssize_t fmemopen_write(FAR void *c, FAR const char *buf, size_t size)
         {
           fmemopen_cookie->buf[fmemopen_cookie->end] = '\0';
         }
-      else if ((fmemopen_cookie->oflags & O_ACCMODE) == O_WRONLY &&
-               fmemopen_cookie->buf[fmemopen_cookie->size - 1] != '\0')
-        {
-          fmemopen_cookie->buf[fmemopen_cookie->size - 1] = '\0';
-        }
     }
 
   return size;
