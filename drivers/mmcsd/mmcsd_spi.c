@@ -77,6 +77,7 @@
 #define MMCSD_SLOTSTATUS_NODISK      0x02 /* No card in the slot */
 #define MMCSD_SLOTSTATUS_WRPROTECT   0x04 /* Card is write protected */
 #define MMCSD_SLOTSTATUS_MEDIACHGD   0x08 /* Media changed in slot */
+#define MMCSD_SLOTSTATUS_NOANSWER    0x10 /* Card stopped answering */
 
 /* Values in the MMC/SD command table ***************************************/
 
@@ -1123,15 +1124,27 @@ static int mmcsd_open(FAR struct inode *inode)
     {
       /* Yes.. a card is present.  Has it been initialized? */
 
-      if (slot->type == MMCSD_CARDTYPE_UNKNOWN)
+      if (slot->type == MMCSD_CARDTYPE_UNKNOWN ||
+          (slot->state & (MMCSD_SLOTSTATUS_NOTREADY |
+                          MMCSD_SLOTSTATUS_NOANSWER)) != 0)
         {
-          /* Initialize for the media in the slot */
+          /* Initialize for the media in the slot.  Without a card detect
+           * interrupt, a card that stopped answering may have been
+           * replaced: initialize it again.
+           */
+
+          bool noanswer = (slot->state & MMCSD_SLOTSTATUS_NOANSWER) != 0;
 
           ret = mmcsd_mediainitialize(slot);
           if (ret < 0)
             {
               finfo("Failed to initialize card\n");
               goto errout_with_lock;
+            }
+
+          if (noanswer)
+            {
+              slot->state |= MMCSD_SLOTSTATUS_MEDIACHGD;
             }
         }
 
@@ -1611,6 +1624,9 @@ static int mmcsd_geometry(FAR struct inode *inode,
 
   if (ret < 0)
     {
+      /* The card did not answer: initialize it again at the next open */
+
+      slot->state |= MMCSD_SLOTSTATUS_NOANSWER;
       mmcsd_unlock(slot);
       ferr("ERROR: mmcsd_getcsd returned %d\n", ret);
       return ret;
@@ -1935,7 +1951,7 @@ static int mmcsd_mediainitialize(FAR struct mmcsd_slot_s *slot)
     }
 #endif
 
-  slot->state &= ~MMCSD_SLOTSTATUS_NOTREADY;
+  slot->state &= ~(MMCSD_SLOTSTATUS_NOTREADY | MMCSD_SLOTSTATUS_NOANSWER);
   SPI_SELECT(spi, SPIDEV_MMCSD(0), false);
   return OK;
 }
