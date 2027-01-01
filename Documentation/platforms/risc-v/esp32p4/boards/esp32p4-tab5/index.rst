@@ -165,7 +165,7 @@ touch selection fails the bring-up with::
 
 Identify the board by scanning I2C0 with the ``nsh`` configuration. The
 address that answers tells which variant is fitted, and therefore which
-panel to select as well::
+panel family to select::
 
     nsh> i2c dev -b 0 0x03 0x77
 
@@ -173,6 +173,34 @@ Select the panel with ``ESP32P4_TAB5_LCD_ST7121`` (the default),
 ``ESP32P4_TAB5_LCD_ST7123`` or ``ESP32P4_TAB5_LCD_ILI9881C``, and the touch
 controller with ``ESP32P4_TAB5_TOUCH_ST7123`` (the default) or
 ``ESP32P4_TAB5_TOUCH_GT911``, both under the board menu.
+
+For later units, select ``ESP32P4_TAB5_LCD_AUTO`` to use a single
+firmware configuration with either Sitronix panel. The board resets the
+LCD via the low I/O expander, releases the reset as an input with pull-up,
+and reads the firmware ID at I2C address ``0x55`` before DSI initialization.
+ID ``0x01`` selects ST7121 and ID ``0x03`` selects ST7123. Unrecognized IDs
+or failed transfers after bounded retries fail LCD initialization rather
+than selecting a guessed panel. When touchscreen support is enabled in
+AUTO mode, use the ST7123 touch driver.
+
+AUTO is opt-in; the existing manual selections and the default ST7121
+configuration remain available. ILI9881C and GT911 require manual
+selection. AUTO uses native MADCTL 0x00 for both Sitronix panels (also used in
+manual Sitronix selection). The framebuffer remains 720 by 1280 RGB565.
+Applications must use a common native-coordinate convention for both
+panels; landscape presentation and matching touch mapping remain the
+application's responsibility. This changes the previous ST7123 scan
+direction, so applications using the old orientation must adapt their
+drawing and touch mapping. No framebuffer rotation or PPA copy is added. Manual Sitronix selection
+uses the same reset and power sequencing as AUTO. Optional 180-degree
+rotation belongs to the application, which may use PPA when appropriate.
+The application must keep its touch mapping consistent. The driver does
+not change scan direction on keyboard attachment.
+
+For ST7121 the DSI link uses 900 Mbps, 70 MHz DPI, continuous HS clock
+and no per-frame ACK. Its DCS setup completes before video starts.
+The working ST7121 link and command settings were referenced from
+`98TAB5 by mochimochi-man <https://github.com/mochimochi-man/98TAB5>`_.
 
 Both panels report their identification at boot, which confirms the
 selection. The ILI9881C answers ``98 81`` in the first two ID registers::

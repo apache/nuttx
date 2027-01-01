@@ -128,6 +128,7 @@ struct esp_mipi_dsi_priv_s
   bool fb_bound;                     /* Framebuffer bound to DW-GDMA */
   bool dma_enabled;                  /* Allow ISR to re-arm DW-GDMA */
   bool video_running;                /* Host in HS video mode */
+  bool continuous_clock;             /* Keep clock HS during video */
 };
 
 /****************************************************************************
@@ -1382,6 +1383,17 @@ int esp_mipi_dsi_configure_dpi(
   mipi_dsi_host_ll_dpi_enable_lp_command(hal->host, true);
   mipi_dsi_host_ll_dpi_enable_frame_ack(hal->host, true);
 
+  /* Restore the default policy when reconfiguring a previously selected
+   * continuous-clock panel.
+   */
+
+  if (priv->continuous_clock)
+    {
+      mipi_dsi_host_ll_set_clock_lane_state(
+        hal->host, MIPI_DSI_LL_CLOCK_LANE_STATE_AUTO);
+      priv->continuous_clock = false;
+    }
+
   mipi_dsi_host_ll_dpi_set_video_burst_type(
     hal->host, MIPI_DSI_LL_VIDEO_BURST_WITH_SYNC_PULSES);
   mipi_dsi_host_ll_dpi_set_video_packet_pixel_num(hal->host, cfg->h_res);
@@ -1413,6 +1425,46 @@ int esp_mipi_dsi_configure_dpi(
   vinfo("esp_mipi_dsi: DPI configured %ux%u @ %lu MHz\n",
          cfg->h_res, cfg->v_res, (unsigned long)cfg->dpi_clock_freq_mhz);
 
+  return OK;
+}
+
+/****************************************************************************
+ * Name: esp_mipi_dsi_set_video_link_policy
+ *
+ * Description:
+ *   Select optional panel-specific frame ACK and continuous clock behavior.
+ *   Call after DPI configuration and before starting video. The clock
+ *   remains automatic during panel command initialization.
+ *
+ ****************************************************************************/
+
+int esp_mipi_dsi_set_video_link_policy(bool frame_ack,
+                                      bool continuous_clock)
+{
+  FAR struct esp_mipi_dsi_priv_s *priv = &g_esp_mipi_dsi;
+  int ret;
+
+  ret = nxmutex_lock(&priv->lock);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  if (!priv->initialized || !priv->dpi_configured)
+    {
+      nxmutex_unlock(&priv->lock);
+      return -EAGAIN;
+    }
+
+  if (priv->video_running)
+    {
+      nxmutex_unlock(&priv->lock);
+      return -EBUSY;
+    }
+
+  mipi_dsi_host_ll_dpi_enable_frame_ack(priv->hal.host, frame_ack);
+  priv->continuous_clock = continuous_clock;
+  nxmutex_unlock(&priv->lock);
   return OK;
 }
 
@@ -1647,6 +1699,12 @@ int esp_mipi_dsi_video_start(void)
     }
 
   mipi_dsi_host_ll_enable_video_mode(priv->hal.host, true);
+  if (priv->continuous_clock)
+    {
+      mipi_dsi_host_ll_set_clock_lane_state(
+        priv->hal.host, MIPI_DSI_LL_CLOCK_LANE_STATE_HS);
+    }
+
   mipi_dsi_brg_ll_enable_dpi_output(priv->hal.bridge, true);
   mipi_dsi_brg_ll_update_dpi_config(priv->hal.bridge);
   mipi_dsi_brg_ll_enable_interrupt(priv->hal.bridge,
@@ -1710,6 +1768,12 @@ int esp_mipi_dsi_video_stop(void)
 
   mipi_dsi_brg_ll_enable_dpi_output(priv->hal.bridge, false);
   mipi_dsi_host_ll_enable_video_mode(priv->hal.host, false);
+  if (priv->continuous_clock)
+    {
+      mipi_dsi_host_ll_set_clock_lane_state(
+        priv->hal.host, MIPI_DSI_LL_CLOCK_LANE_STATE_AUTO);
+    }
+
   priv->video_running = false;
   nxmutex_unlock(&priv->lock);
   return OK;

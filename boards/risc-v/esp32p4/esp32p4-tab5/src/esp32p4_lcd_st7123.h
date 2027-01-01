@@ -58,7 +58,8 @@ extern "C"
  *   Pointer to the registered device on success; NULL on failure.
  *
  ****************************************************************************/
-#ifdef CONFIG_ESP32P4_TAB5_LCD_ST7123
+#if defined(CONFIG_ESP32P4_TAB5_LCD_ST7123) || \
+    defined(CONFIG_ESP32P4_TAB5_LCD_AUTO)
 FAR struct mipi_dsi_device *tab5_st7123_initialize(
       FAR struct mipi_dsi_host *host);
 #endif

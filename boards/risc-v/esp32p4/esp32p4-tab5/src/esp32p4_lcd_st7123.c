@@ -22,8 +22,14 @@
 
 /* ST7123 panel bring-up for M5Stack Tab5.
  *
- * Init init table sourced from https://github.com/espressif/esp-iot-solution
- * under components/display/lcd/esp_lcd_st7123/esp_lcd_st7123.c.
+ * Vendor init table sourced from the Espressif Tab5 BSP:
+ * https://github.com/espressif/esp-bsp
+ * bsp/m5stack_tab5/priv_include/disp_init_data_1.h
+ * Copyright (c) 2026 Espressif Systems (Shanghai) CO LTD.
+ * Licensed under Apache-2.0.
+ *
+ * Related panel driver: https://github.com/espressif/esp-iot-solution
+ * components/display/lcd/esp_lcd_st7123/esp_lcd_st7123.c.
  */
 
 /****************************************************************************
@@ -210,9 +216,11 @@ static const uint8_t g_st7123_cmd_c9[] =
   0xff
 };
 
+/* Native RGB scan order, shared with ST7121. */
+
 static const uint8_t g_st7123_cmd_36[] =
 {
-  0x03
+  0x00
 };
 
 static const uint8_t g_st7123_cmd_35[] =
@@ -405,7 +413,7 @@ FAR struct mipi_dsi_device *tab5_st7123_initialize(
   device->format = MIPI_DSI_FMT_RGB565;
   device->mode_flags = MIPI_DSI_MODE_VIDEO | MIPI_DSI_MODE_VIDEO_BURST |
                        MIPI_DSI_MODE_LPM;
-  device->hs_rate = TAB5_MIPI_DSI_LANE_BITRATE_MBPS * 1000000UL;
+  device->hs_rate = TAB5_ST7123_LANE_BITRATE_MBPS * 1000000UL;
   device->lp_rate = 0;
 
   ret = mipi_dsi_attach(device);

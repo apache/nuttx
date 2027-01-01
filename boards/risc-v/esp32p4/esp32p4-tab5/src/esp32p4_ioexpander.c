@@ -39,6 +39,8 @@
 
 #include <arch/board/board.h>
 
+#include "esp32p4-tab5.h"
+
 /****************************************************************************
  * Pre-processor Definitions
  ****************************************************************************/
@@ -136,9 +138,24 @@ int tab5_pi4ioe_init(void)
 #ifdef CONFIG_ESP32P4_TAB5_IOEXPANDER_LOW
 int tab5_pi4ioe_low_write_pin(uint8_t pin, bool enable)
 {
-  IOEXP_SETDIRECTION(g_pi4ioe_low, pin, IOEXPANDER_DIRECTION_OUT);
+  int ret;
+
+  ret = IOEXP_SETDIRECTION(g_pi4ioe_low, pin, IOEXPANDER_DIRECTION_OUT);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
   return IOEXP_WRITEPIN(g_pi4ioe_low, pin, enable);
 }
+
+#ifdef TAB5_LCD_IS_SITRONIX
+int tab5_pi4ioe_lcd_release(void)
+{
+  return IOEXP_SETDIRECTION(g_pi4ioe_low, TAB5_LCD_EN_PIN,
+                            IOEXPANDER_DIRECTION_IN_PULLUP);
+}
+#endif
 #endif
 
 /****************************************************************************

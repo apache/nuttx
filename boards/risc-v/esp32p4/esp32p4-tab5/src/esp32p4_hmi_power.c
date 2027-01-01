@@ -115,6 +115,7 @@ int tab5_touchscreen_power_init(void)
 int tab5_mipi_phy_power(bool on)
 {
   int ret = OK;
+
   if (on)
     {
       ret = esp_ldo_channel_acquire(&g_mipi_phy_ldo_config);
@@ -145,7 +146,20 @@ int tab5_lcd_enable(bool enable)
 {
   int ret;
 
+#ifdef TAB5_LCD_IS_SITRONIX
+  /* Sitronix reset must be released as an input with pull-up. */
+
+  if (enable)
+    {
+      ret = tab5_pi4ioe_lcd_release();
+    }
+  else
+    {
+      ret = tab5_pi4ioe_low_write_pin(TAB5_LCD_EN_PIN, false);
+    }
+#else
   ret = tab5_pi4ioe_low_write_pin(TAB5_LCD_EN_PIN, enable);
+#endif
   if (ret < 0)
     {
       syslog(LOG_ERR,
@@ -209,6 +223,22 @@ int tab5_lcd_power_init(void)
       syslog(LOG_ERR, "ERROR: failed to power on MIPI PHY: %d\n", ret);
       return ret;
     }
+
+#ifdef TAB5_LCD_IS_SITRONIX
+  ret = tab5_lcd_backlight(false);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  ret = tab5_lcd_enable(false);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  nxsched_msleep(30);
+#endif
 
   ret = tab5_lcd_enable(true);
   if (ret < 0)

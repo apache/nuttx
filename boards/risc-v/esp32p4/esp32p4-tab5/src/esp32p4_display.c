@@ -54,7 +54,10 @@
 
 #include "esp32p4-tab5.h"
 
-#if defined(CONFIG_ESP32P4_TAB5_LCD_ILI9881C)
+#if defined(CONFIG_ESP32P4_TAB5_LCD_AUTO)
+#  include "esp32p4_lcd_st7121.h"
+#  include "esp32p4_lcd_st7123.h"
+#elif defined(CONFIG_ESP32P4_TAB5_LCD_ILI9881C)
 #  include "esp32p4_lcd_ili9881c.h"
 #  define tab5_panel_initialize tab5_ili9881c_initialize
 #elif defined(CONFIG_ESP32P4_TAB5_LCD_ST7123)
@@ -75,7 +78,12 @@
 #define TAB5_FB_STRIDE     (TAB5_FB_WIDTH * (TAB5_FB_BPP / 8))
 #define TAB5_FB_SIZE       (TAB5_FB_STRIDE * TAB5_FB_HEIGHT)
 
-#define TAB5_FB_TEST_COLOR  0xf800
+#if defined(TAB5_LCD_IS_SITRONIX) && \
+    !defined(CONFIG_ESP32P4_TAB5_LCD_APO_TEST)
+#  define TAB5_FB_TEST_COLOR  0x0000
+#else
+#  define TAB5_FB_TEST_COLOR  0xf800
+#endif
 
 #define TAB5_DCS_ALL_PIXELS_ON   0x23
 #define TAB5_DCS_ALL_PIXELS_OFF  0x22
@@ -295,6 +303,7 @@ int up_fbinitialize(int display)
   FAR struct mipi_dsi_host *host;
   FAR struct mipi_dsi_device *device;
   struct esp_mipi_dsi_dpi_config_s dpi;
+  bool native_st7121;
   int ret;
 
   if (display != 0)
@@ -340,9 +349,22 @@ int up_fbinitialize(int display)
       goto errout_fb;
     }
 
+#ifdef CONFIG_ESP32P4_TAB5_LCD_AUTO
+  native_st7121 = !tab5_panel_is_st7123();
+  syslog(LOG_INFO, "%s panel init...\n",
+         native_st7121 ? "ST7121" : "ST7123");
+  device = native_st7121 ? tab5_st7121_initialize(host) :
+                           tab5_st7123_initialize(host);
+#else
+#  ifdef CONFIG_ESP32P4_TAB5_LCD_ST7121
+  native_st7121 = true;
+#  else
+  native_st7121 = false;
+#  endif
   syslog(LOG_INFO, "%s panel init...\n",
          TAB5_LCD_PANEL_NAME);
   device = tab5_panel_initialize(host);
+#endif
   if (device == NULL)
     {
       ret = -EIO;
@@ -360,15 +382,18 @@ int up_fbinitialize(int display)
 
   tab5_fb_fill(TAB5_FB_TEST_COLOR);
 
-  ret = mipi_dsi_dcs_exit_sleep_mode(device);
-  if (ret < 0)
+  if (!native_st7121)
     {
-      syslog(LOG_ERR, "ERROR: pre-video sleep_out failed: %d\n",
-             ret);
-      goto errout_fb;
-    }
+      ret = mipi_dsi_dcs_exit_sleep_mode(device);
+      if (ret < 0)
+        {
+          syslog(LOG_ERR, "ERROR: pre-video sleep_out failed: %d\n",
+                 ret);
+          goto errout_fb;
+        }
 
-  up_mdelay(120);
+      up_mdelay(120);
+    }
 
   syslog(LOG_INFO, "Starting video...\n");
   ret = esp_mipi_dsi_video_start();
@@ -378,12 +403,21 @@ int up_fbinitialize(int display)
       goto errout_fb;
     }
 
-  ret = mipi_dsi_dcs_set_display_on(device);
-  if (ret < 0)
+  if (!native_st7121)
     {
-      syslog(LOG_ERR, "ERROR: post-video display_on failed: %d\n",
-             ret);
-      goto errout_fb;
+      ret = mipi_dsi_dcs_set_display_on(device);
+      if (ret < 0)
+        {
+          syslog(LOG_ERR, "ERROR: post-video display_on failed: %d\n",
+                 ret);
+          goto errout_fb;
+        }
+    }
+  else
+    {
+      /* ST7121 already received sleep-out/display-on before video. */
+
+      up_mdelay(50);
     }
 
   tab5_fb_fill(TAB5_FB_TEST_COLOR);

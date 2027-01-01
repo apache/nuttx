@@ -64,7 +64,10 @@ endif()
 
 if(CONFIG_ESP32P4_TAB5_LCD)
   list(APPEND SRCS esp32p4_display.c esp32p4_mipi_dpi.c)
-  if(CONFIG_ESP32P4_TAB5_LCD_ST7121)
+  if(CONFIG_ESP32P4_TAB5_LCD_AUTO)
+    list(APPEND SRCS esp32p4_panel_detect.c esp32p4_lcd_st7121.c
+         esp32p4_lcd_st7123.c)
+  elseif(CONFIG_ESP32P4_TAB5_LCD_ST7121)
     list(APPEND SRCS esp32p4_lcd_st7121.c)
   elseif(CONFIG_ESP32P4_TAB5_LCD_ST7123)
     list(APPEND SRCS esp32p4_lcd_st7123.c)

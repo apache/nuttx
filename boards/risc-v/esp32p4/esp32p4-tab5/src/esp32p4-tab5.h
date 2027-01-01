@@ -37,6 +37,16 @@
 #endif
 
 /****************************************************************************
+ * Pre-processor Definitions
+ ****************************************************************************/
+
+#if defined(CONFIG_ESP32P4_TAB5_LCD_AUTO) || \
+    defined(CONFIG_ESP32P4_TAB5_LCD_ST7121) || \
+    defined(CONFIG_ESP32P4_TAB5_LCD_ST7123)
+#  define TAB5_LCD_IS_SITRONIX 1
+#endif
+
+/****************************************************************************
  * Public Data
  ****************************************************************************/
 
@@ -148,6 +158,11 @@ int tab5_lcd_power_init(void);
 
 #ifdef CONFIG_ESP32P4_TAB5_LCD
 
+#ifdef CONFIG_ESP32P4_TAB5_LCD_AUTO
+int tab5_panel_detect(void);
+bool tab5_panel_is_st7123(void);
+#endif
+
 /****************************************************************************
  * Name: tab5_fb_reload_test_pattern
  *
@@ -236,10 +251,14 @@ int tab5_pi4ioe_high_write_pin(uint8_t pin, bool enable);
 
 #ifdef CONFIG_ESP32P4_TAB5_IOEXPANDER_LOW
 int tab5_pi4ioe_low_write_pin(uint8_t pin, bool enable);
+#ifdef TAB5_LCD_IS_SITRONIX
+int tab5_pi4ioe_lcd_release(void);
+#endif
 #endif
 #endif /* CONFIG_ESP32P4_TAB5_IOEXPANDER */
 
-#ifdef CONFIG_ESP32P4_TAB5_TOUCHSCREEN
+#if defined(CONFIG_ESP32P4_TAB5_TOUCHSCREEN) || \
+    defined(TAB5_LCD_IS_SITRONIX)
 /****************************************************************************
  * Name: tab5_touchscreen_power_init
  *
@@ -255,6 +274,9 @@ int tab5_pi4ioe_low_write_pin(uint8_t pin, bool enable);
  ****************************************************************************/
 
 int tab5_touchscreen_power_init(void);
+#endif
+
+#ifdef CONFIG_ESP32P4_TAB5_TOUCHSCREEN
 
 /****************************************************************************
  * Name: tab5_touchscreen_init
