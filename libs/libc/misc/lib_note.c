@@ -32,7 +32,7 @@
 #include <nuttx/ratelimit.h>
 #include <nuttx/sched_note.h>
 
-#ifdef CONFIG_SCHED_INSTRUMENTATION_DUMP
+#if defined(CONFIG_SCHED_INSTRUMENTATION_DUMP) && defined(CONFIG_DRIVERS_NOTE)
 /****************************************************************************
  * Private Data
  ****************************************************************************/
@@ -80,5 +80,5 @@ void sched_note_printf_ip_ratelimit(uint8_t tag, uint8_t level,
     }
 }
 
-#endif /* CONFIG_SCHED_INSTRUMENTATION_DUMP */
+#endif /* CONFIG_SCHED_INSTRUMENTATION_DUMP && CONFIG_DRIVERS_NOTE */
 
