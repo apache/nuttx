@@ -132,8 +132,9 @@
  *
  ****************************************************************************/
 
-int wd_start_abstick_internal(FAR struct wdog_s *wdog, uint64_t nsec,
-                                wdentry_t wdentry, wdparm_t arg)
+__jumpfunc__ int wd_start_abstick_internal(FAR struct wdog_s *wdog,
+                                           uint64_t nsec, wdentry_t wdentry,
+                                           wdparm_t arg)
 {
   bool       reassess = false;
   irqstate_t flags    = enter_critical_section();

@@ -61,7 +61,7 @@
  *
  ****************************************************************************/
 
-int wd_cancel_internal(FAR struct wdog_s *wdog)
+__jumpfunc__ int wd_cancel_internal(FAR struct wdog_s *wdog)
 {
   int              ret = -EINVAL;
   irqstate_t     flags = enter_critical_section();

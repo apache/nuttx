@@ -34,6 +34,8 @@
 #include <nuttx/list.h>
 #include <nuttx/sched.h>
 #include <nuttx/wqueue.h>
+#include <nuttx/semaphore.h>
+#include <nuttx/sched_note.h>
 
 #include "wqueue/wqueue.h"
 
@@ -43,8 +45,8 @@
  * Private Functions
  ****************************************************************************/
 
-static int work_qcancel(FAR struct kwork_wqueue_s *wqueue, bool sync,
-                        FAR struct work_s *work)
+__jumpfunc__ static int work_qcancel(FAR struct kwork_wqueue_s *wqueue,
+                                     bool sync, FAR struct work_s *work)
 {
   irqstate_t flags;
   pid_t self = sync ? nxsched_gettid() : INVALID_PROCESS_ID;
@@ -85,7 +87,13 @@ static int work_qcancel(FAR struct kwork_wqueue_s *wqueue, bool sync,
               work_timer_reset(wqueue);
             }
 
+          sched_note_wqueue(NOTE_WQUEUE_CANCEL,
+                            (FAR void *)work->worker, work->arg);
           ret = OK;
+        }
+      else
+        {
+          ret = -ENOENT;
         }
 
       /* Otherwise the work is not queued: either it was never queued or a

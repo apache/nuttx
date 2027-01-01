@@ -24,7 +24,8 @@
  * Included Files
  ****************************************************************************/
 
-#include <nuttx/init.h>
+#include <nuttx/atomic.h>
+#include <nuttx/fs/fs.h>
 #include <nuttx/note/note_driver.h>
 #include <nuttx/rpmsg/rpmsg.h>
 #include <nuttx/sched_note.h>
@@ -59,12 +60,14 @@ struct noterpmsg_driver_s
  * Private Function Prototypes
  ****************************************************************************/
 
-static void noterpmsg_add(FAR struct note_driver_s *driver,
-                          FAR const void *note, size_t notelen,
-                          bool noswitches);
+static ssize_t noterpmsg_add(FAR struct note_driver_s *driver,
+                             FAR const void *note, size_t notelen,
+                             bool noswitches);
 static void noterpmsg_vprintf(FAR struct note_driver_s *drv, uint8_t tag,
-                              uint8_t level, uintptr_t ip, uint64_t type,
+                              uint8_t level, uintptr_t ip, uintptr_t type,
                               FAR const char *fmt, va_list va);
+static int noterpmsg_ioctl(FAR struct file *filep, int cmd,
+                           unsigned long arg);
 
 /****************************************************************************
  * Private Data
@@ -79,13 +82,14 @@ static const struct note_driver_ops_s g_noterpmsg_ops =
 {
   .add = noterpmsg_add,
   .vprintf = noterpmsg_vprintf,
+  .ioctl = noterpmsg_ioctl,
 };
 
 DEFINE_PER_CPU_BMP(struct noterpmsg_driver_s, g_noterpmsg_driver) =
 {
   {
-    "rpmsg",
 #ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
+    "rpmsg",
     {
       {
         CONFIG_DRIVERS_NOTERPMSG_FILTER_DEFAULT_MODE,
@@ -150,13 +154,14 @@ static inline size_t noterpmsg_length(FAR struct noterpmsg_driver_s *drv)
   return head - tail;
 }
 
-static inline void noterpmsg_remove(FAR struct noterpmsg_driver_s *drv)
+static inline uint8_t noterpmsg_remove(FAR struct noterpmsg_driver_s *drv)
 {
   size_t tail = drv->tail;
   uint8_t notelen = drv->buffer[tail];
 
   DEBUGASSERT(notelen <= noterpmsg_length(drv));
   drv->tail = noterpmsg_next(drv, tail, NOTE_ALIGN(notelen));
+  return notelen;
 }
 
 static bool noterpmsg_transfer(FAR struct noterpmsg_driver_s *drv,
@@ -232,15 +237,18 @@ static void noterpmsg_work(FAR void *priv)
     }
 }
 
-static void noterpmsg_add(FAR struct note_driver_s *driver,
-                          FAR const void *note, size_t notelen,
-                          bool noswitches)
+static ssize_t noterpmsg_add(FAR struct note_driver_s *driver,
+                             FAR const void *note, size_t notelen,
+                             bool noswitches)
 {
   FAR struct noterpmsg_driver_s *drv =
     (FAR struct noterpmsg_driver_s *)driver;
   bool sent = false;
   irqstate_t flags;
   size_t space;
+#ifdef CONFIG_DRIVERS_NOTE_STATS
+  size_t dropped = 0;
+#endif
 
   noterpmsg_driver_initialize();
 
@@ -258,11 +266,19 @@ static void noterpmsg_add(FAR struct note_driver_s *driver,
 
       if (!sent)
         {
-          /* Overwrite */
+          /* Overwrite: each evicted note's bytes were previously counted
+           * as accepted by note_do_add(); reclassify them to drop_bytes.
+           * The current note still fully succeeds (return notelen) so
+           * the dispatcher will count it as accepted.
+           */
 
           do
             {
+#ifdef CONFIG_DRIVERS_NOTE_STATS
+              dropped += noterpmsg_remove(drv);
+#else
               noterpmsg_remove(drv);
+#endif
               space = CONFIG_DRIVERS_NOTERPMSG_BUFSIZE -
                       noterpmsg_length(drv);
             }
@@ -279,15 +295,54 @@ static void noterpmsg_add(FAR struct note_driver_s *driver,
   drv->head = noterpmsg_next(drv, drv->head, NOTE_ALIGN(notelen));
   spin_unlock_irqrestore_notrace(&drv->lock, flags);
 
+#ifdef CONFIG_DRIVERS_NOTE_STATS
+  if (dropped > 0)
+    {
+      atomic_add_relaxed(&drv->driver.stats.drop_bytes, dropped);
+    }
+#endif
+
   if (!noswitches && OSINIT_OS_READY() && work_available(&drv->work))
     {
       work_queue(HPWORK, &drv->work, noterpmsg_work, drv,
                  NOTE_RPMSG_WORK_DELAY);
     }
+
+  return notelen;
+}
+
+static int noterpmsg_ioctl(FAR struct file *filep, int cmd,
+                           unsigned long arg)
+{
+  FAR struct noterpmsg_driver_s *drv = filep->f_inode->i_private;
+  irqstate_t flags;
+  int ret = OK;
+
+  UNUSED(arg);
+
+  switch (cmd)
+    {
+      case NOTE_CLEAR:
+        flags = spin_lock_irqsave_notrace(&drv->lock);
+#ifdef CONFIG_DRIVERS_NOTE_STATS
+        atomic_add_relaxed(&drv->driver.stats.drop_bytes,
+                           noterpmsg_length(drv));
+#endif
+        drv->head = 0;
+        drv->tail = 0;
+        spin_unlock_irqrestore_notrace(&drv->lock, flags);
+        break;
+
+      default:
+        ret = -ENOTTY;
+        break;
+    }
+
+  return ret;
 }
 
 static void noterpmsg_vprintf(FAR struct note_driver_s *drv, uint8_t tag,
-                              uint8_t level, uintptr_t ip, uint64_t type,
+                              uint8_t level, uintptr_t ip, uintptr_t type,
                               FAR const char *fmt, va_list va)
 {
   FAR struct tcb_s *tcb = running_task();

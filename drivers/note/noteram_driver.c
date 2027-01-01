@@ -36,7 +36,6 @@
 #include <errno.h>
 #include <stdio.h>
 #include <string.h>
-#include <inttypes.h>
 #include <poll.h>
 
 #include <nuttx/atomic.h>
@@ -48,7 +47,6 @@
 #include <nuttx/note/noteram_driver.h>
 #include <nuttx/lib/math32.h>
 #include <nuttx/nuttx.h>
-#include <nuttx/panic_notifier.h>
 #include <nuttx/ratelimit.h>
 #include <nuttx/fs/fs.h>
 #include <nuttx/streams.h>
@@ -59,24 +57,6 @@
 /****************************************************************************
  * Pre-processor Definitions
  ****************************************************************************/
-
-#define NCPUS CPU_SETSIZE
-
-/* Renumber idle task PIDs
- *  In NuttX, PID number less than NCPUS are idle tasks.
- *  In Linux, there is only one idle task of PID 0.
- */
-
-#define get_pid(pid) ((pid) < NCPUS ? 0 : (pid))
-
-#define get_task_state(s)                                                    \
-  ((s) == 0 ? 'X' : ((s) <= LAST_READY_TO_RUN_STATE ? 'R' : 'S'))
-
-#if CONFIG_TASK_NAME_SIZE > 0
-#  define TASK_NAME_SIZE (CONFIG_TASK_NAME_SIZE + 1)
-#else
-#  define TASK_NAME_SIZE 16
-#endif
 
 #define NOTERAM_MAGIC   0x6e6f7465   /* "note" */
 
@@ -108,7 +88,8 @@ struct noteram_driver_s
    */
 
   uint32_t max_index;
-  struct notifier_block nb;
+  atomic_t count_ref;       /* Reference count, init 1 at creation */
+  bool dynamic;             /* true if dynamically allocated */
   struct ratelimit_state_s ratelimit;
   dq_queue_t poll_list;     /* Registered poll users list */
   rspinlock_t lock;
@@ -120,23 +101,11 @@ struct noteram_driver_s
 
 /* The structure to hold the context data of trace dump */
 
-struct noteram_dump_cpu_context_s
-{
-  int intr_nest;            /* Interrupt nest level */
-  bool pendingswitch;       /* sched_switch pending flag */
-  int current_state;        /* Task state of the current line */
-  pid_t current_pid;        /* Task PID of the current line */
-  pid_t next_pid;           /* Task PID of the next line */
-  uint8_t current_priority; /* Task Priority of the current line */
-  uint8_t next_priority;    /* Task Priority of the next line */
-};
-
 struct noteram_dump_context_s
 {
-  struct noteram_dump_cpu_context_s cpu[NCPUS];
+  struct note_dump_context_s ctx;  /* Shared per-CPU parse context */
   unsigned int mode;
   uint32_t read;
-  spinlock_t lock;          /* Serialize readers on same fd */
   unsigned int threshold;   /* Per-file poll threshold */
   FAR struct pollfd_s *pfd; /* Per-file pollfd pointer */
   dq_entry_t poll_node;     /* Poll list node */
@@ -153,19 +122,12 @@ static ssize_t noteram_read(FAR struct file *filep,
 static int noteram_ioctl(FAR struct file *filep, int cmd, unsigned long arg);
 static int noteram_poll(FAR struct file *filep, FAR struct pollfd_s *fds,
                         bool setup);
-static void noteram_add(FAR struct note_driver_s *drv,
-                        FAR const void *note, size_t len,
-                        bool noswitches);
-#if defined(CONFIG_DRIVERS_NOTERAM_TEXT_DUMP) || \
-    defined(CONFIG_DRIVERS_NOTERAM_CRASH_DUMP)
-static void
-noteram_dump_init_context(FAR struct noteram_dump_context_s *ctx);
-static int noteram_dump_one(FAR const struct note_max_s *p,
-                            FAR struct lib_outstream_s *s,
-                            FAR struct noteram_dump_context_s *ctx);
-#endif
+static ssize_t noteram_add(FAR struct note_driver_s *drv,
+                           FAR const void *note, size_t len,
+                           bool noswitches);
 static uint32_t noteram_unread_length(FAR struct noteram_driver_s *drv,
                                       uint32_t read);
+static uint32_t noteram_length(FAR struct noteram_driver_s *drv);
 
 #if CONFIG_DRIVERS_NOTERAM_POLLTIMEOUT_MS > 0
 static void noteram_timeout_handler(wdparm_t arg);
@@ -205,13 +167,13 @@ static const struct note_driver_ops_s g_noteram_ops =
 DEFINE_PER_CPU_BMP(struct noteram_driver_s, g_noteram_driver) =
 {
   {
-    "ram",
 #ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
+    "ram",
     {
       {
-        CONFIG_SCHED_INSTRUMENTATION_FILTER_DEFAULT_MODE,
-#  ifdef CONFIG_SMP
-        CONFIG_SCHED_INSTRUMENTATION_CPUSET
+        CONFIG_DRIVERS_NOTERAM_FILTER_DEFAULT_MODE,
+#  ifndef CONFIG_UP
+        CONFIG_DRIVERS_NOTERAM_CPUSET
 #  endif
       },
 
@@ -245,6 +207,47 @@ DEFINE_PER_CPU_BMP(struct noteram_driver_s, g_noteram_driver) =
  * Private Functions
  ****************************************************************************/
 
+/****************************************************************************
+ * Name: noteram_free
+ ****************************************************************************/
+
+static void noteram_free(FAR struct noteram_driver_s *drv)
+{
+  if (drv->dynamic)
+    {
+      kmm_free(drv->header);
+    }
+
+  if (drv != &g_noteram_driver)
+    {
+      kmm_free(drv);
+    }
+}
+
+/****************************************************************************
+ * Name: noteram_deinitialize_by_name
+ ****************************************************************************/
+
+static int noteram_deinitialize_by_name(FAR const char *name)
+{
+  FAR struct noteram_driver_s *drv;
+  char devpath[PATH_MAX];
+  struct file filep;
+  int ret;
+
+  snprintf(devpath, sizeof(devpath), "/dev/note/%s", name);
+  ret = file_open(&filep, devpath, O_RDONLY);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  drv = (FAR struct noteram_driver_s *)filep.f_inode->i_private;
+  file_close(&filep);
+  noteram_deinitialize(&drv->driver);
+  return OK;
+}
+
 #ifdef CONFIG_BMP
 static void noteram_driver_initialize(void)
 {
@@ -261,7 +264,7 @@ static void noteram_driver_initialize(void)
 static inline_function
 void noteram_timeout_reset(FAR struct noteram_driver_s *drv)
 {
-  if (dq_empty(&drv->poll_list))
+  if (dq_empty(&drv->poll_list) || noteram_length(drv) == 0)
     {
       wd_cancel(&drv->wdog);
     }
@@ -282,17 +285,17 @@ static void noteram_timeout_handler(wdparm_t arg)
   dq_for_every_entry(&drv->poll_list, ctx,
                      struct noteram_dump_context_s, poll_node)
     {
-      /* Relaxed read of ctx->read and ctx->threshold without
-       * ctx->lock: we already hold drv lock which serializes with
-       * poll_list add/remove, so ctx stays valid.  A stale value
-       * only causes a harmless extra or missed notification.
+      /* On timeout, notify as long as there is any unread data,
+       * regardless of threshold. This ensures events are delivered
+       * within bounded latency even when data volume is low.
        */
 
       if (ctx->pfd &&
-          noteram_unread_length(drv, ctx->read) >= ctx->threshold)
+          noteram_unread_length(drv, ctx->read) > 0)
         {
           rspin_unlock_irqrestore_notrace(&drv->lock, flags);
           poll_notify(&ctx->pfd, 1, POLLIN);
+          noteram_timeout_reset(drv);
           flags = rspin_lock_irqsave_notrace(&drv->lock);
         }
     }
@@ -300,7 +303,6 @@ static void noteram_timeout_handler(wdparm_t arg)
   atomic_sub(&drv->poll_ref, 1);
 
   rspin_unlock_irqrestore_notrace(&drv->lock, flags);
-  noteram_timeout_reset(drv);
 }
 #else
 #  define noteram_timeout_reset(drv)
@@ -524,7 +526,7 @@ static uint32_t noteram_unread_length(FAR struct noteram_driver_s *drv,
  *   None
  *
  * Returned Value:
- *   None
+ *   The length in bytes of the note that was removed.
  *
  * Assumptions:
  *   We are within a critical section.
@@ -532,10 +534,10 @@ static uint32_t noteram_unread_length(FAR struct noteram_driver_s *drv,
  *
  ****************************************************************************/
 
-static void noteram_remove(FAR struct noteram_driver_s *drv)
+static uint8_t noteram_remove(FAR struct noteram_driver_s *drv)
 {
   uint32_t tail;
-  uint32_t length;
+  uint8_t length;
 
   /* Get the tail index of the circular buffer */
 
@@ -551,6 +553,7 @@ static void noteram_remove(FAR struct noteram_driver_s *drv)
    */
 
   drv->header->tail = noteram_next(drv, tail, length);
+  return length;
 }
 
 /****************************************************************************
@@ -688,20 +691,26 @@ static int noteram_open(FAR struct file *filep)
 
   noteram_driver_initialize();
 
+  atomic_add(&drv->count_ref, 1);
+
   ctx = kmm_zalloc(sizeof(*ctx));
   if (ctx == NULL)
     {
+      if (atomic_sub(&drv->count_ref, 1) == 1)
+        {
+          noteram_free(drv);
+          return -ENOMEM;
+        }
+
       return -ENOMEM;
     }
 
   ctx->read = drv->header->tail;
   ctx->threshold = sizeof(struct note_common_s);
-  spin_lock_init(&ctx->lock);
 
   filep->f_priv = ctx;
-#if defined(CONFIG_DRIVERS_NOTERAM_TEXT_DUMP) || \
-    defined(CONFIG_DRIVERS_NOTERAM_CRASH_DUMP)
-  noteram_dump_init_context(ctx);
+#ifdef CONFIG_DRIVERS_NOTERAM_TEXT_DUMP
+  note_dump_context_init(&ctx->ctx);
 #endif
   return OK;
 }
@@ -731,6 +740,12 @@ int noteram_close(FAR struct file *filep)
 
   filep->f_priv = NULL;
   kmm_free(ctx);
+
+  if (atomic_sub(&drv->count_ref, 1) == 1)
+    {
+      noteram_free(drv);
+    }
+
   return OK;
 }
 
@@ -743,10 +758,7 @@ static ssize_t noteram_read(FAR struct file *filep, FAR char *buffer,
 {
   FAR struct noteram_dump_context_s *ctx = filep->f_priv;
   FAR struct noteram_driver_s *drv = filep->f_inode->i_private;
-  irqstate_t flags;
   ssize_t ret = 0;
-
-  flags = spin_lock_irqsave_notrace(&ctx->lock);
 
 #ifdef CONFIG_DRIVERS_NOTERAM_TEXT_DUMP
   if (ctx->mode == NOTE_MODE_READ_BINARY)
@@ -766,7 +778,6 @@ static ssize_t noteram_read(FAR struct file *filep, FAR char *buffer,
           nread += ret;
         }
 
-      spin_unlock_irqrestore_notrace(&ctx->lock, flags);
       return nread > 0 ? nread : ret;
     }
 #ifdef CONFIG_DRIVERS_NOTERAM_TEXT_DUMP
@@ -786,18 +797,16 @@ static ssize_t noteram_read(FAR struct file *filep, FAR char *buffer,
                             &ctx->read);
           if (ret <= 0)
             {
-              spin_unlock_irqrestore_notrace(&ctx->lock, flags);
-              return ret;
+              break;
             }
 
           /* Parse notes into text format */
 
-          ret = noteram_dump_one(&note,
-                                 (FAR struct lib_outstream_s *)&stream, ctx);
+          ret = note_dump_one(&note, (FAR struct lib_outstream_s *)&stream,
+                              &ctx->ctx);
         }
-      while (ret == 0);
+      while (ret == 0 && stream.common.nput < buflen);
 
-      spin_unlock_irqrestore_notrace(&ctx->lock, flags);
       return stream.common.nput;
     }
 #endif
@@ -825,6 +834,10 @@ static int noteram_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
 
       case NOTE_CLEAR:
         flags = rspin_lock_irqsave_notrace(&drv->lock);
+#ifdef CONFIG_DRIVERS_NOTE_STATS
+        atomic_add_relaxed(&drv->driver.stats.drop_bytes,
+                           noteram_length(drv));
+#endif
         drv->header->tail = drv->header->head;
         if (drv->overwrite == NOTE_MODE_OVERWRITE_OVERFLOW)
           {
@@ -835,12 +848,12 @@ static int noteram_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
         ret = OK;
         break;
 
-      /* NOTE_GETMODE
+      /* NOTE_GETOVERWRITE
        *      - Get overwrite mode
        *        Argument: A writable pointer to unsigned int
        */
 
-      case NOTE_GETMODE:
+      case NOTE_GETOVERWRITE:
         if (arg == 0)
           {
             ret = -EINVAL;
@@ -854,12 +867,12 @@ static int noteram_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
           }
         break;
 
-      /* NOTE_SETMODE
+      /* NOTE_SETOVERWRITE
        *      - Set overwrite mode
        *        Argument: A read-only pointer to unsigned int
        */
 
-      case NOTE_SETMODE:
+      case NOTE_SETOVERWRITE:
         if (arg == 0)
           {
             ret = -EINVAL;
@@ -885,9 +898,7 @@ static int noteram_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
           }
         else
           {
-            flags = spin_lock_irqsave_notrace(&ctx->lock);
             *(FAR unsigned int *)arg = ctx->mode;
-            spin_unlock_irqrestore_notrace(&ctx->lock, flags);
             ret = OK;
           }
         break;
@@ -904,32 +915,9 @@ static int noteram_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
           }
         else
           {
-            flags = spin_lock_irqsave_notrace(&ctx->lock);
             ctx->mode = arg;
-            spin_unlock_irqrestore_notrace(&ctx->lock, flags);
             ret = OK;
           }
-        break;
-
-      case FIONREAD:
-        if (arg == 0)
-          {
-            ret = -EINVAL;
-          }
-        else
-          {
-            flags = rspin_lock_irqsave_notrace(&drv->lock);
-            *(FAR unsigned int *)arg = noteram_unread_length(drv, ctx->read);
-            rspin_unlock_irqrestore_notrace(&drv->lock, flags);
-            ret = OK;
-          }
-        break;
-
-      case PIPEIOC_POLLINTHRD:
-        flags = spin_lock_irqsave_notrace(&ctx->lock);
-        ctx->threshold = (uint32_t)arg;
-        spin_unlock_irqrestore_notrace(&ctx->lock, flags);
-        ret = OK;
         break;
 
       case NOTE_GETRATELIMIT:
@@ -968,9 +956,73 @@ static int noteram_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
           }
         break;
 
-      case NOTE_GETFREQ:
-        *(FAR unsigned long *)arg = perf_getfreq();
+      case FIONREAD:
+        if (arg == 0)
+          {
+            ret = -EINVAL;
+          }
+        else
+          {
+            flags = rspin_lock_irqsave_notrace(&drv->lock);
+            *(FAR unsigned int *)arg = noteram_unread_length(drv, ctx->read);
+            rspin_unlock_irqrestore_notrace(&drv->lock, flags);
+            ret = OK;
+          }
+        break;
+
+      case PIPEIOC_POLLINTHRD:
+        ctx->threshold = (uint32_t)arg;
         ret = OK;
+        break;
+
+      case PIPEIOC_GETSIZE:
+        if (arg == 0)
+          {
+            ret = -EINVAL;
+          }
+        else
+          {
+            *(FAR unsigned int *)arg = drv->bufsize;
+            ret = OK;
+          }
+        break;
+
+      case NOTE_CREATE:
+        {
+          FAR struct noteram_config_s *config =
+            (FAR struct noteram_config_s *)arg;
+
+          if (config == NULL || config->devname == NULL ||
+              config->bufsize == 0)
+            {
+              ret = -EINVAL;
+            }
+          else
+            {
+              FAR struct note_driver_s *new_drv;
+
+              new_drv = noteram_initialize(config->devname,
+                                           config->bufsize,
+                                           config->overwrite,
+                                           true);
+              ret = new_drv != NULL ? OK : -ENOMEM;
+            }
+        }
+        break;
+
+      case NOTE_DESTROY:
+        {
+          FAR const char *devname = (FAR const char *)arg;
+
+          if (devname == NULL)
+            {
+              ret = -EINVAL;
+            }
+          else
+            {
+              ret = noteram_deinitialize_by_name(devname);
+            }
+        }
         break;
 
       default:
@@ -1032,6 +1084,10 @@ static int noteram_poll(FAR struct file *filep, FAR struct pollfd_s *fds,
           rspin_unlock_irqrestore_notrace(&drv->lock, flags);
           poll_notify(&fds, 1, POLLIN);
         }
+      else
+        {
+          rspin_unlock_irqrestore_notrace(&drv->lock, flags);
+        }
     }
   else
     {
@@ -1068,9 +1124,9 @@ static int noteram_poll(FAR struct file *filep, FAR struct pollfd_s *fds,
  *
  ****************************************************************************/
 
-static void noteram_add(FAR struct note_driver_s *driver,
-                        FAR const void *note, size_t notelen,
-                        bool noswitches)
+static ssize_t noteram_add(FAR struct note_driver_s *driver,
+                           FAR const void *note, size_t notelen,
+                           bool noswitches)
 {
   FAR const char *buf = note;
   FAR struct noteram_driver_s *drv = (FAR struct noteram_driver_s *)driver;
@@ -1078,6 +1134,9 @@ static void noteram_add(FAR struct note_driver_s *driver,
   uint32_t remain;
   uint32_t space;
   irqstate_t flags;
+#ifdef CONFIG_DRIVERS_NOTE_STATS
+  size_t dropped = 0;
+#endif
 
   noteram_driver_initialize();
 
@@ -1110,12 +1169,20 @@ static void noteram_add(FAR struct note_driver_s *driver,
           goto out;
         }
 
-      /* Remove the note at the tail index, make sure there is enough space
+      /* Remove the note at the tail index, make sure there is enough space.
+       * Each evicted note's bytes were previously counted as accepted by
+       * note_do_add(); accumulate them and reclassify to drop_bytes after
+       * the loop.  The current note still fully succeeds (return notelen)
+       * so the dispatcher will count it as accepted.
        */
 
       do
         {
+#ifdef CONFIG_DRIVERS_NOTE_STATS
+          dropped += noteram_remove(drv);
+#else
           noteram_remove(drv);
+#endif
           remain = drv->bufsize - noteram_length(drv);
         }
       while (remain <= notelen);
@@ -1143,6 +1210,7 @@ static void noteram_add(FAR struct note_driver_s *driver,
             {
               rspin_unlock_irqrestore_notrace(&drv->lock, flags);
               poll_notify(&ctx->pfd, 1, POLLIN);
+              noteram_timeout_reset(drv);
               flags = rspin_lock_irqsave_notrace(&drv->lock);
             }
         }
@@ -1150,649 +1218,26 @@ static void noteram_add(FAR struct note_driver_s *driver,
       atomic_sub(&drv->poll_ref, 1);
     }
 
+  rspin_unlock_irqrestore_notrace(&drv->lock, flags);
+
+#ifdef CONFIG_DRIVERS_NOTE_STATS
+  if (dropped > 0)
+    {
+      atomic_add_relaxed(&drv->driver.stats.drop_bytes, dropped);
+    }
+#endif
+
+  return notelen;
+
 out:
   rspin_unlock_irqrestore_notrace(&drv->lock, flags);
   noteram_timeout_reset(drv);
-}
-
-#if defined(CONFIG_DRIVERS_NOTERAM_TEXT_DUMP) || \
-    defined(CONFIG_DRIVERS_NOTERAM_CRASH_DUMP)
-
-/****************************************************************************
- * Name: noteram_dump_init_context
- ****************************************************************************/
-
-static void noteram_dump_init_context(FAR struct noteram_dump_context_s *ctx)
-{
-  int cpu;
-
-  /* Initialize the trace dump context */
-
-  for (cpu = 0; cpu < NCPUS; cpu++)
-    {
-      ctx->cpu[cpu].intr_nest = 0;
-      ctx->cpu[cpu].pendingswitch = false;
-      ctx->cpu[cpu].current_state = TSTATE_TASK_RUNNING;
-      ctx->cpu[cpu].current_pid = -1;
-      ctx->cpu[cpu].next_pid = -1;
-      ctx->cpu[cpu].current_priority = -1;
-      ctx->cpu[cpu].next_priority = -1;
-    }
-}
-
-/****************************************************************************
- * Name: noteram_dump_header
- ****************************************************************************/
-
-static int noteram_dump_header(FAR struct lib_outstream_s *s,
-                               FAR const struct note_common_s *note,
-                               FAR struct noteram_dump_context_s *ctx)
-{
-  struct timespec ts;
-  char buf[TASK_NAME_SIZE];
-  pid_t pid;
-  int ret;
-
-  NOTE_PERF_CONVERT(note->nc_systime, &ts);
-  pid = note->nc_pid;
-#ifdef CONFIG_SMP
-  int cpu = note->nc_cpu;
-#else
-  int cpu = 0;
-#endif
-
-  ret = lib_sprintf(s, "%8s-%-3u [%d] %3jd.%09ld: ",
-                    note_get_taskname(pid, buf, TASK_NAME_SIZE),
-                    get_pid(pid), cpu, (intmax_t)ts.tv_sec, ts.tv_nsec);
-
-  return ret;
-}
-
-#if (defined CONFIG_SCHED_INSTRUMENTATION_SWITCH)                            \
-    || (defined CONFIG_SCHED_INSTRUMENTATION_IRQHANDLER)
-/****************************************************************************
- * Name: noteram_dump_sched_switch
- ****************************************************************************/
-
-static int noteram_dump_sched_switch(FAR struct lib_outstream_s *s,
-                                     FAR const struct note_common_s *note,
-                                     FAR struct noteram_dump_context_s *ctx)
-{
-  FAR struct noteram_dump_cpu_context_s *cctx;
-  char current_buf[TASK_NAME_SIZE];
-  char next_buf[TASK_NAME_SIZE];
-  uint8_t current_priority;
-  uint8_t next_priority;
-  pid_t current_pid;
-  pid_t next_pid;
-  int ret;
-#ifdef CONFIG_SMP
-  int cpu = note->nc_cpu;
-#else
-  int cpu = 0;
-#endif
-
-  cctx = &ctx->cpu[cpu];
-  current_pid = cctx->current_pid;
-  next_pid = cctx->next_pid;
-
-  current_priority = cctx->current_priority;
-  next_priority = cctx->next_priority;
-
-  ret = lib_sprintf(s, "sched_switch: prev_comm=%s prev_pid=%u "
-                    "prev_prio=%u prev_state=%c ==> "
-                    "next_comm=%s next_pid=%u next_prio=%u\n",
-                    note_get_taskname(current_pid, current_buf,
-                                      TASK_NAME_SIZE),
-                    get_pid(current_pid), current_priority,
-                    get_task_state(cctx->current_state),
-                    note_get_taskname(next_pid, next_buf, TASK_NAME_SIZE),
-                    get_pid(next_pid), next_priority);
-
-  cctx->current_pid = cctx->next_pid;
-  cctx->current_priority = cctx->next_priority;
-  cctx->pendingswitch = false;
-  return ret;
-}
-#endif
-
-/****************************************************************************
- * Name: noteram_dump_printf
- ****************************************************************************/
-
-#ifdef CONFIG_SCHED_INSTRUMENTATION_DUMP
-static int noteram_dump_printf(FAR struct lib_outstream_s *s,
-                               FAR struct note_printf_s *note)
-{
-  size_t ret = 0;
-
-  if (note->npt_type == 0)
-    {
-      ret = lib_osprintf(s, (FAR const char *)note->npt_fmt, note->npt_data);
-    }
-  else
-    {
-      size_t count = NOTE_PRINTF_GET_COUNT(note->npt_type);
-      char fmt[128];
-      size_t i;
-
-      fmt[0] = '\0';
-      ret += lib_sprintf(s, "%p", (FAR void *)note->npt_fmt);
-      for (i = 0; i < count; i++)
-        {
-          int type = NOTE_PRINTF_GET_TYPE(note->npt_type, i);
-
-          switch (type)
-            {
-              case NOTE_PRINTF_UINT32:
-                {
-                  strcat(fmt, " %u");
-                }
-                break;
-              case NOTE_PRINTF_UINT64:
-                {
-                  strcat(fmt, " %llu");
-                }
-                break;
-              case NOTE_PRINTF_STRING:
-                {
-                  strcat(fmt, " %s");
-                }
-                break;
-              case NOTE_PRINTF_DOUBLE:
-                {
-                  strcat(fmt, " %f");
-                }
-            }
-        }
-
-      ret += lib_osprintf(s, fmt, note->npt_data);
-    }
-
-  return ret;
-}
-#endif
-
-/****************************************************************************
- * Name: noteram_dump_one
- ****************************************************************************/
-
-static int noteram_dump_one(FAR const struct note_max_s *p,
-                            FAR struct lib_outstream_s *s,
-                            FAR struct noteram_dump_context_s *ctx)
-{
-  FAR const struct note_common_s *note = &p->cmn;
-  FAR struct noteram_dump_cpu_context_s *cctx;
-#ifdef CONFIG_SCHED_INSTRUMENTATION_SWITCH
-  char buf[TASK_NAME_SIZE];
-#endif
-#ifdef CONFIG_SMP
-  int cpu = note->nc_cpu;
-#else
-  int cpu = 0;
-#endif
-  int ret = 0;
-  pid_t pid;
-
-  cctx = &ctx->cpu[cpu];
-  pid = note->nc_pid;
-
-  if (cctx->current_pid < 0)
-    {
-      cctx->current_pid = pid;
-    }
-
-  /* Output one note */
-
-  switch (note->nc_type)
-    {
-#ifdef CONFIG_SCHED_INSTRUMENTATION_SWITCH
-      case NOTE_START:
-        {
-          ret += noteram_dump_header(s, note, ctx);
-          ret += lib_sprintf(s, "sched_wakeup_new: comm=%s pid=%d "
-                             "target_cpu=%d\n",
-                             note_get_taskname(pid, buf, TASK_NAME_SIZE),
-                             get_pid(pid), cpu);
-        }
-        break;
-
-      case NOTE_STOP:
-        {
-          /* This note informs the task to be stopped.
-           * Change current task state for the succeeding NOTE_RESUME.
-           */
-
-          cctx->current_state = 0;
-        }
-        break;
-
-      case NOTE_SUSPEND:
-        {
-          FAR struct note_suspend_s *nsu = (FAR struct note_suspend_s *)p;
-          int i;
-
-          UNUSED(i);
-
-          /* This note informs the task to be suspended.
-           * Preserve the information for the succeeding NOTE_RESUME.
-           */
-
-          cctx->current_state = nsu->nsu_state;
-
-#if CONFIG_SCHED_INSTRUMENTATION_SWITCH_BACKTRACE > 0
-          ret += lib_sprintf(s, "   <-");
-          for (i = 0; i < CONFIG_SCHED_INSTRUMENTATION_SWITCH_BACKTRACE;
-               i++)
-            {
-              if (nsu->nsu_backtrace[i] == 0)
-                {
-                  break;
-                }
-
-              ret += lib_sprintf(s, " 0x%" PRIxPTR,
-                                 nsu->nsu_backtrace[i]);
-            }
-
-          ret += lib_sprintf(s, "\n");
-#endif
-        }
-        break;
-
-      case NOTE_RESUME:
-        {
-          /* This note informs the task to be resumed.
-           * The task switch timing depends on the running context.
-           */
-
-          cctx->next_pid = pid;
-          cctx->next_priority = note->nc_priority;
-
-          if (cctx->intr_nest == 0)
-            {
-              /* If not in the interrupt context, the task switch is
-               * executed immediately.
-               */
-
-              ret += noteram_dump_header(s, note, ctx);
-              ret += noteram_dump_sched_switch(s, note, ctx);
-            }
-          else
-            {
-              /* If in the interrupt context, the task switch is postponed
-               * until leaving the interrupt handler.
-               */
-
-              ret += noteram_dump_header(s, note, ctx);
-              ret += lib_sprintf(s, "sched_waking: comm=%s "
-                                 "pid=%d target_cpu=%d\n",
-                                 note_get_taskname(cctx->next_pid, buf,
-                                                   TASK_NAME_SIZE),
-                                 get_pid(cctx->next_pid), cpu);
-              cctx->pendingswitch = true;
-            }
-        }
-        break;
-#endif
-
-#ifdef CONFIG_SCHED_INSTRUMENTATION_SYSCALL
-      case NOTE_SYSCALL_ENTER:
-        {
-          FAR struct note_syscall_enter_s *nsc;
-          int i;
-
-          UNUSED(i);
-          nsc = (FAR struct note_syscall_enter_s *)p;
-          if (nsc->nsc_nr < CONFIG_SYS_RESERVED ||
-              nsc->nsc_nr >= SYS_maxsyscall)
-            {
-              break;
-            }
-
-          ret += noteram_dump_header(s, note, ctx);
-          ret += lib_sprintf(s, "sys_%s(",
-                             g_funcnames[nsc->nsc_nr - CONFIG_SYS_RESERVED]);
-
-#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER_SYSCALL_ARGS
-          for (i = 0; i < nsc->nsc_argc; i++)
-            {
-              uintptr_t arg;
-
-              arg = nsc->nsc_args[i];
-              if (i == 0)
-                {
-                  ret += lib_sprintf(s, "arg%d: 0x%" PRIxPTR, i, arg);
-                }
-              else
-                {
-                  ret += lib_sprintf(s, ", arg%d: 0x%" PRIxPTR, i, arg);
-                }
-            }
-#endif
-
-          ret += lib_sprintf(s, ")\n");
-        }
-        break;
-
-      case NOTE_SYSCALL_LEAVE:
-        {
-          FAR struct note_syscall_leave_s *nsc;
-          uintptr_t result;
-
-          nsc = (FAR struct note_syscall_leave_s *)p;
-          if (nsc->nsc_nr < CONFIG_SYS_RESERVED ||
-              nsc->nsc_nr >= SYS_maxsyscall)
-            {
-              break;
-            }
-
-          ret += noteram_dump_header(s, note, ctx);
-          result = nsc->nsc_result;
-          ret += lib_sprintf(s, "sys_%s -> 0x%" PRIxPTR "\n",
-                            g_funcnames[nsc->nsc_nr - CONFIG_SYS_RESERVED],
-                            result);
-        }
-        break;
-#endif
-
-#ifdef CONFIG_SCHED_INSTRUMENTATION_IRQHANDLER
-      case NOTE_IRQ_ENTER:
-        {
-          FAR struct note_irqhandler_s *nih;
-
-          nih = (FAR struct note_irqhandler_s *)p;
-          ret += noteram_dump_header(s, note, ctx);
-          ret += lib_sprintf(s, "irq_handler_entry: irq=%u name=%pS\n",
-                             nih->nih_irq, (FAR void *)nih->nih_handler);
-          cctx->intr_nest++;
-        }
-        break;
-
-      case NOTE_IRQ_LEAVE:
-        {
-          FAR struct note_irqhandler_s *nih;
-
-          nih = (FAR struct note_irqhandler_s *)p;
-          ret += noteram_dump_header(s, note, ctx);
-          ret += lib_sprintf(s, "irq_handler_exit: irq=%u ret=handled\n",
-                             nih->nih_irq);
-          cctx->intr_nest--;
-
-          if (cctx->intr_nest <= 0)
-            {
-              cctx->intr_nest = 0;
-              if (cctx->pendingswitch)
-                {
-                  /* If the pending task switch exists, it is executed here */
-
-                  ret += noteram_dump_header(s, note, ctx);
-                  ret += noteram_dump_sched_switch(s, note, ctx);
-                }
-            }
-        }
-        break;
-#endif
-
-#ifdef CONFIG_SCHED_INSTRUMENTATION_WDOG
-      case NOTE_WDOG_START:
-      case NOTE_WDOG_CANCEL:
-      case NOTE_WDOG_ENTER:
-      case NOTE_WDOG_LEAVE:
-        {
-          FAR struct note_wdog_s *nw;
-          FAR const char *name[] =
-            {
-              "start", "cancel", "enter", "leave",
-            };
-
-          nw = (FAR struct note_wdog_s *)p;
-          ret += noteram_dump_header(s, note, ctx);
-          ret += lib_sprintf(s, "tracing_mark_write: I|%d|wdog: %s-%pS %p\n",
-                             pid, name[note->nc_type - NOTE_WDOG_START],
-                             (FAR void *)nw->handler, (FAR void *)nw->arg);
-        }
-        break;
-#endif
-
-#ifdef CONFIG_SCHED_INSTRUMENTATION_CSECTION
-      case NOTE_CSECTION_ENTER:
-      case NOTE_CSECTION_LEAVE:
-        {
-          struct note_csection_s *ncs;
-
-          ncs = (FAR struct note_csection_s *)p;
-          ret += noteram_dump_header(s, &ncs->ncs_cmn, ctx);
-          ret += lib_sprintf(s,
-                             "tracing_mark_write: %c|%d|critical_section\n",
-                             note->nc_type == NOTE_CSECTION_ENTER ?
-                             'B' : 'E', pid);
-        }
-        break;
-#endif
-
-#ifdef CONFIG_SCHED_INSTRUMENTATION_PREEMPTION
-      case NOTE_PREEMPT_LOCK:
-      case NOTE_PREEMPT_UNLOCK:
-        {
-          struct note_preempt_s *npr;
-          int16_t count;
-
-          npr = (FAR struct note_preempt_s *)p;
-          count = npr->npr_count;
-          ret += noteram_dump_header(s, &npr->npr_cmn, ctx);
-          ret += lib_sprintf(s,  "tracing_mark_write: "
-                            "%c|%d|sched_lock:%d\n",
-                            note->nc_type == NOTE_PREEMPT_LOCK ?
-                            'B' : 'E', pid, count);
-        }
-        break;
-#endif
-
-#ifdef CONFIG_SCHED_INSTRUMENTATION_DUMP
-      case NOTE_DUMP_PRINTF:
-        {
-          FAR struct note_printf_s *npt;
-
-          npt = (FAR struct note_printf_s *)p;
-          ret += noteram_dump_header(s, &npt->npt_cmn, ctx);
-          ret += lib_sprintf(s, "tracing_mark_write: I|%d|", pid);
-          ret += noteram_dump_printf(s, npt);
-          lib_stream_putc(s, '\n');
-          ret++;
-        }
-        break;
-      case NOTE_DUMP_BEGIN:
-      case NOTE_DUMP_END:
-        {
-          FAR struct note_event_s *nbi = (FAR struct note_event_s *)p;
-          char c = note->nc_type == NOTE_DUMP_BEGIN ? 'B' : 'E';
-          int len = note->nc_length - SIZEOF_NOTE_EVENT(0);
-          uintptr_t ip;
-
-          ip = nbi->nev_ip;
-          ret += noteram_dump_header(s, &nbi->nev_cmn, ctx);
-          if (len > 0)
-            {
-              ret += lib_sprintf(s, "tracing_mark_write: %c|%d|%.*s\n",
-                                 c, pid, len,
-                                 (FAR const char *)nbi->nev_data);
-            }
-          else
-            {
-              ret += lib_sprintf(s, "tracing_mark_write: %c|%d|%pS\n",
-                                 c, pid, (FAR void *)ip);
-            }
-        }
-        break;
-      case NOTE_DUMP_MARK:
-        {
-          FAR struct note_event_s *nbi = (FAR struct note_event_s *)p;
-          int len = note->nc_length - SIZEOF_NOTE_EVENT(0);
-
-          ret += noteram_dump_header(s, &nbi->nev_cmn, ctx);
-          ret += lib_sprintf(s, "tracing_mark_write: I|%d|%.*s\n",
-                             pid, len, (FAR const char *)nbi->nev_data);
-        }
-        break;
-      case NOTE_DUMP_BINARY:
-        {
-          FAR struct note_event_s *nbi = (FAR struct note_event_s *)p;
-          int len = note->nc_length - SIZEOF_NOTE_EVENT(0);
-          int i;
-
-          ret += noteram_dump_header(s, &nbi->nev_cmn, ctx);
-          ret += lib_sprintf(s, "tracing_mark_write: I|%d|", pid);
-
-          for (i = 0; i < len; i++)
-            {
-              ret += lib_sprintf(s, "%02x ", nbi->nev_data[i]);
-            }
-
-          lib_stream_putc(s, '\n');
-          ret++;
-        }
-        break;
-      case NOTE_DUMP_COUNTER:
-        {
-          FAR struct note_event_s *nbi = (FAR struct note_event_s *)p;
-          FAR struct note_counter_s *counter;
-
-          counter = (FAR struct note_counter_s *)nbi->nev_data;
-          ret += noteram_dump_header(s, &nbi->nev_cmn, ctx);
-          ret += lib_sprintf(s, "tracing_mark_write: C|%d|%s|%ld\n",
-                             pid, counter->name, counter->value);
-        }
-        break;
-      case NOTE_DUMP_THREADTIME:
-        {
-          FAR struct note_event_s *nev = (FAR struct note_event_s *)p;
-          FAR struct note_threadtime_s *nts =
-            (FAR struct note_threadtime_s *)nev->nev_data;
-
-          ret += noteram_dump_header(s, &nev->nev_cmn, ctx);
-          ret += lib_sprintf(s, "tracing_mark_write: I|%d|elapsed:%llu\n",
-                            pid, (unsigned long long)nts->elapsed);
-        }
-        break;
-#endif
-#ifdef CONFIG_SCHED_INSTRUMENTATION_HEAP
-      case NOTE_HEAP_ADD:
-      case NOTE_HEAP_REMOVE:
-      case NOTE_HEAP_ALLOC:
-      case NOTE_HEAP_FREE:
-        {
-          FAR struct note_heap_s *nmm = (FAR struct note_heap_s *)p;
-          FAR const char *name[] =
-            {
-              "add", "remove", "malloc", "free"
-            };
-
-          ret += noteram_dump_header(s, &nmm->nhp_cmn, ctx);
-          ret += lib_sprintf(s, "tracing_mark_write: C|%d|Heap Usage|%zu|%s"
-                             ": heap: 0x%" PRIxPTR
-                             " size: %zu, address: 0x%" PRIxPTR "\n",
-                             pid, nmm->used,
-                             name[note->nc_type - NOTE_HEAP_ADD],
-                             nmm->heap, nmm->size, nmm->mem);
-        }
-        break;
-#endif
-      default:
-        break;
-    }
-
-  /* Return the length of the processed note */
-
-  return ret;
-}
-
-#endif /* NOTERAM_TEXT_DUMP || NOTERAM_CRASH_DUMP */
-
-#ifdef CONFIG_DRIVERS_NOTERAM_CRASH_DUMP
-
-/****************************************************************************
- * Name: noteram_dump
- ****************************************************************************/
-
-static void noteram_dump(FAR struct noteram_driver_s *drv)
-{
-  struct noteram_dump_context_s ctx;
-  struct lib_syslograwstream_s stream;
-  struct note_max_s note;
-  uint32_t read;
-
-  memset(&ctx, 0, sizeof(ctx));
-  read = drv->header->tail;
-  lib_syslograwstream_open(&stream);
-  lib_sprintf(&stream.common, "# tracer:nop\n#\n");
-
-  while (1)
-    {
-      ssize_t ret;
-
-      ret = noteram_get(drv, (FAR uint8_t *)&note, sizeof(note), &read);
-      if (ret <= 0)
-        {
-          break;
-        }
-
-      noteram_dump_one(&note, &stream.common, &ctx);
-    }
-
-  lib_syslograwstream_close(&stream);
-}
-
-/****************************************************************************
- * Name: noteram_crash_dump
- ****************************************************************************/
-
-static int noteram_crash_dump(FAR struct notifier_block *nb,
-                              unsigned long action, FAR void *data)
-{
-  FAR struct noteram_driver_s *drv =
-      container_of(nb, struct noteram_driver_s, nb);
-
-  if (action == PANIC_KERNEL)
-    {
-      noteram_dump(drv);
-    }
-
   return 0;
 }
-
-static void noteram_crash_dump_register(FAR struct noteram_driver_s *drv)
-{
-  drv->nb.notifier_call = noteram_crash_dump;
-  panic_notifier_chain_register(&drv->nb);
-}
-#endif
 
 /****************************************************************************
  * Public Functions
  ****************************************************************************/
-
-/****************************************************************************
- * Name: noteram_register
- *
- * Description:
- *   Register a serial driver at /dev/note/ram that can be used by an
- *   application to read data from the circular note buffer.
- *
- * Input Parameters:
- *   None.
- *
- * Returned Value:
- *   Zero on succress. A negated errno value is returned on a failure.
- *
- ****************************************************************************/
-
-int noteram_register(void)
-{
-#ifdef CONFIG_DRIVERS_NOTERAM_CRASH_DUMP
-  noteram_crash_dump_register(&g_noteram_driver);
-#endif
-  return 0;
-}
 
 /****************************************************************************
  * Name: noteram_initialize
@@ -1805,7 +1250,6 @@ int noteram_register(void)
  *  devname: The name of the Noteram device
  *  bufsize: The size of the circular buffer
  *  overwrite: The overwrite mode
- *  crashdump: If used by the crash dump
  *  regnote: If register the note driver
  *
  * Returned Value:
@@ -1815,7 +1259,7 @@ int noteram_register(void)
 
 FAR struct note_driver_s *
 noteram_initialize(FAR const char *devname, size_t bufsize,
-                   bool overwrite, bool crashdump, bool regnote)
+                   bool overwrite, bool regnote)
 {
   FAR struct note_driver_s *drv;
   FAR void *buffer;
@@ -1828,10 +1272,17 @@ noteram_initialize(FAR const char *devname, size_t bufsize,
     }
 
   drv = noteram_initialize_with_buffer(devname, buffer, bufsize,
-                                       overwrite, crashdump, regnote);
+                                       overwrite, regnote);
   if (drv == NULL)
     {
       kmm_free(buffer);
+    }
+  else
+    {
+      FAR struct noteram_driver_s *noteram_drv;
+
+      noteram_drv = container_of(drv, struct noteram_driver_s, driver);
+      noteram_drv->dynamic = true;
     }
 
   return drv;
@@ -1849,7 +1300,6 @@ noteram_initialize(FAR const char *devname, size_t bufsize,
  *  buffer: The buffer to use by the noteram driver
  *  bufsize: The size of the circular buffer
  *  overwrite: The overwrite mode
- *  crashdump: If used by the crash dump
  *  regnote: If register the note driver
  *
  * Returned Value:
@@ -1860,7 +1310,7 @@ noteram_initialize(FAR const char *devname, size_t bufsize,
 FAR struct note_driver_s *
 noteram_initialize_with_buffer(FAR const char *devname,
                                FAR void *buffer, size_t bufsize,
-                               bool overwrite, bool crashdump, bool regnote)
+                               bool overwrite, bool regnote)
 {
   FAR struct noteram_driver_s *drv;
   size_t len = 0;
@@ -1882,18 +1332,20 @@ noteram_initialize_with_buffer(FAR const char *devname,
       return NULL;
     }
 
+  atomic_set(&drv->count_ref, 1);
+
   if (devname)
     {
       memcpy(drv + 1, devname, len);
     }
 
+#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
   drv->driver.name = (FAR const char *)(drv + 1);
 
-#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
   drv->driver.filter.mode.type_mask =
     CONFIG_SCHED_INSTRUMENTATION_FILTER_DEFAULT_MODE;
 
-#  ifdef CONFIG_SMP
+#  ifndef CONFIG_UP
   drv->driver.filter.mode.cpuset =
     CONFIG_SCHED_INSTRUMENTATION_CPUSET;
 #  endif
@@ -1901,13 +1353,6 @@ noteram_initialize_with_buffer(FAR const char *devname,
 #  ifdef CONFIG_SCHED_INSTRUMENTATION_DUMP
   drv->driver.filter.level.level = CONFIG_DRIVERS_NOTE_DEFAULT_LEVEL;
 #  endif
-#endif
-
-#ifdef CONFIG_DRIVERS_NOTERAM_CRASH_DUMP
-  if (crashdump)
-    {
-      noteram_crash_dump_register(drv);
-    }
 #endif
 
   drv->driver.ops = &g_noteram_ops;
@@ -1968,13 +1413,12 @@ void noteram_deinitialize(struct note_driver_s *drv)
 
   noteram_drv->header->magic = ~NOTERAM_MAGIC;
 
-#ifdef CONFIG_DRIVERS_NOTERAM_CRASH_DUMP
-  panic_notifier_chain_unregister(&noteram_drv->nb);
-#endif
-
   note_driver_unregister(drv);
 
   unregister_driver((char *)(noteram_drv + 1));
 
-  kmm_free(noteram_drv);
+  if (atomic_sub(&noteram_drv->count_ref, 1) == 1)
+    {
+      noteram_free(noteram_drv);
+    }
 }

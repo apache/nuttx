@@ -288,7 +288,7 @@ int irq_monitor_get_wakeup_latency(int irq,
  *
  ****************************************************************************/
 
-void irq_dispatch(int irq, FAR void *context)
+__jumpfunc__ void irq_dispatch(int irq, FAR void *context)
 {
 #ifdef CONFIG_DEBUG_MM
   FAR struct tls_info_s *info = tls_get_info();

@@ -55,28 +55,65 @@
 static_assert(NOTE_BUFFER_SIZE >= sizeof(struct note_event_s),
               "Buffer size too small");
 
-#ifdef CONFIG_SCHED_INSTRUMENTATION_DUMP
-void note_driver_printf_ip(FAR struct note_driver_s *driver, uint8_t tag,
-                           uint8_t level, uintptr_t ip, uint32_t type,
-                           FAR const char *fmt, ...) printf_like(6, 7);
+/* Sometimes perf_getime is not a syscall */
 
-void note_driver_vprintf_ip(FAR struct note_driver_s *driver, uint8_t tag,
-                            uint8_t level, uintptr_t ip, uint32_t type,
-                            FAR const char *fmt,
-                            va_list *va) printf_like(6, 0);
-
-size_t note_driver_event_ip(FAR struct note_driver_s *driver, uint8_t tag,
-                            uint8_t level, uintptr_t ip, uint8_t event,
-                            FAR const void *buf, size_t len);
+#ifdef CONFIG_ARCH_PERF_EVENTS_USER_ACCESS
+#  define NOTE_PERF_GETTIME perf_gettime
+#  define NOTE_PERF_CONVERT(e, t) perf_convert(e, t)
 #else
-#  define note_driver_printf_ip(d,t,l,i,p,f,a)
-#  define note_driver_vprintf_ip(d,t,l,i,p,f,a)
-#  define note_driver_event_ip(d,t,l,i,e,b,n)
+clock_t UP_REALSYM(perf_gettime)(void);
+void UP_REALSYM(perf_convert)(clock_t elapsed, FAR struct timespec *ts);
+#  define NOTE_PERF_GETTIME UP_REALSYM(perf_gettime)
+#  define NOTE_PERF_CONVERT(e, t) UP_REALSYM(perf_convert)(e, t)
 #endif
+
+#ifdef CONFIG_DRIVERS_NOTE_TEXT_DUMP
+
+/* Renumber idle task PIDs
+ *  In NuttX, the lowest CPU numbers are idle tasks.
+ *  In Linux, there is only one idle task of PID 0.
+ */
+
+#define NCPUS CPU_SETSIZE
+
+#ifdef CONFIG_SMP
+#  define get_pid(pid) ((pid) < CONFIG_NCPUS ? 0 : (pid))
+#else
+#  define get_pid(pid) (pid)
+#endif
+
+#define get_task_state(s)                                                    \
+  ((s) == 0 ? 'X' : ((s) <= LAST_READY_TO_RUN_STATE ? 'R' : 'S'))
+
+#if CONFIG_TASK_NAME_SIZE > 0
+#  define TASK_NAME_SIZE (CONFIG_TASK_NAME_SIZE + 1)
+#else
+#  define TASK_NAME_SIZE 16
+#endif
+
+#endif /* CONFIG_DRIVERS_NOTE_TEXT_DUMP */
 
 /****************************************************************************
  * Public Types
  ****************************************************************************/
+
+/* The structure to hold the per-CPU context data of trace dump */
+
+struct note_dump_cpu_context_s
+{
+  int intr_nest;            /* Interrupt nest level */
+  bool pendingswitch;       /* sched_switch pending flag */
+  int current_state;        /* Task state of the current line */
+  pid_t current_pid;        /* Task PID of the current line */
+  pid_t next_pid;           /* Task PID of the next line */
+  uint8_t current_priority; /* Task Priority of the current line */
+  uint8_t next_priority;    /* Task Priority of the next line */
+};
+
+struct note_dump_context_s
+{
+  struct note_dump_cpu_context_s cpu[CPU_SETSIZE];
+};
 
 /****************************************************************************
  * Public Data
@@ -95,7 +132,7 @@ DECLARE_PER_CPU_BMP(struct noterpmsg_driver_s, g_noterpmsg_driver);
 #endif
 
 #ifdef CONFIG_DRIVERS_NOTELOWEROUT
-DECLARE_PER_CPU_BMP(struct notestream_driver_s, g_notestream_lowerout);
+DECLARE_PER_CPU_BMP(struct note_driver_s, g_notelowout);
 #endif
 
 #ifdef CONFIG_DRIVERS_NOTET32FDX
@@ -106,9 +143,50 @@ DECLARE_PER_CPU_BMP(struct notefdx_s, g_notefdx);
 DECLARE_PER_CPU_BMP(struct notesnap_s, g_notesnap);
 #endif
 
+#ifdef CONFIG_DRIVERS_NOTENET
+DECLARE_PER_CPU_BMP(struct notenet_driver_s, g_notenet);
+#endif
+
+#ifdef CONFIG_DRIVERS_NOTESTREAM
+DECLARE_PER_CPU_BMP(struct notestream_s, g_notestream);
+#endif
+
 /****************************************************************************
  * Public Function Prototypes
  ****************************************************************************/
+
+static inline bool note_is_safe(FAR const void *note, size_t len,
+                                bool noswitches)
+{
+  FAR const struct note_common_s *cmn =
+    (FAR const struct note_common_s *)note;
+
+  if (noswitches)
+    {
+      return false;
+    }
+
+  switch (cmn->nc_type)
+    {
+      case NOTE_SUSPEND:
+      case NOTE_RESUME:
+      case NOTE_PREEMPT_LOCK:
+      case NOTE_PREEMPT_UNLOCK:
+      case NOTE_CSECTION_ENTER:
+      case NOTE_CSECTION_LEAVE:
+      case NOTE_SPINLOCK_LOCK:
+      case NOTE_SPINLOCK_LOCKED:
+      case NOTE_SPINLOCK_UNLOCK:
+      case NOTE_SPINLOCK_ABORT:
+      case NOTE_IRQ_ENTER:
+      case NOTE_IRQ_LEAVE:
+      case NOTE_WDOG_ENTER:
+      case NOTE_WDOG_LEAVE:
+        return false;
+      default:
+        return true;
+    }
+}
 
 /****************************************************************************
  * Name: note_common
@@ -130,42 +208,40 @@ DECLARE_PER_CPU_BMP(struct notesnap_s, g_notesnap);
 void note_common(FAR struct tcb_s *tcb, FAR struct note_common_s *note,
                  uint8_t length, uint8_t type);
 
+#ifdef CONFIG_DRIVERS_NOTE_TEXT_DUMP
+
 /****************************************************************************
- * Name: note_get_taskname
+ * Name: note_dump_context_init
  *
  * Description:
- *   Get the task name string of the specified PID
- *
- * Input Parameters:
- *   PID - Task ID
- *   buf - A writable buffer to hold the task name
- *   len - The length of the buffer
- *
- * Returned Value:
- *   Return name if task name can be retrieved, otherwise "<noname>"
+ *   Initialize the per-CPU trace dump context used by note_dump_one().
  *
  ****************************************************************************/
 
-FAR char *note_get_taskname(pid_t pid, FAR char *buf, size_t len);
+void note_dump_context_init(FAR struct note_dump_context_s *ctx);
 
 /****************************************************************************
- * Name: noteram_register
+ * Name: note_dump_one
  *
  * Description:
- *   Register RAM note driver at /dev/note/ram that can be used by an
- *   application to read note data from the circular note buffer.
+ *   Parse a single binary note into human-readable ftrace text and write
+ *   it to the output stream.
  *
  * Input Parameters:
- *   None.
+ *   p   - The binary note to parse
+ *   s   - The output stream
+ *   ctx - The trace dump context (tracks sched_switch state per CPU)
  *
  * Returned Value:
- *   Zero on succress. A negated errno value is returned on a failure.
+ *   The number of bytes written to the stream.
  *
  ****************************************************************************/
 
-#ifdef CONFIG_DRIVERS_NOTERAM
-int noteram_register(void);
-#endif
+int note_dump_one(FAR const struct note_max_s *p,
+                  FAR struct lib_outstream_s *s,
+                  FAR struct note_dump_context_s *ctx);
+
+#endif /* CONFIG_DRIVERS_NOTE_TEXT_DUMP */
 
 /****************************************************************************
  * Name: notesnap_notify_register
@@ -173,14 +249,6 @@ int noteram_register(void);
 
 #ifdef CONFIG_DRIVERS_NOTESNAP_CRASH_DUMP
 void notesnap_notify_register(void);
-#endif
-
-/****************************************************************************
- * Name: notesnap_dump_with_stream
- ****************************************************************************/
-
-#ifdef CONFIG_DRIVERS_NOTESNAP
-void notesnap_dump_with_stream(FAR struct lib_outstream_s *stream);
 #endif
 
 /****************************************************************************

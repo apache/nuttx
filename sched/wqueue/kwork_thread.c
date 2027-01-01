@@ -44,6 +44,7 @@
 #include <nuttx/semaphore.h>
 #include <nuttx/sched.h>
 #include <nuttx/tls.h>
+#include <nuttx/sched_note.h>
 
 #include "sched/sched.h"
 #include "wqueue/wqueue.h"
@@ -248,7 +249,10 @@ static inline_function bool work_dispatch(FAR struct kwork_wqueue_s *wqueue,
        */
 
       DEBUGASSERT(worker != NULL);
+
+      sched_note_wqueue(NOTE_WQUEUE_ENTER, (FAR void *)worker, arg);
       CALL_WORKER(worker, arg);
+      sched_note_wqueue(NOTE_WQUEUE_LEAVE, (FAR void *)worker, arg);
       flags = wqueue_lock(wqueue, true);
 
       /* Back to the callback that called work_queue_dispatch(), if any,
@@ -328,7 +332,7 @@ static void work_loop(FAR struct kwork_wqueue_s *wqueue,
  *
  ****************************************************************************/
 
-static int work_thread(int argc, FAR char *argv[])
+__jumpfunc__ static int work_thread(int argc, FAR char *argv[])
 {
   FAR struct kwork_wqueue_s *wqueue;
   FAR struct kworker_s      *kworker;
@@ -465,7 +469,7 @@ errout_with_threads:
  *
  ****************************************************************************/
 
-void work_queue_dispatch(FAR struct kwork_wqueue_s *wqueue)
+__jumpfunc__ void work_queue_dispatch(FAR struct kwork_wqueue_s *wqueue)
 {
   FAR struct kworker_s *kworker = wq_get_worker(wqueue);
   pid_t pid = nxsched_gettid();

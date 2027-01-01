@@ -29,8 +29,16 @@ ifeq ($(CONFIG_DRIVERS_NOTE),y)
   NOTE_CSRCS += note_initialize.c
 endif
 
-ifneq ($(CONFIG_DRIVERS_NOTEFILE)$(CONFIG_DRIVERS_NOTELOWEROUT),)
+ifeq ($(CONFIG_DRIVERS_NOTESTREAM),y)
   NOTE_CSRCS += notestream_driver.c
+endif
+
+ifeq ($(CONFIG_DRIVERS_NOTELOWEROUT),y)
+  NOTE_CSRCS += notelowout_driver.c
+endif
+
+ifeq ($(CONFIG_DRIVERS_NOTEBUF),y)
+  NOTE_CSRCS += notebuf_driver.c
 endif
 
 ifeq ($(CONFIG_DRIVERS_NOTERAM),y)
@@ -66,6 +74,14 @@ CSRCS += $(NOTE_CSRCS)
 
 ifneq ($(CONFIG_DRIVERS_NOTERAM_SECTION),"")
   CFLAGS += ${DEFINE_PREFIX}DRIVERS_NOTERAM_SECTION
+endif
+
+ifneq ($(CONFIG_DRIVERS_NOTEBUF_SECTION),"")
+  CFLAGS += ${DEFINE_PREFIX}DRIVERS_NOTEBUF_SECTION
+endif
+
+ifeq ($(CONFIG_DRIVERS_NOTENET),y)
+  CSRCS += notenet_driver.c
 endif
 
 # Disable instrumentation for note driver to avoid infinite recursion.
