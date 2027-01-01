@@ -279,6 +279,15 @@ static int noteram_deinitialize_by_name(FAR const char *name)
   struct file filep;
   int ret;
 
+  /* Only the nodes of the RAM note driver under /dev/note can go, the
+   * directory also holds the nodes of the other note drivers.
+   */
+
+  if (strchr(name, '/') != NULL)
+    {
+      return -EINVAL;
+    }
+
   snprintf(devpath, sizeof(devpath), "/dev/note/%s", name);
   ret = file_open(&filep, devpath, O_RDONLY);
   if (ret < 0)
@@ -288,6 +297,11 @@ static int noteram_deinitialize_by_name(FAR const char *name)
 
   drv = (FAR struct noteram_driver_s *)filep.f_inode->i_private;
   file_close(&filep);
+  if (drv == NULL || drv->driver.ops != &g_noteram_ops)
+    {
+      return -EINVAL;
+    }
+
   noteram_deinitialize(&drv->driver);
   return OK;
 }
