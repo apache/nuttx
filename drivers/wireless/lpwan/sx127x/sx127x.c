@@ -28,6 +28,7 @@
 #include <assert.h>
 #include <inttypes.h>
 #include <stdlib.h>
+#include <sys/param.h>
 #include <string.h>
 #include <errno.h>
 #include <stdio.h>
@@ -52,7 +53,7 @@
  *   - Channel Activity Detection (CAD) for LORA
  *   - frequency hopping for LORA and FSK/OOK
  *   - modulation shaping for FSK/OOK
- *   - support for long payload for FSK/OOK (len > FIFO size)
+ *   - transmit long payloads for FSK/OOK (len > FIFO size)
  *   - address filtering for FSK/OOK
  */
 
@@ -140,6 +141,7 @@
 /* FSK/OOK RX/TX FIFO size (two separate FIFOs) */
 
 #define SX127X_FOM_FIFO_LEN           (64)
+#define SX127X_FOM_RXTHRESH           (SX127X_FOM_FIFO_LEN / 2)
 
 /* LORA RX/TX FIFO size (one FIFO) */
 
@@ -173,8 +175,9 @@
 
 #ifdef CONFIG_LPWAN_SX127X_FSKOOK
 #  warning OOK support is not complete, RX+TX does not work yet!
-#  if CONFIG_LPWAN_SX127X_RXFIFO_DATA_LEN > SX127X_FOM_FIFO_LEN
-#    warning RX data length limited by chip RX FIFO size (FSK/OOK = 64, LORA = 256)
+#  if !defined(CONFIG_LPWAN_SX127X_DIO1) && \
+      CONFIG_LPWAN_SX127X_RXFIFO_DATA_LEN > SX127X_FOM_FIFO_LEN
+#    warning FSK receive beyond one FIFO requires DIO1
 #  endif
 #endif
 
@@ -261,6 +264,10 @@ struct sx127x_fskook_s
   bool     fixlen;              /* Fix length */
   bool     addr_fltr;           /* TODO: Address filtering */
   bool     seqon;               /* Sequencer enabled */
+#ifdef CONFIG_LPWAN_SX127X_RXSUPPORT
+  struct sx127x_read_hdr_s packet;
+  uint16_t received;            /* Payload bytes drained before DIO0 */
+#endif
 };
 #endif
 
@@ -899,6 +906,7 @@ static ssize_t sx127x_read(FAR struct file *filep, FAR char *buffer,
 
   if (ret < 0)
     {
+      nxmutex_unlock(&dev->dev_lock);
       return ret;
     }
 
@@ -1310,8 +1318,13 @@ static void sx127x_rx_watchdog(FAR void *arg)
   FAR struct sx127x_dev_s *dev = (FAR struct sx127x_dev_s *)arg;
   clock_t now = clock_systime_ticks();
 
-  if (dev->opmode == SX127X_OPMODE_RX &&
-      (now - dev->last_rx_tick) > MSEC2TICK(dev->rx_timeout))
+  if (dev->opmode != SX127X_OPMODE_RX ||
+      dev->modulation == SX127X_MODULATION_LORA)
+    {
+      return;
+    }
+
+  if ((now - dev->last_rx_tick) >= MSEC2TICK(dev->rx_timeout))
     {
       wlerr("RX stall detected, restarting RX\n");
 
@@ -1409,10 +1422,6 @@ static int sx127x_lora_isr0_process(FAR struct sx127x_dev_s *dev)
 
                       poll_notify(&dev->pfd, 1, POLLIN);
                     }
-
-                  /* Wake-up any thread waiting in recv */
-
-                  nxsem_post(&dev->rx_sem);
                 }
             }
           else
@@ -1476,7 +1485,7 @@ static int sx127x_lora_isr0_process(FAR struct sx127x_dev_s *dev)
  * Name: sx127x_fskook_isr0_process
  *
  * Description:
- *   Handle DIO0 interrupt for FSK/OOK radio
+ *   Handle packet and FIFO interrupts for FSK/OOK radio
  *
  ****************************************************************************/
 
@@ -1486,115 +1495,44 @@ static int sx127x_fskook_isr0_process(FAR struct sx127x_dev_s *dev)
   DEBUGASSERT(dev->modulation == SX127X_MODULATION_FSK ||
               dev->modulation == SX127X_MODULATION_OOK);
 
-#ifdef CONFIG_LPWAN_SX127X_RXSUPPORT
-  bool    data_valid = true;
-#endif
-  uint8_t irq1       = 0;
-  uint8_t irq2       = 0;
-  int     ret        = OK;
-
-  /* Get IRQ1 and IRQ2 */
-
-  sx127x_lock(dev->spi);
-  irq1 = sx127x_readregbyte(dev, SX127X_FOM_IRQ1);
-  irq2 = sx127x_readregbyte(dev, SX127X_FOM_IRQ2);
-  sx127x_unlock(dev->spi);
-
-  wlinfo("ISR0: IRQ1 = 0x%02x, IRQ2 = 0x%02x\n", irq1, irq2);
+  int ret = OK;
 
   switch (dev->opmode)
     {
 #ifdef CONFIG_LPWAN_SX127X_TXSUPPORT
-      /* TX DONE */
-
       case SX127X_OPMODE_TX:
         {
-          /* Release TX sem */
+          uint8_t irq2;
 
-          nxsem_post(&dev->tx_sem);
-          break;
-        }
-#endif /* CONFIG_LPWAN_SX127X_TXSUPPORT */
+          sx127x_lock(dev->spi);
+          irq2 = sx127x_readregbyte(dev, SX127X_FOM_IRQ2);
+          sx127x_unlock(dev->spi);
 
-#ifdef CONFIG_LPWAN_SX127X_RXSUPPORT
-      /* RX DONE */
-
-      case SX127X_OPMODE_RX:
-        {
-          /* RX data valid ? */
-
-          if (dev->crcon == true && (irq2 & SX127X_FOM_IRQ2_CRCOK) == 0)
+          if ((irq2 & SX127X_FOM_IRQ2_PCKSENT) != 0)
             {
-              data_valid = false;
+              nxsem_post(&dev->tx_sem);
             }
 
-          if (data_valid == true)
-            {
-              /* RX data valid */
-
-              ret = sx127x_fskook_rxhandle(dev);
-              if (ret > 0)
-                {
-                  /* Should we take care of RX timeout? */
-
-#if CONFIG_LPWAN_SX127X_RX_TIMEOUT > 0
-                  if (dev->rx_timeout > 0)
-                    {
-                      /* Keep a track of last RX time to detect timeout */
-
-                      dev->last_rx_tick = clock_systime_ticks();
-
-                      /* Prepare the work queue to take care of RX timeout */
-
-                      work_queue(LPWORK, &dev->rx_watchdog,
-                                 sx127x_rx_watchdog, dev,
-                                 MSEC2TICK(dev->rx_timeout));
-                    }
+          break;
+        }
 #endif
 
-                  if (dev->pfd)
-                    {
-                      /* Data available for input */
-
-                      poll_notify(&dev->pfd, 1, POLLIN);
-                    }
-
-                  /* Wake-up any thread waiting in recv */
-
-                  nxsem_post(&dev->rx_sem);
-                }
-            }
-          else
+#ifdef CONFIG_LPWAN_SX127X_RXSUPPORT
+      case SX127X_OPMODE_RX:
+        {
+          ret = sx127x_fskook_rxhandle(dev);
+          if (ret > 0 && dev->pfd)
             {
-              /* RX Data invalid */
-
-              wlinfo("Invalid FSK/OOK RX data!\n");
+              poll_notify(&dev->pfd, 1, POLLIN);
             }
-
-          /* TODO: restart RX if continuous mode */
 
           break;
         }
-#endif /* CONFIG_LPWAN_SX127X_RXSUPPORT */
+#endif
 
       default:
-        {
-          wlwarn("WARNING: Interrupt not processed\n");
-          ret = -EINVAL;
-          break;
-        }
+        break;
     }
-
-  /* REVISIT: clear interrupts */
-
-  irq1 = (SX127X_FOM_IRQ1_RSSI | SX127X_FOM_IRQ1_PREAMBE |
-          SX127X_FOM_IRQ1_SYNCADDRMATCH);
-  irq2 = SX127X_FOM_IRQ2_FIFOOVR;
-
-  sx127x_lock(dev->spi);
-  sx127x_writeregbyte(dev, SX127X_FOM_IRQ1, irq1);
-  sx127x_writeregbyte(dev, SX127X_FOM_IRQ2, irq2);
-  sx127x_unlock(dev->spi);
 
   return ret;
 }
@@ -1641,10 +1579,32 @@ static int sx127x_irq0handler(int irq, FAR void *context, FAR void *arg)
 
   DEBUGASSERT(dev != NULL);
 
-  DEBUGASSERT(work_available(&dev->irq0_work));
+  if (!work_available(&dev->irq0_work))
+    {
+      return OK;
+    }
 
   return work_queue(HPWORK, &dev->irq0_work, sx127x_isr0_process, arg, 0);
 }
+
+#ifdef CONFIG_LPWAN_SX127X_DIO1
+/****************************************************************************
+ * Name: sx127x_irq1handler
+ ****************************************************************************/
+
+static int sx127x_irq1handler(int irq, FAR void *context, FAR void *arg)
+{
+  FAR struct sx127x_dev_s *dev = arg;
+
+  if (dev->opmode != SX127X_OPMODE_RX ||
+      dev->modulation == SX127X_MODULATION_LORA)
+    {
+      return OK;
+    }
+
+  return sx127x_irq0handler(irq, context, arg);
+}
+#endif
 
 #ifdef CONFIG_LPWAN_SX127X_RXSUPPORT
 
@@ -1662,70 +1622,99 @@ static size_t sx127x_fskook_rxhandle(FAR struct sx127x_dev_s *dev)
   DEBUGASSERT(dev->modulation == SX127X_MODULATION_FSK ||
               dev->modulation == SX127X_MODULATION_OOK);
 
-  struct sx127x_read_hdr_s rxdata;
-  uint8_t datalen = 0;
-  size_t len      = 0;
-
-  /* Lock SPI */
+  FAR struct sx127x_fskook_s *fsk = &dev->fskook;
+  FAR struct sx127x_read_hdr_s *pkt = &fsk->packet;
+  size_t len = 0;
+  size_t count;
+  uint8_t irq2;
+  bool ready;
 
   sx127x_lock(dev->spi);
 
-  /* Get data from chip fifo */
+  /* DIO0 and DIO1 can arrive together.  Sample the flags after taking
+   * the lock, and drain until the level interrupt deasserts.
+   */
 
-  if (dev->fskook.fixlen == true)
+  while (dev->opmode == SX127X_OPMODE_RX)
     {
-      /* Fixed packet length hardcoded */
+      irq2 = sx127x_readregbyte(dev, SX127X_FOM_IRQ2);
+      ready = (irq2 & SX127X_FOM_IRQ2_PAYLOADRDY) != 0;
 
-      datalen = SX127X_RX_FIXLEN_DEFAULT;
+      /* FifoLevel is unreliable once the FIFO fills completely. */
+
+      if ((irq2 & SX127X_FOM_IRQ2_FIFOOVR) != 0 ||
+          (!ready && (irq2 & SX127X_FOM_IRQ2_FIFOFULL) != 0) ||
+          (ready && dev->crcon && (irq2 & SX127X_FOM_IRQ2_CRCOK) == 0))
+        {
+          goto discard;
+        }
+
+      if (!ready && (irq2 & SX127X_FOM_IRQ2_FIFOLVL) == 0)
+        {
+          break;
+        }
+
+      if (fsk->received == 0)
+        {
+          pkt->datalen = fsk->fixlen ? SX127X_RX_FIXLEN_DEFAULT :
+                         sx127x_readregbyte(dev, SX127X_CMN_FIFO);
+          if (pkt->datalen > SX127X_READ_DATA_MAX)
+            {
+              goto discard;
+            }
+        }
+
+      count = pkt->datalen - fsk->received;
+      if (!ready)
+        {
+          /* Leave at least one byte in the FIFO until PayloadReady. */
+
+          if (count < SX127X_FOM_RXTHRESH)
+            {
+              goto discard;
+            }
+
+          count = SX127X_FOM_RXTHRESH - 1;
+        }
+      else if (count > SX127X_FOM_FIFO_LEN)
+        {
+          goto discard;
+        }
+
+      if (count > 0)
+        {
+          sx127x_readreg(dev, SX127X_CMN_FIFO,
+                         pkt->data + fsk->received, count);
+          fsk->received += count;
+        }
+
+#if CONFIG_LPWAN_SX127X_RX_TIMEOUT > 0
+      dev->last_rx_tick = clock_systime_ticks();
+      work_queue(LPWORK, &dev->rx_watchdog, sx127x_rx_watchdog,
+                 dev, MSEC2TICK(dev->rx_timeout));
+#endif
+
+      if (ready)
+        {
+          pkt->rssi = SX127X_FOM_RSSIVAL_GET(
+            sx127x_readregbyte(dev, SX127X_FOM_RSSIVAL));
+          len = pkt->datalen + SX127X_READ_DATA_HEADER_LEN;
+          sx127x_rxfifo_put(dev, (FAR uint8_t *)pkt, len);
+          fsk->received = 0;
+          break;
+        }
     }
-  else
-    {
-      /* First byte is payload length */
-
-      datalen = sx127x_readregbyte(dev, SX127X_CMN_FIFO);
-    }
-
-  /* Ignore packets with unsupported data length */
-
-  if (datalen > SX127X_READ_DATA_MAX)
-    {
-      wlerr("Unsupported data length! %d > %d\n",
-            datalen, SX127X_READ_DATA_MAX);
-      sx127x_unlock(dev->spi);
-      return 0;
-    }
-
-  /* Read payload and store */
-
-  sx127x_readreg(dev, SX127X_CMN_FIFO, rxdata.data, datalen);
-
-  /* Unlock SPI */
 
   sx127x_unlock(dev->spi);
-
-  /* No RX SNR data for FSK/OOK */
-
-  rxdata.snr = 0;
-
-  /* Store last RSSI */
-
-  rxdata.rssi = sx127x_fskook_rssi_get(dev);
-
-  /* Store packet length */
-
-  rxdata.datalen = datalen;
-
-  /* Total length */
-
-  len = datalen + SX127X_READ_DATA_HEADER_LEN;
-
-  /* Put data on local fifo */
-
-  sx127x_rxfifo_put(dev, (FAR uint8_t *)&rxdata, len);
-
-  /* Return total length */
-
   return len;
+
+discard:
+  fsk->received = 0;
+  sx127x_writeregbyte(dev, SX127X_FOM_IRQ2, SX127X_FOM_IRQ2_FIFOOVR);
+  sx127x_modregbyte(dev, SX127X_FOM_RXCFG,
+                    SX127X_FOM_RXCFG_RESRXWITHOUTPLL, 0);
+  sx127x_unlock(dev->spi);
+  return 0;
 }
 #endif /* CONFIG_LPWAN_SX127X_FSKOOK */
 
@@ -1821,7 +1810,7 @@ static ssize_t sx127x_rxfifo_get(FAR struct sx127x_dev_s *dev,
   FAR struct sx127x_read_hdr_s *pkt = NULL;
   size_t i      = 0;
   size_t pktlen = 0;
-  size_t ret    = 0;
+  ssize_t ret   = 0;
 
   ret = nxmutex_lock(&dev->rx_buffer_lock);
   if (ret < 0)
@@ -1845,6 +1834,13 @@ static ssize_t sx127x_rxfifo_get(FAR struct sx127x_dev_s *dev,
   /* Packet length is data length + header length */
 
   pktlen = pkt->datalen + SX127X_READ_DATA_HEADER_LEN;
+
+  if (pktlen > buflen)
+    {
+      nxsem_post(&dev->rx_sem);
+      ret = -EMSGSIZE;
+      goto no_data;
+    }
 
   /* Get packet from FIFO */
 
@@ -1884,16 +1880,19 @@ static void sx127x_rxfifo_put(FAR struct sx127x_dev_s *dev,
       return;
     }
 
-  dev->rx_fifo_len++;
-  if (dev->rx_fifo_len > CONFIG_LPWAN_SX127X_RXFIFO_LEN)
+  if (dev->rx_fifo_len == CONFIG_LPWAN_SX127X_RXFIFO_LEN)
     {
-      dev->rx_fifo_len = CONFIG_LPWAN_SX127X_RXFIFO_LEN;
       dev->nxt_read = (dev->nxt_read + 1) % CONFIG_LPWAN_SX127X_RXFIFO_LEN;
+    }
+  else
+    {
+      dev->rx_fifo_len++;
+      nxsem_post(&dev->rx_sem);
     }
 
   /* Put packet on fifo */
 
-  for (i = 0; i < (buflen + 1) && i < SX127X_RXFIFO_ITEM_SIZE; i += 1)
+  for (i = 0; i < buflen && i < SX127X_RXFIFO_ITEM_SIZE; i += 1)
     {
       dev->rx_buffer[i + dev->nxt_write * SX127X_RXFIFO_ITEM_SIZE] =
         buffer[i];
@@ -2150,6 +2149,11 @@ static int sx127x_fskook_opmode_init(FAR struct sx127x_dev_s *dev,
 
   sx127x_lock(dev->spi);
 
+#if defined(CONFIG_LPWAN_SX127X_FSKOOK) && \
+    defined(CONFIG_LPWAN_SX127X_RXSUPPORT)
+  dev->fskook.received = 0;
+#endif
+
   /* Get mode specific configuration */
 
   switch (opmode)
@@ -2181,6 +2185,19 @@ static int sx127x_fskook_opmode_init(FAR struct sx127x_dev_s *dev,
           /* Remap DIO0 to RXTX DONE */
 
           dio0map = SX127X_FOM_DIOMAP1_DIO0_RXTX;
+
+#ifdef CONFIG_LPWAN_SX127X_DIO1
+          /* DIO1 mapping 00 signals FIFO level above the threshold. */
+
+          sx127x_modregbyte(dev, SX127X_CMN_DIOMAP1, 0,
+                            SX127X_CMN_DIOMAP1_DIO1_MASK);
+          sx127x_writeregbyte(dev, SX127X_FOM_FIFOTHR,
+                              SX127X_FOM_RXTHRESH);
+          sx127x_writeregbyte(dev, SX127X_FOM_PAYLOADLEN,
+                              MIN(SX127X_READ_DATA_MAX, UINT8_MAX));
+          sx127x_writeregbyte(dev, SX127X_FOM_IRQ2,
+                              SX127X_FOM_IRQ2_FIFOOVR);
+#endif
 
           /* REVISIT: Configure RXCFG register:
            * - AGC auto ON
@@ -2628,6 +2645,11 @@ static void sx127x_fskook_init(FAR struct sx127x_dev_s *dev)
   setbits |= dev->fskook.fixlen == true ?  0 : SX127X_FOM_PKTCFG1_PCKFORMAT;
   setbits |= dev->crcon == true ? SX127X_FOM_PKTCFG1_CRCON : 0;
   clrbits  = SX127X_FOM_PKTCFG1_PCKFORMAT | SX127X_FOM_PKTCFG1_CRCON;
+#ifdef CONFIG_LPWAN_SX127X_DIO1
+  /* Signal bad CRCs too, so a partially drained packet is discarded. */
+
+  setbits |= SX127X_FOM_PKTCFG1_CRCAUTOCLROFF;
+#endif
 
   /* Write packet mode settings 1 */
 
@@ -3665,6 +3687,15 @@ static int sx127x_modulation_set(FAR struct sx127x_dev_s *dev,
 
   sx127x_opmode_set(dev, SX127X_OPMODE_SLEEP);
 
+#ifdef CONFIG_LPWAN_SX127X_DIO1
+  /* Finish pending FSK events before switching the DIO0 callback. */
+
+  work_cancel_sync(HPWORK, &dev->irq0_work);
+#  if CONFIG_LPWAN_SX127X_RX_TIMEOUT > 0
+  work_cancel_sync(LPWORK, &dev->rx_watchdog);
+#  endif
+#endif
+
   /* Change modulation */
 
   switch (modulation)
@@ -4301,17 +4332,11 @@ static int sx127x_deinit(FAR struct sx127x_dev_s *dev)
 {
   wlinfo("Deinit sx127x dev\n");
 
-#ifdef CONFIG_LPWAN_SX127X_RXSUPPORT
-  /* Cancel any running watchdog */
-
-#  if CONFIG_LPWAN_SX127X_RX_TIMEOUT > 0
-  work_cancel(LPWORK, &dev->rx_watchdog);
-#  endif
-#endif
-
-  /* Enter SLEEP mode */
-
   sx127x_opmode_set(dev, SX127X_OPMODE_SLEEP);
+  work_cancel_sync(HPWORK, &dev->irq0_work);
+#if CONFIG_LPWAN_SX127X_RX_TIMEOUT > 0
+  work_cancel_sync(LPWORK, &dev->rx_watchdog);
+#endif
 
   /* Reset radio */
 
@@ -4656,6 +4681,10 @@ static int sx127x_unregister(FAR struct sx127x_dev_s *dev)
   /* Release IRQ */
 
   sx127x_attachirq0(dev, NULL, NULL);
+#ifdef CONFIG_LPWAN_SX127X_DIO1
+  sx127x_attachirq1(dev, NULL, NULL);
+#endif
+  work_cancel_sync(HPWORK, &dev->irq0_work);
 
   /* Destroy mutex & semaphores */
 
@@ -4665,7 +4694,7 @@ static int sx127x_unregister(FAR struct sx127x_dev_s *dev)
 #endif
 #ifdef CONFIG_LPWAN_SX127X_RXSUPPORT
 #  if CONFIG_LPWAN_SX127X_RX_TIMEOUT > 0
-  work_cancel(LPWORK, &dev->rx_watchdog);
+  work_cancel_sync(LPWORK, &dev->rx_watchdog);
 #  endif
   nxsem_destroy(&dev->rx_sem);
   nxmutex_destroy(&dev->rx_buffer_lock);
@@ -4699,6 +4728,12 @@ int sx127x_register(FAR struct spi_dev_s *spi,
   DEBUGASSERT(lower->opmode_change != NULL);
   DEBUGASSERT(lower->freq_select != NULL);
   DEBUGASSERT(lower->pa_select != NULL);
+#ifdef CONFIG_LPWAN_SX127X_DIO1
+  if (lower->irq1attach == NULL)
+    {
+      return -EINVAL;
+    }
+#endif
 
   /* Only one sx127x device supported for now */
 
@@ -4747,9 +4782,19 @@ int sx127x_register(FAR struct spi_dev_s *spi,
 
   /* Attach irq0 - TXDONE/RXDONE/CADDONE */
 
-  sx127x_attachirq0(dev, sx127x_irq0handler, dev);
+  ret = sx127x_attachirq0(dev, sx127x_irq0handler, dev);
+#ifdef CONFIG_LPWAN_SX127X_DIO1
+  if (ret >= 0)
+    {
+      ret = sx127x_attachirq1(dev, sx127x_irq1handler, dev);
+    }
+#endif
 
-  /* TODO: support for irq1-5 */
+  if (ret < 0)
+    {
+      sx127x_unregister(dev);
+      return ret;
+    }
 
   wlinfo("Registering " SX127X_DEV_NAME "\n");
 

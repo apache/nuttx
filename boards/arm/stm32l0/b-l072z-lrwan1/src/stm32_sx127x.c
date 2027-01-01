@@ -61,6 +61,9 @@ static int sx127x_opmode_change(int opmode);
 static int sx127x_freq_select(uint32_t freq);
 static int sx127x_pa_select(bool enable);
 static int sx127x_irq0_attach(xcpt_t isr, void *arg);
+#ifdef CONFIG_LPWAN_SX127X_DIO1
+static int sx127x_irq1_attach(xcpt_t isr, void *arg);
+#endif
 
 /****************************************************************************
  * Private Data
@@ -69,6 +72,9 @@ static int sx127x_irq0_attach(xcpt_t isr, void *arg);
 struct sx127x_lower_s lower =
 {
   .irq0attach    = sx127x_irq0_attach,
+#ifdef CONFIG_LPWAN_SX127X_DIO1
+  .irq1attach    = sx127x_irq1_attach,
+#endif
   .reset         = sx127x_chip_reset,
   .opmode_change = sx127x_opmode_change,
   .freq_select   = sx127x_freq_select,
@@ -92,9 +98,19 @@ static int sx127x_irq0_attach(xcpt_t isr, void *arg)
 
   /* IRQ on rising edge */
 
-  stm32_gpiosetevent(GPIO_SX127X_DIO0, true, false, false, isr, arg);
-  return OK;
+  return stm32_gpiosetevent(GPIO_SX127X_DIO0, true, false, false, isr, arg);
 }
+
+#ifdef CONFIG_LPWAN_SX127X_DIO1
+/****************************************************************************
+ * Name: sx127x_irq1_attach
+ ****************************************************************************/
+
+static int sx127x_irq1_attach(xcpt_t isr, void *arg)
+{
+  return stm32_gpiosetevent(GPIO_SX127X_DIO1, true, false, false, isr, arg);
+}
+#endif
 
 /****************************************************************************
  * Name: sx127x_chip_reset
@@ -259,6 +275,9 @@ int stm32_lpwaninitialize(void)
   /* Setup DIO0 */
 
   stm32_configgpio(GPIO_SX127X_DIO0);
+#ifdef CONFIG_LPWAN_SX127X_DIO1
+  stm32_configgpio(GPIO_SX127X_DIO1);
+#endif
 
   /* Init SPI bus */
 

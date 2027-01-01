@@ -84,6 +84,7 @@
  * RESET - PC0 (active low)
  * CS    - PA15
  * DIO0  - PB4
+ * DIO1  - PB1
  */
 
 #define GPIO_SX127X_RESET (GPIO_PORTC | GPIO_PIN0)
@@ -91,6 +92,8 @@
                            GPIO_OUTPUT_SET | GPIO_PORTA | GPIO_PIN15)
 #define GPIO_SX127X_DIO0  (GPIO_INPUT | GPIO_FLOAT | GPIO_EXTI |  \
                            GPIO_PORTB | GPIO_PIN4)
+#define GPIO_SX127X_DIO1  (GPIO_INPUT | GPIO_FLOAT | GPIO_EXTI | \
+                           GPIO_PORTB | GPIO_PIN1)
 
 /* CMWX1ZZABZ-091 module antenna switch
  * CRF1 - RX RFI HF - PA1

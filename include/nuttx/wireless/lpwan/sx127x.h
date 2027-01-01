@@ -244,7 +244,7 @@ struct sx127x_lower_s
   CODE int (*irq0attach)(xcpt_t handler, FAR void *arg);
 
 #ifdef CONFIG_LPWAN_SX127X_DIO1
-  /* Not supported: Attach DIO1 interrupt */
+  /* Attach DIO1 rising edge for the FSK FIFO level */
 
   CODE int (*irq1attach)(xcpt_t handler, FAR void *arg);
 #endif
