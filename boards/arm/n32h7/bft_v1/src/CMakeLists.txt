@@ -1,5 +1,5 @@
 # ##############################################################################
-# boards/arm/n32h7/n32h762iil7/src/CMakeLists.txt
+# boards/arm/n32h7/bft_v1/src/CMakeLists.txt
 #
 # SPDX-License-Identifier: Apache-2.0
 #
