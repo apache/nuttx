@@ -29,6 +29,7 @@
 #include <nuttx/config.h>
 
 #include <sys/types.h>
+#include <sys/param.h>
 #include <inttypes.h>
 #include <stdlib.h>
 #include <string.h>
@@ -184,6 +185,13 @@ static int16_t romfs_devcacheread(FAR struct romfs_mountpt_s *rm,
       return -EIO;
     }
 
+#ifdef CONFIG_FS_ROMFS_CHECKSUM
+  if ((offset & ROMFS_MAXPADDING) != 0)
+    {
+      return -EIO;
+    }
+#endif
+
   /* rm->rm_cachesector holds the current sector that is buffer in or
    * referenced by rm->rm_buffer. If the requested sector is the same as this
    * this then we do nothing.
@@ -223,6 +231,64 @@ static int16_t romfs_devcacheread(FAR struct romfs_mountpt_s *rm,
   return offset & SEC_NDXMASK(rm);
 }
 
+#ifdef CONFIG_FS_ROMFS_CHECKSUM
+/****************************************************************************
+ * Name: romfs_verifyheader
+ *
+ * Description:
+ *   Sum big-endian words including the stored checksum.  File headers end
+ *   after the padded name.  The volume checksum covers up to 512 bytes.
+ *
+ ****************************************************************************/
+
+static int romfs_verifyheader(FAR struct romfs_mountpt_s *rm,
+                              uint32_t offset, FAR uint32_t *root)
+{
+  uint32_t sum = 0;
+  uint32_t pos = offset;
+  uint32_t end = rm->rm_volsize;
+  int16_t ndx;
+  int i;
+
+  if (root != NULL)
+    {
+      end = MIN(end, 512);
+      *root = 0;
+    }
+
+  while (pos < end)
+    {
+      ndx = romfs_devcacheread(rm, pos);
+      if (ndx < 0)
+        {
+          return ndx;
+        }
+
+      for (i = 0; i < ROMFS_ALIGNMENT; i += sizeof(uint32_t))
+        {
+          sum += romfs_devread32(rm, ndx + i);
+        }
+
+      pos += ROMFS_ALIGNMENT;
+      if (pos - offset > ROMFS_ALIGNMENT &&
+          memchr(&rm->rm_buffer[ndx], '\0', ROMFS_ALIGNMENT) != NULL)
+        {
+          if (root == NULL)
+            {
+              return sum == 0 ? 0 : -EIO;
+            }
+
+          if (*root == 0)
+            {
+              *root = pos;
+            }
+        }
+    }
+
+  return root != NULL && *root != 0 && sum == 0 ? 0 : -EIO;
+}
+#endif
+
 /****************************************************************************
  * Name: romfs_followhardlinks
  *
@@ -250,6 +316,14 @@ static int romfs_followhardlinks(FAR struct romfs_mountpt_s *rm,
 
   for (i = 0; i < ROMF_MAX_LINKS; i++)
     {
+#ifdef CONFIG_FS_ROMFS_CHECKSUM
+      ndx = romfs_verifyheader(rm, offset, NULL);
+      if (ndx < 0)
+        {
+          return ndx;
+        }
+#endif
+
       /* Read the sector containing the offset into memory */
 
       ndx = romfs_devcacheread(rm, offset);
@@ -390,10 +464,8 @@ static inline int romfs_searchdir(FAR struct romfs_mountpt_s *rm,
        */
 
       ret = romfs_checkentry(rm, offset, entryname, entrylen, nodeinfo);
-      if (ret >= 0)
+      if (ret != -ENOENT)
         {
-          /* Its a match! Return success */
-
           return ret;
         }
 
@@ -500,7 +572,6 @@ static int romfs_cachenode(FAR struct romfs_mountpt_s *rm,
                                 childname, child);
           if (ret < 0)
             {
-              nodeinfo->rn_count--;
               return ret;
             }
         }
@@ -754,8 +825,19 @@ int romfs_hwconfigure(FAR struct romfs_mountpt_s *rm)
 
 int romfs_fsconfigure(FAR struct romfs_mountpt_s *rm)
 {
+#ifndef CONFIG_FS_ROMFS_CHECKSUM
   FAR const char *name;
-  int16_t         ndx;
+#endif
+  uint32_t root;
+  int16_t ndx;
+
+#ifdef CONFIG_FS_ROMFS_CHECKSUM
+  if (rm->rm_hwsectorsize < ROMFS_ALIGNMENT ||
+      (rm->rm_hwsectorsize & SEC_NDXMASK(rm)) != 0)
+    {
+      return -EINVAL;
+    }
+#endif
 
   /* Then get information about the ROMFS filesystem on the devices managed
    * by this block driver. Read sector zero which contains the volume header.
@@ -776,22 +858,35 @@ int romfs_fsconfigure(FAR struct romfs_mountpt_s *rm)
 
   /* Then extract the values we need from the header and return success */
 
-  rm->rm_volsize    = romfs_devread32(rm, ROMFS_VHDR_SIZE);
+  rm->rm_volsize = romfs_devread32(rm, ROMFS_VHDR_SIZE);
 
-  /* The root directory entry begins right after the header */
+#ifdef CONFIG_FS_ROMFS_CHECKSUM
+  if (rm->rm_volsize < 2 * ROMFS_ALIGNMENT ||
+      (rm->rm_volsize & ROMFS_MAXPADDING) != 0 ||
+      SEC_NSECTORS(rm, rm->rm_volsize - 1) >= rm->rm_hwnsectors)
+    {
+      return -EIO;
+    }
 
-  name              = (FAR const char *)&rm->rm_buffer[ROMFS_VHDR_VOLNAME];
+  ndx = romfs_verifyheader(rm, 0, &root);
+  if (ndx < 0)
+    {
+      return ndx;
+    }
+#else
+  name = (FAR const char *)&rm->rm_buffer[ROMFS_VHDR_VOLNAME];
+  root = ROMFS_ALIGNUP(ROMFS_VHDR_VOLNAME + strlen(name) + 1);
+#endif
+
 #ifdef CONFIG_FS_ROMFS_CACHE_NODE
-  ndx               = romfs_cachenode(rm, ROMFS_ALIGNUP(ROMFS_VHDR_VOLNAME +
-                                                        strlen(name) + 1),
-                                      RFNEXT_DIRECTORY, 0, "", &rm->rm_root);
+  ndx = romfs_cachenode(rm, root, RFNEXT_DIRECTORY, 0, "", &rm->rm_root);
   if (ndx < 0)
     {
       romfs_freenode(rm->rm_root);
       return ndx;
     }
 #else
-  rm->rm_rootoffset = ROMFS_ALIGNUP(ROMFS_VHDR_VOLNAME + strlen(name) + 1);
+  rm->rm_rootoffset = root;
 #endif
 
   /* and return success */
@@ -919,6 +1014,11 @@ int romfs_checkmount(FAR struct romfs_mountpt_s *rm)
 void romfs_freenode(FAR struct romfs_nodeinfo_s *nodeinfo)
 {
   int i;
+
+  if (nodeinfo == NULL)
+    {
+      return;
+    }
 
   if (IS_DIRECTORY(nodeinfo->rn_next))
     {

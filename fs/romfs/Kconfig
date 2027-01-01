@@ -49,6 +49,15 @@ config FS_ROMFS_CACHE_FILE_NSECTORS
 	---help---
 		The number of file cache sector
 
+config FS_ROMFS_CHECKSUM
+	bool "Verify ROMFS header checksums"
+	default n
+	---help---
+		Check the first 512 bytes of the volume (or the entire volume
+		if smaller) at mount and each file header when it is parsed.
+		This can require extra sector reads. File data outside the
+		volume checksum is not checked.
+
 config FS_ROMFS_DEBUG
 	bool "ROMFS file system read/write double check"
 	depends on DEBUG_FS_ERROR
