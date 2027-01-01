@@ -127,33 +127,26 @@ int setenv(FAR const char *name, FAR const char *value, int overwrite)
   /* Check if the variable already exists */
 
   idx = env_findvar(info, name, namelen);
-  if (idx >= 0)
+  if (idx >= 0 && !overwrite)
     {
-      /* It does! Do we have permission to overwrite the existing value? */
-
-      if (!overwrite)
-        {
-          goto out;
-        }
-
-      /* Yes.. just remove the name=value pair from the environment.  It will
-       * be added again below.
-       */
-
-      env_removevar(info, idx);
+      goto out;
     }
 
-  /* Get the size of the new name=value string.
-   * The +2 is for the '=' and for null terminator
+  /* Allocate the new name=value string before removing the old one, so an
+   * allocation failure leaves the existing environment unchanged.
    */
 
   varlen = namelen + strlen(value) + 2;
-
   pvar = env_alloc(info, varlen);
   if (pvar == NULL)
     {
       ret = -ENOMEM;
       goto out;
+    }
+
+  if (idx >= 0)
+    {
+      env_removevar(info, idx);
     }
 
   /* Now, put the new name=value string into the environment */
