@@ -2435,7 +2435,7 @@ config ARCH_BOARD_MTHCOREH743_V1
 	bool "mthCoreH743-v1"
 	depends on ARCH_CHIP_STM32H743XI
 	select STM32_HAVE_OTGHS_HOST if STM32_OTGHS_EXTERNAL_ULPI
-	help
+	---help---
 		STM32H743XI board with external SDRAM and an LTDC panel.
 
 config ARCH_BOARD_NUCLEO_H753ZI
