@@ -75,7 +75,7 @@
 #  define CONFIG_SCHED_INSTRUMENTATION_CPUSET ~0
 #endif
 
-/* Note filter mode flag definitions — bitmasks grouping note types */
+/* Note filter mode flag definitions - bitmasks grouping note types */
 
 #define NOTE_FILTER_MODE_FLAG_SWITCH                         \
   ((1ULL << NOTE_START)       | (1ULL << NOTE_STOP)        | \
@@ -248,7 +248,7 @@ void UP_REALSYM(perf_convert)(clock_t elapsed,
 
 #ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
 
-/* Global filter macros — single check per event type.
+/* Global filter macros - single check per event type.
  * NOTE_ALL and type bits are pre-computed into the sub-masks
  * by note_filter_update_global(), so each macro only needs
  * one mask check.
@@ -802,13 +802,9 @@ extern struct note_filter_s g_note_filter;
  * Public Function Prototypes
  ****************************************************************************/
 
-#undef EXTERN
 #if defined(__cplusplus)
-#define EXTERN extern "C"
 extern "C"
 {
-#else
-#define EXTERN extern
 #endif
 
 #ifdef CONFIG_DRIVERS_NOTE
@@ -979,7 +975,6 @@ void note_printf_ip(uint8_t tag, uint8_t level, uintptr_t ip,
 
 #endif /* CONFIG_DRIVERS_NOTE */
 
-#undef EXTERN
 #if defined(__cplusplus)
 }
 #endif

@@ -278,7 +278,7 @@ static void note_update_filter(void)
 
   /* Step 2: Compute sub-masks.  If the corresponding type
    * bits are disabled in the global type_mask, set the
-   * sub-mask to all-filtered (0xff) directly — no need to
+   * sub-mask to all-filtered (0xff) directly - no need to
    * iterate drivers.
    */
 
@@ -1046,6 +1046,7 @@ void note_add(FAR const void *data, size_t len)
             {
               FAR struct note_event_s *nev =
                   (FAR struct note_event_s *)note;
+
               if (!note_driver_isenabled_dump(*driver, nev->nev_tag,
                                               nev->nev_level, note->nc_type))
                 {
@@ -1056,6 +1057,7 @@ void note_add(FAR const void *data, size_t len)
             {
               FAR struct note_printf_s *npt =
                   (FAR struct note_printf_s *)note;
+
               if (!note_driver_isenabled_dump(*driver, npt->npt_tag,
                                               npt->npt_level, note->nc_type))
                 {
@@ -2128,6 +2130,7 @@ void note_vprintf_ip(uint8_t tag, uint8_t level, uintptr_t ip,
   for (driver = g_note_drivers; *driver; driver++)
     {
       va_list copy;
+
       if (!note_driver_isenabled_dump(*driver, tag, level, NOTE_DUMP_PRINTF))
         {
           continue;
@@ -2143,6 +2146,7 @@ void note_printf_ip(uint8_t tag, uint8_t level, uintptr_t ip,
                     FAR const char *fmt, uint64_t type, ...)
 {
   va_list va;
+
   va_start(va, type);
   note_vprintf_ip(tag, level, ip, fmt, type, &va);
   va_end(va);
@@ -2184,6 +2188,7 @@ void sched_note_printf_ip(uint8_t tag, uint8_t level, uintptr_t ip,
   if (!note_filter_dump(tag))
     {
       va_list va;
+
       va_start(va, type);
       note_vprintf_ip(tag, level, ip, fmt, type, &va);
       va_end(va);
