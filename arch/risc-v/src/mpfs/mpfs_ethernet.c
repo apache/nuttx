@@ -3146,12 +3146,9 @@ static void mpfs_ethreset(struct mpfs_ethmac_s *priv)
 static int mpfs_macconfig(struct mpfs_ethmac_s *priv)
 {
   uint32_t net_config = 0;
-  uint32_t net_control = 0;
   uint32_t dma_config = 0;
   uintptr_t addr;
   unsigned int qi;
-
-  net_control = NETWORK_CONTROL_CLEAR_ALL_STATS_REGS;
 
   net_config = (((uint32_t)1) << NETWORK_CONFIG_DATA_BUS_WIDTH_SHIFT) |
                ((2 & NETWORK_CONFIG_MDC_CLOCK_DIVISOR_MASK)
@@ -3159,10 +3156,6 @@ static int mpfs_macconfig(struct mpfs_ethmac_s *priv)
 
 #ifdef CONFIG_MPFS_MAC_SGMII
   net_config |= NETWORK_CONFIG_SGMII_MODE_ENABLE | NETWORK_CONFIG_PCS_SELECT;
-#endif
-
-#ifdef CONFIG_NET_LOOPBACK
-  net_control |= NETWORK_CONTROL_LOOPBACK_LOCAL;
 #endif
 
 #ifdef CONFIG_NET_PROMISCUOUS
@@ -3173,7 +3166,7 @@ static int mpfs_macconfig(struct mpfs_ethmac_s *priv)
   net_config |= NETWORK_CONFIG_NO_BROADCAST;
 #endif
 
-  mac_putreg(priv, NETWORK_CONTROL, net_control);
+  mac_putreg(priv, NETWORK_CONTROL, NETWORK_CONTROL_CLEAR_ALL_STATS_REGS);
   mac_putreg(priv, NETWORK_CONFIG,  net_config);
 
   mac_putreg(priv, RECEIVE_STATUS,  0xffffffff);
