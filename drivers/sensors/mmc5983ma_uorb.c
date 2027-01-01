@@ -34,6 +34,16 @@
  *
  * Without an interrupt line the thread starts single measurements itself,
  * one per system tick at most.
+ *
+ * Things found on the bench, which the datasheet does not tell:
+ *
+ * - In SPI mode 3, the only one the datasheet describes, the last byte
+ *   written to a control register is also written to the register after
+ *   it: 0x05 written to Internal Control 0 alone also sets BW = 01 and
+ *   X-inhibit in Internal Control 1.  The status register does not do
+ *   that, and neither does SPI mode 0.  The driver always writes Internal
+ *   Control 0 to 3 in one transfer, so that the extra byte is the 0x00 of
+ *   Internal Control 3 and lands on the unused address 0x0d.
  */
 
 /****************************************************************************
@@ -84,9 +94,7 @@
 #define MMC5983MA_XOUT0             0x00  /* Xout0 to XYZout2, 7 bytes */
 #define MMC5983MA_TOUT              0x07
 #define MMC5983MA_STATUS            0x08
-#define MMC5983MA_CTRL0             0x09
-#define MMC5983MA_CTRL1             0x0a
-#define MMC5983MA_CTRL2             0x0b
+#define MMC5983MA_CTRL0             0x09  /* CTRL0 to CTRL3, 4 bytes */
 #define MMC5983MA_PRODUCT_ID        0x2f
 
 #define MMC5983MA_PRODUCT_ID_VALUE  0x30
@@ -179,6 +187,7 @@ struct mmc5983ma_dev_s
   bool                      polled;      /* No interrupt line */
   bool                      enabled;     /* Sampling */
   uint8_t                   odr;         /* Index in g_mmc5983ma_odr */
+  uint8_t                   bw;          /* CTRL1 BW in use */
   uint32_t                  interval;    /* Sample period, us */
   clock_t                   timeout;     /* Worker wake-up timeout */
   sensor_data_t             temperature; /* Read when sampling starts */
@@ -309,15 +318,40 @@ static uint8_t mmc5983ma_getreg(FAR struct mmc5983ma_dev_s *dev,
 }
 
 /****************************************************************************
- * Name: mmc5983ma_putreg
+ * Name: mmc5983ma_clear
+ *
+ * Description:
+ *   Clear the Meas_M_Done and Meas_T_Done bits given, and with them INT.
+ *
  ****************************************************************************/
 
-static void mmc5983ma_putreg(FAR struct mmc5983ma_dev_s *dev, uint8_t reg,
-                             uint8_t val)
+static void mmc5983ma_clear(FAR struct mmc5983ma_dev_s *dev, uint8_t bits)
 {
   mmc5983ma_select(dev);
-  SPI_SEND(dev->spi, reg);
-  SPI_SEND(dev->spi, val);
+  SPI_SEND(dev->spi, MMC5983MA_STATUS);
+  SPI_SEND(dev->spi, bits);
+  mmc5983ma_deselect(dev);
+}
+
+/****************************************************************************
+ * Name: mmc5983ma_putctrl
+ *
+ * Description:
+ *   Write Internal Control 0 to 3.  They are write only and always written
+ *   together: the last byte of a write is repeated on the next register,
+ *   see the top of this file.  Internal Control 3 is always 0.
+ *
+ ****************************************************************************/
+
+static void mmc5983ma_putctrl(FAR struct mmc5983ma_dev_s *dev,
+                              uint8_t ctrl0, uint8_t ctrl1, uint8_t ctrl2)
+{
+  mmc5983ma_select(dev);
+  SPI_SEND(dev->spi, MMC5983MA_CTRL0);
+  SPI_SEND(dev->spi, ctrl0);
+  SPI_SEND(dev->spi, ctrl1);
+  SPI_SEND(dev->spi, ctrl2);
+  SPI_SEND(dev->spi, 0);
   mmc5983ma_deselect(dev);
 }
 
@@ -519,7 +553,7 @@ static void mmc5983ma_update_temp(FAR struct mmc5983ma_dev_s *dev)
 {
   int tries;
 
-  mmc5983ma_putreg(dev, MMC5983MA_CTRL0, CTRL0_TM_T);
+  mmc5983ma_putctrl(dev, CTRL0_TM_T, dev->bw, 0);
 
   for (tries = 0; tries < MMC5983MA_TEMP_TRIES; tries++)
     {
@@ -550,15 +584,6 @@ static void mmc5983ma_start(FAR struct mmc5983ma_dev_s *dev)
   irqstate_t flags;
   uint8_t bw;
 
-  /* SET magnetizes the sensing elements again.  This restores the sensor
-   * if a field above 10 G disturbed it since the last start (page 2).
-   */
-
-  mmc5983ma_putreg(dev, MMC5983MA_CTRL0, CTRL0_SET);
-  nxsched_usleep(MMC5983MA_SET_US);
-
-  mmc5983ma_update_temp(dev);
-
   if (dev->polled)
     {
       /* The narrowest filter whose measurement fits in the period */
@@ -576,12 +601,20 @@ static void mmc5983ma_start(FAR struct mmc5983ma_dev_s *dev)
       bw = g_mmc5983ma_odr[dev->odr].bw;
     }
 
-  mmc5983ma_putreg(dev, MMC5983MA_CTRL1, bw);
+  dev->bw = bw;
+
+  /* SET magnetizes the sensing elements again.  This restores the sensor
+   * if a field above 10 G disturbed it since the last start (page 2).
+   */
+
+  mmc5983ma_putctrl(dev, CTRL0_SET, bw, 0);
+  nxsched_usleep(MMC5983MA_SET_US);
+
+  mmc5983ma_update_temp(dev);
 
   /* Drop a measurement left from an earlier run */
 
-  mmc5983ma_putreg(dev, MMC5983MA_STATUS,
-                   STATUS_MEAS_M_DONE | STATUS_MEAS_T_DONE);
+  mmc5983ma_clear(dev, STATUS_MEAS_M_DONE | STATUS_MEAS_T_DONE);
 
   dev->lost      = 0;
   dev->ts_prev   = 0;
@@ -602,9 +635,8 @@ static void mmc5983ma_start(FAR struct mmc5983ma_dev_s *dev)
   dev->ts_ns   = sensor_get_timestamp() * NSEC_PER_USEC;
   dev->ts_rem  = 0;
 
-  mmc5983ma_putreg(dev, MMC5983MA_CTRL0, CTRL0_INT_MEAS_DONE_EN);
-  mmc5983ma_putreg(dev, MMC5983MA_CTRL2,
-                   CTRL2_CMM_EN | g_mmc5983ma_odr[dev->odr].cm_freq);
+  mmc5983ma_putctrl(dev, CTRL0_INT_MEAS_DONE_EN, bw,
+                    CTRL2_CMM_EN | g_mmc5983ma_odr[dev->odr].cm_freq);
 }
 
 /****************************************************************************
@@ -618,8 +650,7 @@ static void mmc5983ma_start(FAR struct mmc5983ma_dev_s *dev)
 
 static void mmc5983ma_stop(FAR struct mmc5983ma_dev_s *dev)
 {
-  mmc5983ma_putreg(dev, MMC5983MA_CTRL2, 0);
-  mmc5983ma_putreg(dev, MMC5983MA_CTRL0, 0);
+  mmc5983ma_putctrl(dev, 0, dev->bw, 0);
 }
 
 /****************************************************************************
@@ -681,7 +712,7 @@ static void mmc5983ma_sample(FAR struct mmc5983ma_dev_s *dev)
 
   for (tries = MMC5983MA_READ_TRIES; ; )
     {
-      mmc5983ma_putreg(dev, MMC5983MA_STATUS, STATUS_MEAS_M_DONE);
+      mmc5983ma_clear(dev, STATUS_MEAS_M_DONE);
       mmc5983ma_read(dev, MMC5983MA_XOUT0, raw, sizeof(raw));
 
       mmc5983ma_irq_state(dev, &newseq, &newtime);
@@ -757,7 +788,7 @@ static void mmc5983ma_poll(FAR struct mmc5983ma_dev_s *dev)
     }
 
   dev->poll_time = sensor_get_timestamp();
-  mmc5983ma_putreg(dev, MMC5983MA_CTRL0, CTRL0_TM_M);
+  mmc5983ma_putctrl(dev, CTRL0_TM_M, dev->bw, 0);
 
   nxmutex_unlock(&dev->lock);
 
@@ -964,7 +995,7 @@ static int mmc5983ma_init(FAR struct mmc5983ma_dev_s *dev)
 {
   uint8_t id;
 
-  mmc5983ma_putreg(dev, MMC5983MA_CTRL1, CTRL1_SW_RST);
+  mmc5983ma_putctrl(dev, 0, CTRL1_SW_RST, 0);
   nxsched_usleep(MMC5983MA_RESET_US);
 
   id = mmc5983ma_getreg(dev, MMC5983MA_PRODUCT_ID);
