@@ -1936,7 +1936,6 @@ void note_driver_vprintf_ip(FAR struct note_driver_s *driver, uint8_t tag,
     size_t sz;
     ptrdiff_t ptr;
     FAR void *p;
-    FAR const char *s;
 #ifdef CONFIG_HAVE_DOUBLE
     double d;
 #  ifdef CONFIG_HAVE_LONG_DOUBLE
@@ -1973,54 +1972,63 @@ void note_driver_vprintf_ip(FAR struct note_driver_s *driver, uint8_t tag,
             {
               case NOTE_PRINTF_UINT32:
                 {
-                  var->i = va_arg(*va, int);
-                  if (next + sizeof(var->i) > length)
+                  int val = va_arg(*va, int);
+
+                  if (sizeof(var->i) > length - next)
                     {
                       break;
                     }
 
+                  var->i = val;
                   next += sizeof(var->i);
                 }
                 break;
               case NOTE_PRINTF_UINT64:
                 {
-                  if (next + sizeof(var->ll) > length)
+                  long long val = va_arg(*va, long long);
+
+                  if (sizeof(var->ll) > length - next)
                     {
                       break;
                     }
 
-                  var->ll = va_arg(*va, long long);
+                  var->ll = val;
                   next += sizeof(var->ll);
                 }
                 break;
               case NOTE_PRINTF_STRING:
                 {
+                  FAR const char *str = va_arg(*va, FAR const char *);
                   size_t len;
 
-                  var->s = va_arg(*va, FAR const char *);
-                  if (var->s == NULL)
+                  if (str == NULL)
                     {
-                      var->s = "(null)";
+                      str = "(null)";
                     }
 
-                  len = strlen(var->s) + 1;
-                  if (next + len > length)
+                  len = strlen(str) + 1;
+                  if (len > length - next)
                     {
                       len = length - next;
                     }
 
-                  strlcpy(note->npt_data + next, var->s, len);
-                  next += len;
+                  if (len > 0)
+                    {
+                      strlcpy(note->npt_data + next, str, len);
+                      next += len;
+                    }
                 }
                 break;
               case NOTE_PRINTF_DOUBLE:
                 {
-                  var->d = va_arg(*va, double);
-                  if (next + sizeof(var->d) > length)
+                  double val = va_arg(*va, double);
+
+                  if (sizeof(var->d) > length - next)
                     {
                       break;
                     }
 
+                  var->d = val;
                   next += sizeof(var->d);
                 }
                 break;
