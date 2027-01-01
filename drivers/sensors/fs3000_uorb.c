@@ -33,11 +33,11 @@
 #include <nuttx/nuttx.h>
 #include <nuttx/kmalloc.h>
 #include <nuttx/kthread.h>
-#include <nuttx/signal.h>
+#include <nuttx/mutex.h>
+#include <nuttx/sched.h>
 #include <nuttx/fs/fs.h>
 #include <nuttx/i2c/i2c_master.h>
 #include <nuttx/sensors/sensor.h>
-#include <nuttx/sensors/fs3000.h>
 
 #if defined(CONFIG_I2C) && defined(CONFIG_SENSORS_FS3000)
 
@@ -45,13 +45,18 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
-/* Only float data type supported now */
-
-#ifdef CONFIG_SENSORS_USE_B16
-#  error fixed-point data type not supported yet
-#endif
-
 #define FS3000_ADDR           0x28
+
+/* Scale the slope to preserve B16 precision without overflowing at 4095. */
+
+#define FS3000_SCALE          2048
+#ifdef CONFIG_SENSOR_FS3000_1005
+#  define FS3000_SLOPE        sensor_data_ftof(0.00219f * FS3000_SCALE)
+#  define FS3000_OFFSET       sensor_data_ftof(1.17f)
+#else
+#  define FS3000_SLOPE        sensor_data_ftof(0.00275f * FS3000_SCALE)
+#  define FS3000_OFFSET       sensor_data_ftof(1.1f)
+#endif
 
 /****************************************************************************
  * Private Type
@@ -147,8 +152,8 @@ static int fs3000_get_data(FAR struct fs3000_dev_s *priv,
  *
  ****************************************************************************/
 
-static int fs3000_get_velocity(FAR struct fs3000_dev_s *priv, uint8_t *data,
-                               FAR float *airvelocity)
+static int fs3000_get_velocity(FAR const uint8_t *data,
+                               FAR sensor_data_t *airvelocity)
 {
   uint16_t value;
   int sumup;
@@ -160,21 +165,14 @@ static int fs3000_get_velocity(FAR struct fs3000_dev_s *priv, uint8_t *data,
   if ((sumup % 256) != 0)
     {
       serr("Sum of all bytes is not divisible by 256: got %d\n", sumup);
-      *airvelocity = -1.0f;
       return -EINVAL;
     }
 
-  value = (data[2] << 4) | (data[1] & 0xf) ;
+  value = ((data[1] & 0x0f) << 8) | data[2];
 
-  /* Use the right correlation formula depending on sensor model */
-
-#if defined(CONFIG_SENSOR_FS3000_1005)
-  *airvelocity = 0.00219f * value - 1.17f;
-#else
-  *airvelocity = 0.00275f * value - 1.1f;
-#endif
-
-  sinfo("Air Speed = %f\n", *airvelocity);
+  *airvelocity = sensor_data_muli(FS3000_SLOPE, value);
+  *airvelocity = sensor_data_divi(*airvelocity, FS3000_SCALE);
+  *airvelocity = sensor_data_sub(*airvelocity, FS3000_OFFSET);
 
   return 0;
 }
@@ -199,7 +197,6 @@ static int fs3000_thread(int argc, char** argv)
         ((uintptr_t)strtoul(argv[1], NULL, 16));
   struct sensor_velocity velocity;
   uint8_t data[5];
-  float airvelocity = 0.0;
   int ret;
 
   while (true)
@@ -211,16 +208,15 @@ static int fs3000_thread(int argc, char** argv)
           return ret;
         }
 
-      ret = fs3000_get_velocity(priv, data, &airvelocity);
+      ret = fs3000_get_velocity(data, &velocity.velocity);
       if (ret < 0)
         {
           goto thread_sleep;
         }
 
       velocity.timestamp = sensor_get_timestamp();
-      velocity.velocity = airvelocity;
-      priv->dev.lower.push_event(priv->dev.lower.priv, &velocity,
-                                 sizeof(struct sensor_velocity));
+      priv->lower.push_event(priv->lower.priv, &velocity,
+                             sizeof(struct sensor_velocity));
 
 thread_sleep:
       nxsched_usleep(CONFIG_SENSORS_FS3000_POLL_INTERVAL);
@@ -270,7 +266,7 @@ int fs3000_register(FAR struct i2c_master_s *i2c)
 
   /* Register the character driver */
 
-  lower = &priv->dev.lower;
+  lower = &priv->lower;
   lower->ops = &g_sensor_ops;
   lower->type = SENSOR_TYPE_VELOCITY;
 
