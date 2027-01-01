@@ -52,11 +52,9 @@ config HAVE_LEDS
 if USBHOST && IMXRT_USBOTG
 
 config USBHOST_WAITER_PRIO
-	int
 	default 50
 
 config USBHOST_WAITER_STACKSIZE
-	int
 	default 1536 if USBHOST_HUB
 	default 1024
 
