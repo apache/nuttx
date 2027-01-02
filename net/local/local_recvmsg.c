@@ -35,6 +35,7 @@
 #include <assert.h>
 #include <nuttx/debug.h>
 #include <fcntl.h>
+#include <string.h>
 
 #include <nuttx/kmalloc.h>
 #include <nuttx/fs/fs.h>
@@ -135,11 +136,14 @@ static int psock_fifo_read(FAR struct socket *psock, FAR void *buf,
  * Name: local_recvctl
  *
  * Description:
- *   Handle the socket message conntrol field
+ *   Handle the socket message control field.  Give the caller the files of
+ *   the waiting messages.  If it cannot get all the files of the first one,
+ *   close the rest of this message and set MSG_CTRUNC.
  *
  * Input Parameters:
  *   conn     Local connection instance
- *   msg      Message to send
+ *   msg      Buffer to receive the message
+ *   flags    Receive flags
  *
  ****************************************************************************/
 
@@ -147,9 +151,15 @@ static int psock_fifo_read(FAR struct socket *psock, FAR void *buf,
 static void local_recvctl(FAR struct local_conn_s *conn,
                           FAR struct msghdr *msg, int flags)
 {
+  FAR struct file *files[LOCAL_NCONTROLFDS];
   FAR struct local_conn_s *peer;
-  int count;
-  int *fds;
+  int fds[LOCAL_NCONTROLFDS];
+  bool lost = false;
+  int nfiles = 0;
+  int nfds = 0;
+  int space;
+  int end;
+  int fd;
   int i;
 
   local_lock();
@@ -173,44 +183,93 @@ static void local_recvctl(FAR struct local_conn_s *conn,
       peer = conn;
     }
 
-  if (peer->lc_cfpcount == 0)
+  /* The number of descriptors that fit into the buffer of the caller */
+
+  space = LOCAL_NCONTROLFDS;
+  while (space > 0 && CMSG_SPACE(sizeof(int) * space) > msg->msg_controllen)
     {
-      goto out;
+      space--;
     }
 
-  fds = cmsg_append(msg, SOL_SOCKET, SCM_RIGHTS, NULL,
-                    sizeof(int) * peer->lc_cfpcount);
-  if (fds == NULL)
-    {
-      goto out;
-    }
+  /* Take whole messages: nfiles is the number of files taken, and end is the
+   * end of the next message.
+   */
 
-  count = peer->lc_cfpcount;
-  for (i = 0; i < count; i++)
+  while (nfiles < peer->lc_cfpcount && !lost)
     {
-      fds[i] = file_dup(peer->lc_cfps[i], 0,
-                        flags & MSG_CMSG_CLOEXEC ? O_CLOEXEC : 0);
-      file_put(peer->lc_cfps[i]);
-      peer->lc_cfps[i] = NULL;
-      peer->lc_cfpcount--;
-      if (fds[i] < 0)
+      end = nfiles + 1;
+      while (end < peer->lc_cfpcount && !peer->lc_cfirst[end])
         {
-          i++;
+          end++;
+        }
+
+      if (nfiles > 0 && end > space)
+        {
+          /* This message can wait for the next call */
+
           break;
         }
+
+      while (nfds < end && nfds < space)
+        {
+          fd = file_dup(peer->lc_cfps[nfds], 0,
+                        flags & MSG_CMSG_CLOEXEC ? O_CLOEXEC : 0);
+          if (fd < 0)
+            {
+              break;
+            }
+
+          fds[nfds++] = fd;
+        }
+
+      if (nfiles > 0 && nfds == nfiles)
+        {
+          /* No free descriptor: this message can wait, too */
+
+          break;
+        }
+
+      lost   = nfds < end;
+      nfiles = end;
     }
 
-  if (i > 0)
+  if (flags & MSG_PEEK)
     {
-      if (peer->lc_cfpcount)
-        {
-          memmove(&peer->lc_cfps[0], &peer->lc_cfps[i],
-                  sizeof(FAR void *) * peer->lc_cfpcount);
-        }
+      /* The next call gets the files again */
+
+      nfiles = 0;
     }
+
+  /* Remove the files from the queue */
+
+  memcpy(files, peer->lc_cfps, sizeof(files[0]) * nfiles);
+  peer->lc_cfpcount -= nfiles;
+  memmove(&peer->lc_cfps[0], &peer->lc_cfps[nfiles],
+          sizeof(peer->lc_cfps[0]) * peer->lc_cfpcount);
+  memmove(&peer->lc_cfirst[0], &peer->lc_cfirst[nfiles],
+          sizeof(peer->lc_cfirst[0]) * peer->lc_cfpcount);
+  memset(&peer->lc_cfps[peer->lc_cfpcount], 0,
+         sizeof(peer->lc_cfps[0]) * nfiles);
 
 out:
   local_unlock();
+
+  if (nfds > 0)
+    {
+      cmsg_append(msg, SOL_SOCKET, SCM_RIGHTS, fds, sizeof(int) * nfds);
+    }
+
+  if (lost)
+    {
+      msg->msg_flags |= MSG_CTRUNC;
+    }
+
+  /* Release the files without the lock: this can close them */
+
+  for (i = 0; i < nfiles; i++)
+    {
+      file_put(files[i]);
+    }
 }
 #endif /* CONFIG_NET_LOCAL_SCM */
 
@@ -715,6 +774,10 @@ ssize_t local_recvmsg(FAR struct socket *psock, FAR struct msghdr *msg,
     {
       return -EMSGSIZE;
     }
+
+  /* Clear the flags of an earlier call */
+
+  msg->msg_flags = 0;
 
   /* Check for a stream socket */
 

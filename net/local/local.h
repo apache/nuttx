@@ -154,6 +154,8 @@ struct local_conn_s
   uint16_t lc_cfpcount;          /* Control file pointer counter */
   FAR struct file *
      lc_cfps[LOCAL_NCONTROLFDS]; /* Socket message control filep */
+  bool                           /* The filep starts a new message */
+     lc_cfirst[LOCAL_NCONTROLFDS];
   struct ucred lc_cred;          /* The credentials of connection instance */
 #endif /* CONFIG_NET_LOCAL_SCM */
 
@@ -308,6 +310,24 @@ int local_alloc_accept(FAR struct local_conn_s *server,
  ****************************************************************************/
 
 void local_free(FAR struct local_conn_s *conn);
+
+/****************************************************************************
+ * Name: local_release_files
+ *
+ * Description:
+ *   Release the files that wait in closed connections, and free these
+ *   connections.
+ *
+ * Assumptions:
+ *   Called without the local lock
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_NET_LOCAL_SCM
+void local_release_files(void);
+#else
+#  define local_release_files()
+#endif
 
 /****************************************************************************
  * Name: local_addref

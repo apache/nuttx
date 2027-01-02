@@ -1087,6 +1087,7 @@ static int local_close(FAR struct socket *psock)
           local_lock();
           local_subref(psock->s_conn);
           local_unlock();
+          local_release_files();
           return OK;
         }
 
