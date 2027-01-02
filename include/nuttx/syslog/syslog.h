@@ -96,7 +96,6 @@
 #define SYSLOGIOC_SETRATELIMIT _SYSLOGIOCW(0x0003, struct syslog_ratelimit_s)
 #define SYSLOGIOC_GETRATELIMIT _SYSLOGIOCR(0x0004, struct syslog_ratelimit_s)
 #define SYSLOGIOC_CLEAR        _SYSLOGIOC(0x0005)
-#define SYSLOGIOC_SETPRESERVE  _SYSLOGIOC(0x0006)
 
 /* Persist read position across reboot (advances cons_tail) */
 
