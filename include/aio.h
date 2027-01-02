@@ -30,23 +30,12 @@
 #include <nuttx/config.h>
 
 #include <sys/types.h>
+#include <signal.h>
 #include <time.h>
-
-#include <nuttx/list.h>
-#include <nuttx/signal.h>
-#include <nuttx/wqueue.h>
 
 /****************************************************************************
  * Pre-processor Definitions
  ****************************************************************************/
-
-/* Configuration ************************************************************/
-
-/* These interfaces are not available to kernel code */
-
-#if !defined(CONFIG_BUILD_FLAT) && defined(__KERNEL__)
-#  undef CONFIG_FS_AIO
-#endif
 
 /****************************************************************************
  * Name: aio_cleanup
@@ -78,17 +67,7 @@ void aio_cleanup(pid_t pid);
 #  define aio_cleanup(pid)
 #endif
 
-/* Work queue support is required.  The low-priority work queue is required
- * so that the asynchronous I/O does not interfere with high priority driver
- * operations.  If this pre-requisite is met, then asynchronous I/O support
- * can be enabled with CONFIG_FS_AIO
- */
-
 #ifdef CONFIG_FS_AIO
-
-#ifndef CONFIG_SCHED_WORKQUEUE
-#  error Asynchronous I/O requires CONFIG_SCHED_WORKQUEUE
-#endif
 
 /* Standard Definitions *****************************************************/
 
@@ -159,14 +138,11 @@ struct aiocb
   int aio_lio_opcode;            /* Operation to be performed (should be int) */
 
   /* Non-standard, implementation-dependent data.  For portability reasons,
-   * application code should never reference these elements.
+   * application code should never reference these elements.  The kernel
+   * keeps its own data of a request in the kernel memory.
    */
 
-  struct sigwork_s aio_sigwork;  /* Signal work */
   volatile ssize_t aio_result;   /* Support for aio_error() and aio_return() */
-  struct list_node lio_link;     /* Make list of aiocb for lio_listio() */
-  struct sigevent lio_sigevent;  /* Sigevent for lio_listio() */
-  struct sigwork_s lio_sigwork;  /* Signal work for lio_listio() */
 };
 
 /****************************************************************************

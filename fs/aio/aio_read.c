@@ -44,65 +44,44 @@
  ****************************************************************************/
 
 /****************************************************************************
- * Name: aio_read_worker
+ * Name: aio_read_op
  *
  * Description:
  *   This function executes on the worker thread and performs the
  *   asynchronous I/O operation.
  *
  * Input Parameters:
- *   arg - Worker argument.  In this case, a pointer to an instance of
- *     struct aiocb cast to void *.
+ *   aioc - The AIO container of the request
  *
  * Returned Value:
- *   None
+ *   The result of the read
  *
  ****************************************************************************/
 
-static void aio_read_worker(FAR void *arg)
+static ssize_t aio_read_op(FAR struct aio_container_s *aioc)
 {
-  FAR struct aio_container_s *aioc = (FAR struct aio_container_s *)arg;
-  FAR struct aiocb *aiocbp;
-  pid_t pid;
-#ifdef CONFIG_PRIORITY_INHERITANCE
-  uint8_t prio;
-#endif
-  ssize_t nread = 0;
-
-  /* Get the information from the container, decant the AIO control block,
-   * and free the container before starting any I/O.  That will minimize
-   * the delays by any other threads waiting for a pre-allocated container.
-   */
-
-  DEBUGASSERT(aioc && aioc->aioc_aiocbp);
-  pid    = aioc->aioc_pid;
-#ifdef CONFIG_PRIORITY_INHERITANCE
-  prio   = aioc->aioc_prio;
-#endif
-  aiocbp = aioc->aioc_aiocbp;
+  ssize_t nread;
 
   /* Perform the file read using:
    *
    *   aioc_filep   - File structure pointer
-   *   aio_buf      - Location of buffer
-   *   aio_nbytes   - Length of transfer
-   *   aio_offset   - File offset
+   *   aioc_buf     - Location of buffer
+   *   aioc_nbytes  - Length of transfer
+   *   aioc_offset  - File offset
    */
 
   if (INODE_IS_NOSEEK(aioc->aioc_filep->f_inode))
     {
       /* A pipe, a FIFO or a socket cannot seek: aio_offset is ignored */
 
-      nread = file_read(aioc->aioc_filep, (FAR void *)aiocbp->aio_buf,
-                        aiocbp->aio_nbytes);
+      nread = file_read(aioc->aioc_filep, (FAR void *)aioc->aioc_buf,
+                        aioc->aioc_nbytes);
     }
   else
     {
-      nread = file_pread(aioc->aioc_filep, (FAR void *)aiocbp->aio_buf,
-                         aiocbp->aio_nbytes, aiocbp->aio_offset);
+      nread = file_pread(aioc->aioc_filep, (FAR void *)aioc->aioc_buf,
+                         aioc->aioc_nbytes, aioc->aioc_offset);
     }
-
-  /* Set the result of the read operation. */
 
 #ifdef CONFIG_DEBUG_FS_ERROR
   if (nread < 0)
@@ -111,18 +90,7 @@ static void aio_read_worker(FAR void *arg)
     }
 #endif
 
-  /* Publish the result and signal the client.  aiocbp must not be
-   * dereferenced after this call.
-   */
-
-  aio_signal(pid, aiocbp, nread);
-  aioc_decant(aioc);
-
-#ifdef CONFIG_PRIORITY_INHERITANCE
-  /* Restore the low priority worker thread default priority */
-
-  lpwork_restorepriority(prio);
-#endif
+  return nread;
 }
 
 /****************************************************************************
@@ -225,7 +193,7 @@ static void aio_read_worker(FAR void *arg)
  *
  ****************************************************************************/
 
-int aio_read_internal(FAR struct aiocb *aiocbp)
+int aio_read_internal(FAR struct aiocb *aiocbp, FAR struct aio_lio_s *lio)
 {
   FAR struct aio_container_s *aioc;
   int ret;
@@ -247,25 +215,26 @@ int aio_read_internal(FAR struct aiocb *aiocbp)
 
   /* The result -EINPROGRESS means that the transfer has not yet completed */
 
-  sigwork_init(&aiocbp->aio_sigwork);
   aiocbp->aio_result = -EINPROGRESS;
 
   /* Create a container for the AIO control block.  This may cause us to
    * block if there are insufficient resources to satisfy the request.
    */
 
-  aioc = aio_contain(aiocbp);
+  aioc = aio_contain(aiocbp, lio);
   if (!aioc)
     {
-      /* The errno has already been set (probably EBADF) */
+      /* The errno has already been set (probably EBADF).  The request
+       * completes with this error, and its notification is sent.
+       */
 
-      aiocbp->aio_result = -get_errno();
+      aio_fail(aiocbp, -get_errno());
       return OK;
     }
 
   /* Defer the work to the worker thread */
 
-  ret = aio_queue(aioc, aio_read_worker);
+  ret = aio_queue(aioc, aio_read_op);
   if (ret < 0)
     {
       /* The result and the errno have already been set */
@@ -285,12 +254,7 @@ int aio_read(FAR struct aiocb *aiocbp)
       return ERROR;
     }
 
-  /* Clear lio_link so aio_signal() skips the lio_listio path (see
-   * aio_fsync.c); list_initialize() would wrongly leave prev non-NULL.
-   */
-
-  list_clear_node(&aiocbp->lio_link);
-  return aio_read_internal(aiocbp);
+  return aio_read_internal(aiocbp, NULL);
 }
 
 #endif /* CONFIG_FS_AIO */
