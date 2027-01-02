@@ -83,6 +83,8 @@ static int     smartfs_dup(FAR const struct file *oldp,
                         FAR struct file *newp);
 static int     smartfs_fstat(FAR const struct file *filep,
                         FAR struct stat *buf);
+static int     smartfs_shrink(FAR struct smartfs_mountpt_s *fs,
+                        FAR struct smartfs_ofile_s *sf, off_t length);
 static int     smartfs_truncate(FAR struct file *filep, off_t length);
 
 static int     smartfs_opendir(FAR struct inode *mountpt,
@@ -1182,6 +1184,62 @@ static int smartfs_fstat(FAR const struct file *filep, FAR struct stat *buf)
 }
 
 /****************************************************************************
+ * Name: smartfs_shrink
+ *
+ * Description:
+ *   Shrink an open file and keep its state in step with the sectors left.
+ *
+ ****************************************************************************/
+
+static int smartfs_shrink(FAR struct smartfs_mountpt_s *fs,
+                          FAR struct smartfs_ofile_s *sf, off_t length)
+{
+#ifdef CONFIG_SMARTFS_USE_SECTOR_BUFFER
+  struct smart_read_write_s readwrite;
+#endif
+  off_t filepos = sf->filepos;
+  int ret;
+
+  /* Record the bytes written so far before their sector changes */
+
+  ret = smartfs_sync_internal(fs, sf);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  ret = smartfs_shrinkfile(fs, sf, length);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  /* The current sector may have been released.  Start again from the first
+   * sector, which always remains.
+   */
+
+  sf->currsector = sf->entry.firstsector;
+  sf->curroffset = sizeof(struct smartfs_chain_header_s);
+  sf->filepos    = 0;
+
+#ifdef CONFIG_SMARTFS_USE_SECTOR_BUFFER
+  readwrite.logsector = sf->currsector;
+  readwrite.offset    = 0;
+  readwrite.count     = fs->fs_llformat.availbytes;
+  readwrite.buffer    = (FAR uint8_t *)sf->buffer;
+
+  ret = FS_IOCTL(fs, BIOC_READSECT, (unsigned long)&readwrite);
+  if (ret < 0)
+    {
+      return ret;
+    }
+#endif
+
+  filepos = smartfs_seek_internal(fs, sf, filepos, SEEK_SET);
+  return filepos < 0 ? filepos : OK;
+}
+
+/****************************************************************************
  * Name: smartfs_truncate
  *
  * Description:
@@ -1239,7 +1297,7 @@ static int smartfs_truncate(FAR struct file *filep, off_t length)
     {
       /* We are shrinking the file */
 
-      ret = smartfs_shrinkfile(fs, sf, length);
+      ret = smartfs_shrink(fs, sf, length);
     }
   else
     {

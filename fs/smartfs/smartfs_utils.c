@@ -1709,27 +1709,11 @@ int smartfs_shrinkfile(FAR struct smartfs_mountpt_s *fs,
 
       sector = SMARTFS_NEXTSECTOR(header);
 
-#ifdef CONFIG_SMARTFS_USE_SECTOR_BUFFER
-      /* When we have a sector buffer in use, simply skip the first sector.
-       * It will be handled below.
+      /* Are we retaining the sector it its entirety?  The new last sector
+       * is always written because its link to the next sector must go.
        */
 
-      if (nextsector == entry->firstsector)
-        {
-          if (remaining > available)
-            {
-              remaining -= available;
-            }
-          else
-            {
-              remaining = 0;
-            }
-        }
-#endif
-
-      /* Are we retaining the sector it its entirety? */
-
-      if (remaining >= available)
+      if (remaining > available)
         {
           /* Yes... skip to the next sector */
 
@@ -1755,7 +1739,7 @@ int smartfs_shrinkfile(FAR struct smartfs_mountpt_s *fs,
            * valid bytes at the beginning of the buffer.
            *
            * Because of the preceding tests we know that
-           * 0 <= remaining < available.  A special case is remaining == 0
+           * 0 <= remaining <= available.  A special case is remaining == 0
            * and nextsector == firstsector.  In that case, we need to
            * overwrite the sector data with the erased state value.  The
            * underlying SMART block driver will detect this and release the
@@ -1801,58 +1785,6 @@ int smartfs_shrinkfile(FAR struct smartfs_mountpt_s *fs,
 
       nextsector = sector;
     }
-
-#ifdef CONFIG_SMARTFS_USE_SECTOR_BUFFER
-  /* Now deal with the first sector in the event we are using a sector buffer
-   * like we would be if CRC is enabled.
-   *
-   * Using sector buffer and we have an open file context.  Just update the
-   * sector buffer in the open file context.
-   */
-
-  if (length < fs->fs_llformat.availbytes)
-    {
-      /* Read the entire sector */
-
-      readwrite.logsector = entry->firstsector;
-      readwrite.offset    = 0;
-      readwrite.count     = fs->fs_llformat.availbytes;
-      readwrite.buffer    = (uint8_t *)sf->buffer;
-
-      ret = FS_IOCTL(fs, BIOC_READSECT, (unsigned long)&readwrite);
-      if (ret < 0)
-        {
-          return ret;
-        }
-
-      /* Retain any valid data at the beginning of the sector, including the
-       * header.  Special case length == 0
-       */
-
-      if (length == 0)
-        {
-          dest       = (FAR uint8_t *)sf->buffer;
-          destsize   = fs->fs_llformat.availbytes;
-        }
-      else
-        {
-          offset     = sizeof(struct smartfs_chain_header_s) + length;
-          dest       = (FAR uint8_t *)&sf->buffer[offset];
-          destsize   = fs->fs_llformat.availbytes - offset;
-
-          header     = (FAR struct smartfs_chain_header_s *)sf->buffer;
-
-          SMARTFS_SET_USED(header, length);
-          SMARTFS_SET_NEXTSECTOR(header, SMARTFS_ERASEDSTATE_16BIT);
-        }
-
-      memset(dest, CONFIG_SMARTFS_ERASEDSTATE, destsize);
-
-      header        = (FAR struct smartfs_chain_header_s *)sf->buffer;
-      header->type  = SMARTFS_SECTOR_TYPE_FILE;
-      sf->bflags    = SMARTFS_BFLAG_DIRTY;
-    }
-#endif
 
   entry->datlen = length;
   return OK;
