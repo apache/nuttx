@@ -48,4 +48,15 @@ config HAVE_LEDS
 	bool "Have user leds"
 	default y
 	select ARCH_HAVE_LEDS
-endif
+
+if USBHOST && IMXRT_USBOTG
+
+config USBHOST_WAITER_PRIO
+	default 50
+
+config USBHOST_WAITER_STACKSIZE
+	default 1536 if USBHOST_HUB
+	default 1024
+
+endif # USBHOST && IMXRT_USBOTG
+endif # ARCH_BOARD_IMXRT1020_EVK
