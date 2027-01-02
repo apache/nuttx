@@ -1566,6 +1566,10 @@ static int oa_tc6_ifup(FAR struct netdev_lowerhalf_s *dev)
 
   priv->ifstate = OA_TC6_IFSTATE_UP;
 
+  net_lock();
+  netdev_lower_carrier_on(&priv->dev);
+  net_unlock();
+
   /* Schedule interrupt work to initialize txc and rca */
 
   work_queue(OA_TC6_WORK, &priv->interrupt_work,
