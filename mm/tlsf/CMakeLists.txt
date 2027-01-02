@@ -80,5 +80,8 @@ if(CONFIG_MM_TLSF_MANAGER)
 
   target_sources(mm PRIVATE ${CSRCS})
   target_compile_options(mm PRIVATE ${CFLAGS})
+  if(TARGET kmm)
+    target_compile_options(kmm PRIVATE ${CFLAGS})
+  endif()
 
 endif()
