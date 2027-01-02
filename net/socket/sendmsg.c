@@ -99,6 +99,15 @@ static int psock_sendmsg_check(FAR struct socket *psock,
       return -EINVAL;
     }
 
+  /* No address is longer than struct sockaddr_storage */
+
+  if (msg->msg_name != NULL &&
+      msg->msg_namelen > sizeof(struct sockaddr_storage))
+    {
+      nwarn("WARNING: Invalid address length\n");
+      return -EINVAL;
+    }
+
   return OK;
 }
 
@@ -210,11 +219,6 @@ ssize_t psock_sendmsg_user(FAR struct socket *psock,
   if (ret < 0)
     {
       return ret;
-    }
-
-  if (msg->msg_name != NULL && msg->msg_namelen > sizeof(kname))
-    {
-      return -EINVAL;
     }
 
   if (msg->msg_control != NULL && msg->msg_controllen > SOCKET_COPY_SIZE)
