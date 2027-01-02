@@ -42,7 +42,6 @@
 
 #include <nuttx/arch.h>
 #include <nuttx/kmalloc.h>
-#include <nuttx/lib/lib.h>
 #include <nuttx/semaphore.h>
 #include <nuttx/fs/fs.h>
 #include <nuttx/fs/ioctl.h>
@@ -146,6 +145,7 @@ static void pipecommon_pollnotify(FAR struct pipe_dev_s *dev,
 FAR struct pipe_dev_s *pipecommon_allocdev(size_t bufsize)
 {
   FAR struct pipe_dev_s *dev;
+  FAR void *buf;
 
   DEBUGASSERT(bufsize <= CONFIG_DEV_PIPE_MAXSIZE);
 
@@ -154,10 +154,14 @@ FAR struct pipe_dev_s *pipecommon_allocdev(size_t bufsize)
   dev = kmm_zalloc(sizeof(struct pipe_dev_s));
   if (dev)
     {
-      /* Initialize the circular buffer */
+      /* Initialize the circular buffer.  The pipe owns the memory, because
+       * PIPEIOC_SETSIZE replaces it.
+       */
 
-      if (circbuf_init(&dev->d_buffer, NULL, bufsize) < 0)
+      buf = kmm_malloc(bufsize);
+      if (buf == NULL || circbuf_init(&dev->d_buffer, buf, bufsize) < 0)
         {
+          kmm_free(buf);
           kmm_free(dev);
           return NULL;
         }
@@ -182,6 +186,7 @@ void pipecommon_freedev(FAR struct pipe_dev_s *dev)
   DEBUGASSERT(!rspin_lock_is_locked(&dev->d_bflock));
   nxsem_destroy(&dev->d_rdsem);
   nxsem_destroy(&dev->d_wrsem);
+  kmm_free(dev->d_buffer.base);
   circbuf_uninit(&dev->d_buffer);
   kmm_free(dev);
 }
@@ -1223,7 +1228,7 @@ int pipecommon_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
             }
 
           rspin_unlock_irqrestore(&dev->d_bflock, flags);
-          newbuf = lib_malloc(size);
+          newbuf = kmm_malloc(size);
           if (!newbuf)
             {
               return -ENOMEM;
@@ -1233,7 +1238,7 @@ int pipecommon_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
           oldbuf = circbuf_reinit(&dev->d_buffer, newbuf, size);
           dev->d_bufsize = size;
           rspin_unlock_irqrestore(&dev->d_bflock, flags);
-          lib_free(oldbuf);
+          kmm_free(oldbuf);
           flags = rspin_lock_irqsave(&dev->d_bflock);
         }
         break;
