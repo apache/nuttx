@@ -892,6 +892,7 @@ static int fat_close(FAR struct file *filep)
   FAR struct fat_shared_s *shared;
   FAR struct fat_mountpt_s *fs;
   int ret = OK;
+  int ret2;
 
   /* Sanity checks */
 
@@ -945,7 +946,11 @@ static int fat_close(FAR struct file *filep)
            * chain.
            */
 
-          ret = fat_shared_release(fs, shared);
+          ret2 = fat_shared_release(fs, shared);
+          if (ret >= 0)
+            {
+              ret = ret2;
+            }
 
           nxmutex_unlock(&fs->fs_lock);
         }
