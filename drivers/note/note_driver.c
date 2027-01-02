@@ -735,7 +735,11 @@ static inline int note_isenabled_dump(FAR struct note_driver_s *driver,
     {
       /* For NXTAG_LOG, use the syslog level mask */
 
+#    ifdef CONFIG_SYSLOG_PER_TAG_MASK
+      return (g_syslog_mask[NXTAG_GLOBAL] & LOG_MASK(level)) != 0;
+#    else
       return (g_syslog_mask & LOG_MASK(level)) != 0;
+#    endif
     }
 
 #endif

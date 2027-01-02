@@ -311,6 +311,30 @@ channels write it. This output is:
 Kernel code that writes the text of a message with ``syslog_write()``
 can call ``syslog_write_priority()`` instead, to give its priority.
 
+Per-Tag Filtering
+-----------------
+
+Besides the single system-wide mask, SYSLOG can filter each subsystem
+independently.  A subsystem tag (``NXTAG_*`` from ``<nuttx/tag.h>``) is
+packed into the upper byte of the ``priority`` argument, so the existing
+``syslog()``/``vsyslog()`` signatures carry it without new interfaces:
+
+-  ``LOG_TAGPRI(tag, pri)`` packs a tag and a priority into one value.
+-  ``LOG_GETTAG(value)`` and ``LOG_GETPRI(value)`` extract them back.
+
+The subsystem debug macros bind their tag automatically, so existing
+callers do not change: ``merr()`` logs under ``NXTAG_MM``, ``nerr()``
+under ``NXTAG_NET``, and so on.  A message is printed only when both the
+global mask slot (``NXTAG_GLOBAL``) and the message's per-tag slot allow
+its level.  The global mask is therefore a ceiling: lowering it
+suppresses every subsystem, while a per-tag mask can only further
+restrict its own subsystem.  Messages whose tag is out of range fall
+back to the global slot.
+
+The masks live in ``g_syslog_mask[]``, one ``uint8_t`` slot per tag,
+each an OR of ``LOG_MASK()`` values.  Every slot starts at
+``CONFIG_SYSLOG_DEFAULT_MASK``.
+
 Interrupt Level SYSLOG Output
 -----------------------------
 

@@ -152,7 +152,11 @@ int task_init_info(FAR struct task_group_s *group)
 #endif
 
 #ifdef CONFIG_SYSLOG
+#  ifdef CONFIG_SYSLOG_PER_TAG_MASK
+      info->ta_syslog_mask = g_syslog_mask[NXTAG_GLOBAL];
+#  else
       info->ta_syslog_mask = g_syslog_mask;
+#  endif
 #endif
 #ifdef CONFIG_MM_TASK_HEAP
       info->ta_heap = group->tg_heap;
