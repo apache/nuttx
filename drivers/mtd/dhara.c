@@ -31,6 +31,7 @@
 #include <stdio.h>
 
 #include <nuttx/nuttx.h>
+#include <nuttx/mutex.h>
 #include <nuttx/kmalloc.h>
 #include <nuttx/mtd/mtd.h>
 #include <nuttx/lib/lib.h>
@@ -158,10 +159,14 @@ static bool dhara_check_ff(FAR const uint8_t *buf, size_t size)
   for (len = 0; len < 16; len++)
     {
       if (!size)
+        {
           return true;
+        }
 
       if (*p != 0xff)
+        {
           return false;
+        }
 
       p++;
       size--;
@@ -241,9 +246,13 @@ static void dhara_insert_readcache(FAR dhara_dev_t *dev,
   FAR dq_queue_t *q = &dev->readcache;
 
   if (cache->page != DHARA_PAGE_NONE)
+    {
       dq_addfirst((dq_entry_t *)cache, q);
+    }
   else
+    {
       dq_addlast((dq_entry_t *)cache, q);
+    }
 }
 
 static void dhara_discard_readcache(FAR dhara_dev_t *dev,
@@ -359,6 +368,7 @@ static ssize_t dhara_read(FAR struct inode *inode,
   while (nsectors-- > 0)
     {
       dhara_error_t err;
+
       ret = dhara_map_read(&dev->map,
                            start_sector,
                            buffer,
@@ -403,6 +413,7 @@ static ssize_t dhara_write(FAR struct inode *inode,
   while (nsectors-- > 0)
     {
       dhara_error_t err;
+
       ret = dhara_map_write(&dev->map,
                             start_sector,
                             buffer,
@@ -448,7 +459,6 @@ static int dhara_geometry(FAR struct inode *inode,
       geometry->geo_sectorsize   = dev->geo.blocksize;
 
       strcpy(geometry->geo_model, dev->geo.model);
-      nxmutex_unlock(&dev->lock);
       return 0;
     }
 
@@ -526,6 +536,7 @@ int dhara_nand_is_bad(FAR const struct dhara_nand *n,
                       dhara_block_t bno)
 {
   FAR dhara_dev_t *dev = (FAR dhara_dev_t *)n;
+
   return MTD_ISBAD(dev->mtd, bno);
 }
 
@@ -533,6 +544,7 @@ void dhara_nand_mark_bad(FAR const struct dhara_nand *n,
                          dhara_block_t bno)
 {
   FAR dhara_dev_t *dev = (FAR dhara_dev_t *)n;
+
   MTD_MARKBAD(dev->mtd, bno);
 }
 
