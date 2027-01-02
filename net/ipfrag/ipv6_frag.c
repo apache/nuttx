@@ -127,7 +127,7 @@ static int32_t ipv6_fragin_getinfo(FAR struct iob_s *iob,
     {
       FAR struct ipv6_fragment_extension_s *fraghdr;
 
-      fraghdr = (FAR struct ipv6_fragment_extension_s *)exthdr;
+      fraghdr = (FAR struct ipv6_fragment_extension_s *)payload;
 
       /* Cut the size of fragment header, notice fragment header don't has a
        * length filed.
