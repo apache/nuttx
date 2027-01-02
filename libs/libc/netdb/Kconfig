@@ -132,11 +132,26 @@ config NETDB_HOSTCONF_PATH
 	string "Path to host configuration file"
 	default "/etc/hosts"
 
-config NETDB_MAX_ALTNAMES
-	int "Max number of alternate host names"
-	default 4
-
 endif # NETDB_HOSTFILE
+
+menuconfig NETDB_NETWORKFILE
+	bool "IPv4 networks file support"
+	depends on NET_IPv4 && FILE_STREAM
+	select LIBC_NETDB
+	---help---
+		Read network names, numbers and aliases from a text file for
+		getnetent(), getnetbyname() and getnetbyaddr(). Lines longer
+		than the NETDB_BUFSIZE buffer are skipped.
+
+config NETDB_NETWORKCONF_PATH
+	string "Path to networks file"
+	depends on NETDB_NETWORKFILE
+	default "/etc/networks"
+
+config NETDB_MAX_ALTNAMES
+	int "Max number of alternate host or network names"
+	depends on NETDB_HOSTFILE || NETDB_NETWORKFILE
+	default 4
 
 menuconfig NETDB_DNSCLIENT
 	bool "DNS Name resolution"
