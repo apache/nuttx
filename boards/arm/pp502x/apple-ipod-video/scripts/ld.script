@@ -27,11 +27,15 @@
  *
  * The image and its BSS stay in the first 32 MiB, so they fit both SDRAM
  * sizes.  The heap runs to the end of the SDRAM size found at start-up.
+ *
+ * The RAM functions run from the last 8 KiB of the internal SRAM.  They are
+ * loaded before .data, inside the part that the start-up code copies.
  */
 
 MEMORY
 {
   sdram (rwx) : ORIGIN = 0x00000000, LENGTH = 32M
+  iram  (rwx) : ORIGIN = 0x4001e000, LENGTH = 8K
 }
 
 OUTPUT_ARCH(arm)
@@ -73,6 +77,15 @@ SECTIONS
 
     _eronly = ABSOLUTE(.);
 
+    .ramfunc : ALIGN(4) {
+        _sramfuncs = ABSOLUTE(.);
+        *(.ramfunc .ramfunc.*)
+        . = ALIGN(4);
+        _eramfuncs = ABSOLUTE(.);
+    } > iram AT > sdram
+
+    _framfuncs = LOADADDR(.ramfunc);
+
     .data : ALIGN(4) {
         _sdata = ABSOLUTE(.);
         *(.data .data.*)
@@ -80,7 +93,7 @@ SECTIONS
         CONSTRUCTORS
         . = ALIGN(32);
         _edata = ABSOLUTE(.);
-    } > sdram
+    } > sdram AT > sdram
 
     .bss : ALIGN(4) {
         _sbss = ABSOLUTE(.);
