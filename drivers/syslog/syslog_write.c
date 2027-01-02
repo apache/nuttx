@@ -100,9 +100,16 @@ static bool syslog_safe_to_block(void)
 #ifdef CONFIG_ENABLE_ALL_SIGNALS
   FAR const struct tcb_s *rtcb;
 #endif
-  /* It's not safe to block in interrupts or when executing the idle loop */
 
-  if (up_interrupt_context() || sched_idletask())
+  /* It's not safe to block in interrupts, when executing the idle loop, or
+   * while a context switch is pending.  In the last case nxsched_self() (and
+   * therefore gettid()) already reports the incoming task, so taking a
+   * mutex would check its owner against the wrong task; the critical
+   * section monitor logs from the scheduler switch hooks, which makes that
+   * a reachable path.
+   */
+
+  if (up_interrupt_context() || sched_idletask() || sched_switch_pending())
     {
       return false;
     }

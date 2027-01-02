@@ -267,6 +267,20 @@
 #  define is_idle_task(t)            false
 #endif
 
+/* This macro is true while the scheduler has already selected a new task but
+ * the context switch has not completed yet: nxsched_self() refers to the
+ * incoming task while g_running_task is still the task that is actually
+ * executing.  That is the window in which nxsched_suspend_scheduler() and
+ * nxsched_resume_scheduler() run their hooks, and in which the outgoing
+ * task's registers have not been saved (xcp.regs is still NULL).
+ *
+ * Code reachable from those hooks must therefore neither block nor take a
+ * mutex: gettid() already reports the incoming task, so a lock owner check
+ * would be made against the wrong task, and blocking in the middle of a
+ * switch would corrupt the switch itself.
+ */
+
+#define sched_switch_pending()       (g_running_task != nxsched_self())
 #define REGINFO_OFFSET_INVALID       -2 /* Special value for N/A offset value */
 #define REGINFO_OFFSET_AUTO          -1 /* Calculate the offset in GDB g/G packet automatically */
 

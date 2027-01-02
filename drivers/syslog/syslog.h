@@ -62,6 +62,24 @@ extern "C"
 {
 #endif
 
+/****************************************************************************
+ * Name: syslog_register
+ *
+ * Description:
+ *   Register a simple character driver at /dev/log whose write() method
+ *   will transfer data to the SYSLOG device.  This can be useful if, for
+ *   example, you want to redirect the output of a program to the SYSLOG.
+ *
+ *   NOTE that unlike other syslog output, this data is unformatted raw
+ *   byte output with no time-stamping or any other SYSLOG features
+ *   supported.
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_SYSLOG_CHARDEV
+void syslog_register(void);
+#endif
+
 /* This is the current syslog channel in use.  It initially points to
  * g_default_channel.
  */
@@ -240,24 +258,6 @@ FAR syslog_channel_t *syslog_dev_channel(void);
 
 #ifdef CONFIG_SYSLOG_CONSOLE
 FAR syslog_channel_t *syslog_console_channel(void);
-#endif
-
-/****************************************************************************
- * Name: syslog_register
- *
- * Description:
- *   Register a simple character driver at /dev/log whose write() method
- *   will transfer data to the SYSLOG device.  This can be useful if, for
- *   example, you want to redirect the output of a program to the SYSLOG.
- *
- *   NOTE that unlike other syslog output, this data is unformatted raw
- *   byte output with no time-stamping or any other SYSLOG features
- *   supported.
- *
- ****************************************************************************/
-
-#ifdef CONFIG_SYSLOG_CHARDEV
-void syslog_register(void);
 #endif
 
 /****************************************************************************
