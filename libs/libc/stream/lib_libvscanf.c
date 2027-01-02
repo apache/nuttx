@@ -1178,8 +1178,9 @@ static int vscanf_internal(FAR struct lib_instream_s *stream, FAR int *lastc,
                             }
                         }
                       else if ((c >= '0' && c <= '9') ||
-                               (c >= 'a' && c <= 'f') ||
-                               (c >= 'A' && c <= 'F'))
+                               (base == 16 &&
+                                ((c >= 'a' && c <= 'f') ||
+                                 (c >= 'A' && c <= 'F'))))
                         {
                           sign = true;
                         }
