@@ -58,6 +58,8 @@
 #define UVC_FRAME_COMPLETE_THRESHOLD   95  /* percent */
 #define UVC_ISO_WAIT_TIMEOUT_SEC       1
 #define UVC_SLOT_WAIT_TIMEOUT_SEC      2
+#define UVC_GUID_LEN                   16
+#define UVC_FORMAT_GUID_OFFSET         5  /* 5-byte format header */
 
 /****************************************************************************
  * Private Types
@@ -71,6 +73,14 @@ struct uvc_ctrl_map_s
   uint8_t  size;
   bool     is_signed;
   uint8_t  ctrl_bit;
+};
+
+struct uvc_guid_map_s
+{
+  uint8_t  guid[UVC_GUID_LEN];
+  uint32_t fourcc;
+  uint8_t  subtype;
+  FAR const char *name;
 };
 
 /****************************************************************************
@@ -199,6 +209,55 @@ static const struct uvc_ctrl_map_s g_uvc_ctrl_map[] =
     2, false, UVC_CT_ZOOM_ABSOLUTE_BIT },
 };
 
+/* Media subtype GUID: fourcc in the first four bytes, then the fixed
+ * 0000-0010-8000-00AA00389B71 tail, in descriptor byte order.
+ */
+
+#define UVC_GUID_ENTRY(a, b, c, d, fmt, type, nm) \
+  { { (a), (b), (c), (d), 0x00, 0x00, 0x10, 0x00, \
+      0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71 }, \
+    (fmt), (type), (nm) }
+
+static const struct uvc_guid_map_s g_uvc_guid_map[] =
+{
+  UVC_GUID_ENTRY('Y', 'U', 'Y', '2', V4L2_PIX_FMT_YUYV,
+                 UVC_VS_FORMAT_UNCOMPRESSED, "YUY2 (YUYV)"),
+  UVC_GUID_ENTRY('U', 'Y', 'V', 'Y', V4L2_PIX_FMT_UYVY,
+                 UVC_VS_FORMAT_UNCOMPRESSED, "UYVY"),
+  UVC_GUID_ENTRY('N', 'V', '1', '2', V4L2_PIX_FMT_NV12,
+                 UVC_VS_FORMAT_UNCOMPRESSED, "NV12"),
+  UVC_GUID_ENTRY('Y', 'V', '1', '2', V4L2_PIX_FMT_YVU420,
+                 UVC_VS_FORMAT_UNCOMPRESSED, "YV12"),
+  UVC_GUID_ENTRY('I', '4', '2', '0', V4L2_PIX_FMT_YUV420,
+                 UVC_VS_FORMAT_UNCOMPRESSED, "I420"),
+  UVC_GUID_ENTRY('M', '4', '2', '0', V4L2_PIX_FMT_M420,
+                 UVC_VS_FORMAT_UNCOMPRESSED, "M420"),
+  UVC_GUID_ENTRY('Y', '8', '0', '0', V4L2_PIX_FMT_GREY,
+                 UVC_VS_FORMAT_UNCOMPRESSED, "GREY"),
+  UVC_GUID_ENTRY('Y', '8', 0x20, 0x20, V4L2_PIX_FMT_GREY,
+                 UVC_VS_FORMAT_UNCOMPRESSED, "GREY"),
+  UVC_GUID_ENTRY('R', 'G', 'B', 'P', V4L2_PIX_FMT_RGB565,
+                 UVC_VS_FORMAT_UNCOMPRESSED, "RGB565"),
+  UVC_GUID_ENTRY('H', '2', '6', '4', V4L2_PIX_FMT_H264,
+                 UVC_VS_FORMAT_FRAME_BASED, "H.264"),
+  UVC_GUID_ENTRY('H', '2', '6', '5', V4L2_PIX_FMT_HEVC,
+                 UVC_VS_FORMAT_FRAME_BASED, "H.265/HEVC"),
+  UVC_GUID_ENTRY('H', 'E', 'V', 'C', V4L2_PIX_FMT_HEVC,
+                 UVC_VS_FORMAT_FRAME_BASED, "H.265/HEVC"),
+
+  /* BGR3 (BGR24) carries a DirectShow GUID instead of a media subtype:
+   * e436eb7d-524f-11ce-9f53-0020af0ba770.
+   */
+
+  {
+    {
+      0x7d, 0xeb, 0x36, 0xe4, 0x4f, 0x52, 0xce, 0x11,
+      0x9f, 0x53, 0x00, 0x20, 0xaf, 0x0b, 0xa7, 0x70
+    },
+    V4L2_PIX_FMT_BGR24, UVC_VS_FORMAT_UNCOMPRESSED, "BGR24"
+  },
+};
+
 static const struct imgdata_ops_s g_uvc_imgdata_ops =
 {
   .init                     = uvc_imgdata_init,
@@ -301,6 +360,23 @@ static FAR const char *uvc_fourcc_to_string(uint32_t fourcc)
     }
 }
 
+static FAR const struct uvc_guid_map_s *
+uvc_find_guid_map(FAR const uint8_t *guid, uint8_t subtype)
+{
+  uint8_t i;
+
+  for (i = 0; i < nitems(g_uvc_guid_map); i++)
+    {
+      if (g_uvc_guid_map[i].subtype == subtype &&
+          memcmp(guid, g_uvc_guid_map[i].guid, UVC_GUID_LEN) == 0)
+        {
+          return &g_uvc_guid_map[i];
+        }
+    }
+
+  return NULL;
+}
+
 static uint32_t uvc_convert_pixelformat(uint32_t imgdata_format)
 {
   switch (imgdata_format)
@@ -336,13 +412,13 @@ static bool uvc_is_compressed_format(uint32_t fourcc)
          fourcc == V4L2_PIX_FMT_HEVC;
 }
 
-static int uvc_alloc_devno(void)
+static int uvc_alloc_devno_from(int start)
 {
   int devno;
 
-  for (devno = 0; devno < UVC_MAX_DEVNO; devno++)
+  for (devno = start; devno < UVC_MAX_DEVNO; devno++)
     {
-      uint32_t bitno = 1 << devno;
+      uint32_t bitno = 1u << devno;
 
       if (!(atomic_or(&g_uvc_devinuse, bitno) & bitno))
         {
@@ -357,7 +433,7 @@ static void uvc_free_devno(int devno)
 {
   if (devno >= 0 && devno < UVC_MAX_DEVNO)
     {
-      atomic_and(&g_uvc_devinuse, ~(1 << devno));
+      atomic_and(&g_uvc_devinuse, ~(1u << devno));
     }
 }
 
@@ -1605,9 +1681,9 @@ static void uvc_iso_frame_begin(FAR struct uvc_dev_s *dev)
  * Name: uvc_iso_decode_packet
  *
  * Description:
- *   Decode a single ISO packet. Called from per-packet callback
- *   with actual_length. Uses slot->pkt_idx to locate the packet
- *   data in the max_packet-stride buffer.
+ *   Decode a single ISO packet, given its actual length.  The caller sets
+ *   slot->pkt_idx to the packet it is handing over: the completion callback
+ *   advances it once per packet, or walks the reported lengths of a slot.
  *
  *   Reference: Linux uvc_video_decode_isoc() in uvc_video.c
  *
@@ -1615,11 +1691,11 @@ static void uvc_iso_frame_begin(FAR struct uvc_dev_s *dev)
 
 static void uvc_iso_decode_packet(FAR struct uvc_dev_s *dev,
                                   FAR struct uvc_iso_slot_s *slot,
-                                  uint16_t pkt_idx, uint32_t actual_len)
+                                  uint32_t actual_len)
 {
   FAR struct uvc_iso_pipe_s *pipe    = &dev->iso_pipe;
   uint16_t                   max_pkt = pipe->max_packet;
-  size_t                     offset  = (size_t)pkt_idx * max_pkt;
+  size_t                     offset  = slot->pkt_idx * max_pkt;
   FAR uint8_t               *pkt_buf = slot->buffer + offset;
   uint8_t                    header_len;
   uint8_t                    bm;
@@ -1630,12 +1706,20 @@ static void uvc_iso_decode_packet(FAR struct uvc_dev_s *dev,
 
   if (actual_len < 2 || actual_len > max_pkt)
     {
+      /* A lost packet (the adapter reports a loss as zero length) or a
+       * malformed one: drop the frame being assembled.
+       */
+
+      dev->iso_frame_error = true;
       return;
     }
 
   header_len = pkt_buf[0];
   if (header_len < 2 || header_len > actual_len)
     {
+      /* Malformed header: drop the frame being assembled. */
+
+      dev->iso_frame_error = true;
       return;
     }
 
@@ -1643,11 +1727,6 @@ static void uvc_iso_decode_packet(FAR struct uvc_dev_s *dev,
   fid = (bm & 0x01) != 0;
   eof = (bm & 0x02) != 0;
   err = (bm & 0x40) != 0;
-
-  if (err)
-    {
-      dev->iso_frame_error = true;
-    }
 
   /* FID tracking and frame boundary detection */
 
@@ -1678,6 +1757,11 @@ static void uvc_iso_decode_packet(FAR struct uvc_dev_s *dev,
 
       dev->iso_prev_fid = fid;
       uvc_iso_frame_begin(dev);
+    }
+
+  if (err)
+    {
+      dev->iso_frame_error = true;
     }
 
   if (!dev->iso_frame_started)
@@ -1739,8 +1823,6 @@ static void uvc_iso_slot_callback(FAR void *arg, ssize_t result)
   FAR struct uvc_iso_slot_s *slot = (FAR struct uvc_iso_slot_s *)arg;
   FAR struct uvc_dev_s      *dev;
   FAR struct uvc_iso_pipe_s *pipe;
-  uint32_t                   pktlen;
-  uint16_t                   i;
 
   /* If dev was detached (timeout during cleanup), the capture thread gave
    * up waiting.  Release the buffers ourselves and bail.
@@ -1753,14 +1835,20 @@ static void uvc_iso_slot_callback(FAR void *arg, ssize_t result)
           slot->buffer = NULL;
         }
 
+      if (slot->isoc)
+        {
+          kmm_free(slot->isoc);
+          slot->isoc = NULL;
+        }
+
       return;
     }
 
   dev = slot->dev;
   pipe = &dev->iso_pipe;
 
-  /* Ignore late or duplicate completions after the slot was retired by an
-   * error short-circuit or by stopping the stream.
+  /* Ignore late/duplicate completions after the slot was already
+   * retired (error short-circuit or stream stop).
    */
 
   if (atomic_read(&slot->state) != UVC_ISO_SLOT_SUBMITTED)
@@ -1776,32 +1864,49 @@ static void uvc_iso_slot_callback(FAR void *arg, ssize_t result)
       return;
     }
 
-  /* The transfer carries the length of every packet, which is what delimits
-   * the frames: an empty or short packet is normal and each one starts with
-   * its own payload header.
-   */
-
-  for (i = 0; i < pipe->packets_per_xfer; i++)
+  if (slot->isoc)
     {
-      pktlen = slot->pktlen[i];
+      /* One callback for the whole slot: the controller collected the
+       * length of every packet, and an empty one carries no payload, so it
+       * is skipped without dropping the frame.
+       */
 
-      if (pktlen > 0)
+      for (slot->pkt_idx = 0; slot->pkt_idx < pipe->packets_per_xfer;
+           slot->pkt_idx++)
         {
-          uvc_iso_decode_packet(dev, slot, i, pktlen);
+          if (slot->isoc->pktlen[slot->pkt_idx] > 0)
+            {
+              uvc_iso_decode_packet(dev, slot,
+                                    slot->isoc->pktlen[slot->pkt_idx]);
+            }
+        }
+
+      slot->result = 0;
+      atomic_set(&slot->state, UVC_ISO_SLOT_COMPLETED);
+      nxsem_post(&pipe->completion_sem);
+    }
+  else
+    {
+      uvc_iso_decode_packet(dev, slot, result);
+      slot->pkt_idx++;
+
+      if (slot->pkt_idx >= pipe->packets_per_xfer)
+        {
+          slot->result = 0;
+          atomic_set(&slot->state, UVC_ISO_SLOT_COMPLETED);
+          nxsem_post(&pipe->completion_sem);
         }
     }
-
-  slot->result = 0;
-  atomic_set(&slot->state, UVC_ISO_SLOT_COMPLETED);
-  nxsem_post(&pipe->completion_sem);
 }
 
 /****************************************************************************
  * Name: uvc_iso_submit_slot
  *
  * Description:
- *   Submit a FREE slot to the HCD, which reports the length of every
- *   packet when the transfer completes.
+ *   Submit a FREE slot to HCD.  A host controller that implements
+ *   DRVR_ISOCASYNCH() takes the whole slot in one call and reports the
+ *   length of every packet with it; otherwise the slot is one
+ *   DRVR_ASYNCH() transfer and the packets arrive as separate callbacks.
  *
  ****************************************************************************/
 
@@ -1809,10 +1914,10 @@ static int uvc_iso_submit_slot(FAR struct uvc_dev_s *dev,
                                FAR struct uvc_iso_slot_s *slot)
 {
   FAR struct uvc_priv_s        *priv  = dev->device;
-  FAR struct uvc_iso_pipe_s    *pipe  = &dev->iso_pipe;
   FAR struct usbhost_hubport_s *hport = priv->usbclass.hport;
   int                           ret;
 
+  slot->pkt_idx = 0;
   slot->result = 0;
 
   /* Arm before submit: a completion that lands before the SUBMITTED mark
@@ -1821,16 +1926,24 @@ static int uvc_iso_submit_slot(FAR struct uvc_dev_s *dev,
 
   atomic_set_release(&slot->state, UVC_ISO_SLOT_SUBMITTED);
 
-  slot->isoc.buffer   = slot->buffer;
-  slot->isoc.pktlen   = slot->pktlen;
-  slot->isoc.pktsize  = pipe->max_packet;
-  slot->isoc.npackets = pipe->packets_per_xfer;
-
-  ret = DRVR_ISOCASYNCH(hport->drvr,
+  if (slot->isoc)
+    {
+      ret = DRVR_ISOCASYNCH(hport->drvr,
+                            priv->isoin,
+                            slot->isoc,
+                            uvc_iso_slot_callback,
+                            slot);
+    }
+  else
+    {
+      ret = DRVR_ASYNCH(hport->drvr,
                         priv->isoin,
-                        &slot->isoc,
+                        slot->buffer,
+                        slot->buflen,
                         uvc_iso_slot_callback,
                         slot);
+    }
+
   if (ret < 0)
     {
       atomic_set(&slot->state, UVC_ISO_SLOT_FREE);
@@ -1855,6 +1968,7 @@ static int uvc_iso_pipe_init(FAR struct uvc_dev_s *dev)
   FAR struct usbhost_hubport_s *hport = priv->usbclass.hport;
   FAR struct uvc_iso_pipe_s    *pipe  = &dev->iso_pipe;
   size_t                        xfer_buf_size;
+  bool                          has_isocasynch;
   uint8_t                       i;
   uint8_t                       j;
   int                           ret;
@@ -1866,15 +1980,18 @@ static int uvc_iso_pipe_init(FAR struct uvc_dev_s *dev)
       return -EINVAL;
     }
 
+  has_isocasynch = priv->usbclass.hport != NULL &&
+                   priv->usbclass.hport->drvr != NULL &&
+                   priv->usbclass.hport->drvr->isocasynch != NULL;
+
   pipe->num_slots = UVC_ISO_PIPELINE_DEPTH;
   pipe->packets_per_xfer = UVC_PACKETS_PER_SLOT;
   xfer_buf_size = pipe->packets_per_xfer * pipe->max_packet;
 
   for (i = 0; i < pipe->num_slots; i++)
     {
-      /* The controller may need a DMA-safe or cache-aligned buffer for the
-       * transfer, so ask it for one instead of taking it from the heap.
-       */
+      pipe->slots[i].buffer = NULL;
+      pipe->slots[i].isoc = NULL;
 
       ret = DRVR_IOALLOC(hport->drvr, &pipe->slots[i].buffer,
                          xfer_buf_size);
@@ -1884,31 +2001,47 @@ static int uvc_iso_pipe_init(FAR struct uvc_dev_s *dev)
             {
               DRVR_IOFREE(hport->drvr, pipe->slots[j].buffer);
               pipe->slots[j].buffer = NULL;
+
+              if (pipe->slots[j].isoc)
+                {
+                  kmm_free(pipe->slots[j].isoc);
+                  pipe->slots[j].isoc = NULL;
+                }
             }
 
           return ret;
         }
 
-      /* The packet lengths are written by the controller but they are plain
-       * bookkeeping, not transferred data.
-       */
-
-      pipe->slots[i].pktlen = kmm_zalloc(pipe->packets_per_xfer *
-                                         sizeof(uint16_t));
-      if (!pipe->slots[i].pktlen)
+      if (has_isocasynch)
         {
-          DRVR_IOFREE(hport->drvr, pipe->slots[i].buffer);
-          pipe->slots[i].buffer = NULL;
-
-          for (j = 0; j < i; j++)
+          pipe->slots[i].isoc = kmm_zalloc(sizeof(struct usbhost_isoc_s) +
+                                           pipe->packets_per_xfer *
+                                           sizeof(uint16_t));
+          if (pipe->slots[i].isoc == NULL)
             {
-              kmm_free(pipe->slots[j].pktlen);
-              pipe->slots[j].pktlen = NULL;
-              DRVR_IOFREE(hport->drvr, pipe->slots[j].buffer);
-              pipe->slots[j].buffer = NULL;
+              DRVR_IOFREE(hport->drvr, pipe->slots[i].buffer);
+              pipe->slots[i].buffer = NULL;
+
+              for (j = 0; j < i; j++)
+                {
+                  DRVR_IOFREE(hport->drvr, pipe->slots[j].buffer);
+                  pipe->slots[j].buffer = NULL;
+
+                  if (pipe->slots[j].isoc)
+                    {
+                      kmm_free(pipe->slots[j].isoc);
+                      pipe->slots[j].isoc = NULL;
+                    }
+                }
+
+              return -ENOMEM;
             }
 
-          return -ENOMEM;
+          pipe->slots[i].isoc->buffer = pipe->slots[i].buffer;
+          pipe->slots[i].isoc->pktlen =
+            (FAR uint16_t *)(pipe->slots[i].isoc + 1);
+          pipe->slots[i].isoc->pktsize = pipe->max_packet;
+          pipe->slots[i].isoc->npackets = pipe->packets_per_xfer;
         }
 
       pipe->slots[i].buflen = xfer_buf_size;
@@ -1958,10 +2091,10 @@ static void uvc_iso_pipe_destroy(FAR struct uvc_dev_s *dev)
           pipe->slots[i].buffer = NULL;
         }
 
-      if (pipe->slots[i].pktlen)
+      if (pipe->slots[i].isoc)
         {
-          kmm_free(pipe->slots[i].pktlen);
-          pipe->slots[i].pktlen = NULL;
+          kmm_free(pipe->slots[i].isoc);
+          pipe->slots[i].isoc = NULL;
         }
     }
 
@@ -2058,8 +2191,8 @@ static int uvc_capture_thread(int argc, FAR char *argv[])
               continue;
             }
 
-          /* Decoding already happened inline via per-packet
-           * callbacks in uvc_iso_decode_packet.
+          /* Decoding already happened inline, in the slot completion
+           * callback, via uvc_iso_decode_packet().
            */
 
           if (!atomic_read(&dev->thread_running) ||
@@ -2844,11 +2977,8 @@ static int uvc_register(FAR struct uvc_priv_s *priv)
   FAR struct uvc_dev_s   *dev;
   FAR struct imgsensor_s *sensors[1];
   char                    devpath[32];
+  int                     start = 0;
   int                     ret;
-
-  snprintf(devpath, sizeof(devpath), "/dev/video%d", priv->minor);
-
-  uinfo("UVC: register devpath=%s\n", devpath);
 
   dev = kmm_zalloc(sizeof(struct uvc_dev_s));
   if (!dev)
@@ -2858,7 +2988,6 @@ static int uvc_register(FAR struct uvc_priv_s *priv)
 
   dev->device        = priv;
   priv->dev          = dev;
-  dev->minor         = priv->minor;
   dev->imgdata.ops   = &g_uvc_imgdata_ops;
   dev->imgdata.caps  = IMGDATA_CAP_DROP_FRAME;
   dev->imgsensor.ops = &g_uvc_imgsensor_ops;
@@ -2867,14 +2996,23 @@ static int uvc_register(FAR struct uvc_priv_s *priv)
 
   sensors[0] = &dev->imgsensor;
 
-  /* A name may be held by another camera driver: the bookkeeping here only
-   * knows about the cameras this driver registered, and a board with an
-   * on-board sensor next to the USB port is exactly that situation.  Walk on
-   * to the next free number instead of giving up.
+  /* The bitmap only knows the numbers this driver allocated: another camera
+   * driver may already hold the name in the video core.
    */
 
   for (; ; )
     {
+      priv->minor = uvc_alloc_devno_from(start);
+      if (priv->minor < 0)
+        {
+          ret = priv->minor;
+          break;
+        }
+
+      snprintf(devpath, sizeof(devpath), "/dev/video%d", priv->minor);
+
+      uinfo("UVC: register devpath=%s\n", devpath);
+
       ret = capture_register(devpath, &dev->imgdata, sensors, 1);
       if (ret != -EEXIST)
         {
@@ -2883,23 +3021,21 @@ static int uvc_register(FAR struct uvc_priv_s *priv)
 
       uinfo("UVC: %s is taken, trying the next number\n", devpath);
 
+      /* Give the name back and continue above it: this bitmap does not know
+       * which names other drivers hold, so taking the freed number again
+       * would loop forever.
+       */
+
+      start = priv->minor + 1;
       uvc_free_devno(priv->minor);
-
-      priv->minor = uvc_alloc_devno();
-      if (priv->minor < 0)
-        {
-          ret = priv->minor;
-          break;
-        }
-
-      dev->minor = priv->minor;
-      snprintf(devpath, sizeof(devpath), "/dev/video%d", priv->minor);
+      priv->minor = -1;
     }
 
   if (ret != OK)
     {
       uerr("UVC: capture_register failed: %d\n", ret);
       uvc_free_devno(priv->minor);
+      priv->minor = -1;
       priv->dev = NULL;
       kmm_free(dev);
       return ret;
@@ -3045,145 +3181,36 @@ static int uvc_parse_cs_interface(FAR struct uvc_priv_s *priv,
 
               fmt->format_index = idx;
               fmt->num_frames   = 0;
+              *format            = fmt;
 
-              /* For uncompressed formats, parse the GUID to determine
-               * pixel format
-               */
-
-              if (subtype == UVC_VS_FORMAT_UNCOMPRESSED &&
-                  len >= 27)
+              if (subtype == UVC_VS_FORMAT_UNCOMPRESSED ||
+                  subtype == UVC_VS_FORMAT_FRAME_BASED)
                 {
-                  /* GUID is at offset 5-20 in the descriptor */
+                  FAR const struct uvc_guid_map_s *map;
+                  FAR const uint8_t *guid;
 
-                  const uint8_t *guid = &configdesc[5];
+                  guid = &configdesc[UVC_FORMAT_GUID_OFFSET];
 
-                  /* YUY2 GUID: 59555932-0000-0010-8000-00AA00389B71 */
-
-                  static const uint8_t yuy2_guid[16] =
-                  {
-                    0x59, 0x55, 0x59, 0x32, 0x00, 0x00, 0x10, 0x00,
-                    0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71
-                  };
-
-                  /* UYVY GUID: 59565955-0000-0010-8000-00AA00389B71 */
-
-                  static const uint8_t uyvy_guid[16] =
-                  {
-                    0x55, 0x59, 0x56, 0x59, 0x00, 0x00, 0x10, 0x00,
-                    0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71
-                  };
-
-                  /* NV12 GUID: 3231564E-0000-0010-8000-00AA00389B71 */
-
-                  static const uint8_t nv12_guid[16] =
-                  {
-                    0x4e, 0x56, 0x31, 0x32, 0x00, 0x00, 0x10, 0x00,
-                    0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71
-                  };
-
-                  /* YV12 GUID: 32315659-0000-0010-8000-00AA00389B71 */
-
-                  static const uint8_t yv12_guid[16] =
-                  {
-                    0x59, 0x56, 0x31, 0x32, 0x00, 0x00, 0x10, 0x00,
-                    0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71
-                  };
-
-                  /* I420 GUID: 30323449-0000-0010-8000-00AA00389B71 */
-
-                  static const uint8_t i420_guid[16] =
-                  {
-                    0x49, 0x34, 0x32, 0x30, 0x00, 0x00, 0x10, 0x00,
-                    0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71
-                  };
-
-                  /* M420 GUID: 3032344d-0000-0010-8000-00AA00389B71 */
-
-                  static const uint8_t m420_guid[16] =
-                  {
-                    0x4d, 0x34, 0x32, 0x30, 0x00, 0x00, 0x10, 0x00,
-                    0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71
-                  };
-
-                  /* Y800 GUID: 30303859-0000-0010-8000-00AA00389B71 */
-
-                  static const uint8_t y800_guid[16] =
-                  {
-                    0x59, 0x38, 0x30, 0x30, 0x00, 0x00, 0x10, 0x00,
-                    0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71
-                  };
-
-                  /* Y8 GUID: 20203859-0000-0010-8000-00AA00389B71 */
-
-                  static const uint8_t y8_guid[16] =
-                  {
-                    0x59, 0x38, 0x20, 0x20, 0x00, 0x00, 0x10, 0x00,
-                    0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71
-                  };
-
-                  /* RGBP GUID: 50424752-0000-0010-8000-00AA00389B71 */
-
-                  static const uint8_t rgbp_guid[16] =
-                  {
-                    0x52, 0x47, 0x42, 0x50, 0x00, 0x00, 0x10, 0x00,
-                    0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71
-                  };
-
-                  /* BGR3 GUID (BGR24):
-                   * e436eb7d-524f-11ce-9f53-0020af0ba770
-                   */
-
-                  static const uint8_t bgr3_guid[16] =
-                  {
-                    0x7d, 0xeb, 0x36, 0xe4, 0x4f, 0x52, 0xce, 0x11,
-                    0x9f, 0x53, 0x00, 0x20, 0xaf, 0x0b, 0xa7, 0x70
-                  };
-
-                  if (memcmp(guid, yuy2_guid, 16) == 0)
+                  map = uvc_find_guid_map(guid, subtype);
+                  if (map != NULL)
                     {
-                      fmt->pixel_format_fourcc = V4L2_PIX_FMT_YUYV;
-                      uinfo("UVC: Format %d: YUY2 (YUYV)\n", idx);
+                      fmt->pixel_format_fourcc = map->fourcc;
+                      uinfo("UVC: Format %d: %s\n", idx, map->name);
                     }
-                  else if (memcmp(guid, uyvy_guid, 16) == 0)
+                  else if (subtype == UVC_VS_FORMAT_FRAME_BASED)
                     {
-                      fmt->pixel_format_fourcc = V4L2_PIX_FMT_UYVY;
-                      uinfo("UVC: Format %d: UYVY\n", idx);
-                    }
-                  else if (memcmp(guid, nv12_guid, 16) == 0)
-                    {
-                      fmt->pixel_format_fourcc = V4L2_PIX_FMT_NV12;
-                      uinfo("UVC: Format %d: NV12\n", idx);
-                    }
-                  else if (memcmp(guid, yv12_guid, 16) == 0)
-                    {
-                      fmt->pixel_format_fourcc = V4L2_PIX_FMT_YVU420;
-                      uinfo("UVC: Format %d: YV12\n", idx);
-                    }
-                  else if (memcmp(guid, i420_guid, 16) == 0)
-                    {
-                      fmt->pixel_format_fourcc = V4L2_PIX_FMT_YUV420;
-                      uinfo("UVC: Format %d: I420\n", idx);
-                    }
-                  else if (memcmp(guid, m420_guid, 16) == 0)
-                    {
-                      fmt->pixel_format_fourcc = V4L2_PIX_FMT_M420;
-                      uinfo("UVC: Format %d: M420\n", idx);
-                    }
-                  else if (memcmp(guid, y800_guid, 16) == 0 ||
-                           memcmp(guid, y8_guid, 16) == 0)
-                    {
-                      fmt->pixel_format_fourcc = V4L2_PIX_FMT_GREY;
-                      uinfo("UVC: Format %d: GREY\n", idx);
-                    }
-                  else if (memcmp(guid, rgbp_guid, 16) == 0)
-                    {
-                      fmt->pixel_format_fourcc = V4L2_PIX_FMT_RGB565;
-                      uinfo("UVC: Format %d: RGB565\n", idx);
-                    }
-                  else if (memcmp(guid, bgr3_guid, 16) == 0)
-                    {
-                      fmt->pixel_format_fourcc = V4L2_PIX_FMT_BGR24;
-                      uinfo("UVC: Format %d: BGR24\n", idx);
+                      /* Unknown Frame-Based GUID: construct fourcc from
+                       * first 4 bytes
+                       */
+
+                      uinfo("UVC: fmt %d: unknown FB GUID "
+                            "%02x%02x%02x%02x\n",
+                            idx, guid[0], guid[1],
+                            guid[2], guid[3]);
+                      fmt->pixel_format_fourcc = v4l2_fourcc(guid[0],
+                                                             guid[1],
+                                                             guid[2],
+                                                             guid[3]);
                     }
                   else
                     {
@@ -3224,74 +3251,7 @@ static int uvc_parse_cs_interface(FAR struct uvc_priv_s *priv,
 
                   fmt->pixel_format_fourcc = V4L2_PIX_FMT_JPEG;
                 }
-              else if (subtype == UVC_VS_FORMAT_FRAME_BASED &&
-                       len >= 28)
-                {
-                  /* Frame-Based format: H.264, H.265, VP8, etc.
-                   * GUID at offset 5-20, same as Uncompressed.
-                   * bVariableSize at offset 27 indicates compression.
-                   * Reference: Linux uvc_parse_format (uvc_driver.c)
-                   */
 
-                  const uint8_t *guid = &configdesc[5];
-
-                  /* H.264 GUID: 48323634-0000-0010-8000-00AA00389B71 */
-
-                  static const uint8_t h264_guid[16] =
-                  {
-                    0x48, 0x32, 0x36, 0x34, 0x00, 0x00, 0x10, 0x00,
-                    0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71
-                  };
-
-                  /* H.265/HEVC GUID:
-                   * 48323635-0000-0010-8000-00AA00389B71
-                   */
-
-                  static const uint8_t h265_guid[16] =
-                  {
-                    0x48, 0x32, 0x36, 0x35, 0x00, 0x00, 0x10, 0x00,
-                    0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71
-                  };
-
-                  /* HEVC GUID:
-                   * 48455643-0000-0010-8000-00AA00389B71
-                   */
-
-                  static const uint8_t hevc_guid[16] =
-                  {
-                    0x48, 0x45, 0x56, 0x43, 0x00, 0x00, 0x10, 0x00,
-                    0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71
-                  };
-
-                  if (memcmp(guid, h264_guid, 16) == 0)
-                    {
-                      fmt->pixel_format_fourcc = V4L2_PIX_FMT_H264;
-                      uinfo("UVC: Format %d: H.264\n", idx);
-                    }
-                  else if (memcmp(guid, h265_guid, 16) == 0 ||
-                           memcmp(guid, hevc_guid, 16) == 0)
-                    {
-                      fmt->pixel_format_fourcc = V4L2_PIX_FMT_HEVC;
-                      uinfo("UVC: Format %d: H.265/HEVC\n", idx);
-                    }
-                  else
-                    {
-                      /* Unknown Frame-Based GUID: construct fourcc from
-                       * first 4 bytes
-                       */
-
-                      uinfo("UVC: fmt %d: unknown FB GUID "
-                            "%02x%02x%02x%02x\n",
-                            idx, guid[0], guid[1],
-                            guid[2], guid[3]);
-                      fmt->pixel_format_fourcc = v4l2_fourcc(guid[0],
-                                                             guid[1],
-                                                             guid[2],
-                                                             guid[3]);
-                    }
-                }
-
-              *format = fmt;
               uinfo("UVC: fmt %d type=0x%02x "
                     "fourcc=0x%08" PRIx32 "\n",
                     idx, subtype,
@@ -3325,7 +3285,7 @@ static int uvc_parse_cs_interface(FAR struct uvc_priv_s *priv,
 
           if (*format == NULL)
             {
-              uerr("ERROR: Frame descriptor without format\n");
+              uinfo("UVC: frame descriptor without format, skipped\n");
               break;
             }
 
@@ -3335,7 +3295,6 @@ static int uvc_parse_cs_interface(FAR struct uvc_priv_s *priv,
                 &(*format)->frames[(*format)->num_frames++];
               uint8_t intv_offset;
               uint8_t type_offset;
-              uint8_t num_interval;
 
               frame->frame_index = configdesc[3];
               frame->width       = uvc_getle16(&configdesc[5]);
@@ -3360,25 +3319,19 @@ static int uvc_parse_cs_interface(FAR struct uvc_priv_s *priv,
 
               frame->interval =
                 uvc_getle32(&configdesc[intv_offset]);
+              frame->num_interval = configdesc[type_offset];
 
-              /* The descriptor count is only a hint: it can exceed what the
-               * array holds, and a continuous-interval frame reports zero.
-               * Leave num_interval at zero unless the whole list fits, so
-               * that nothing indexes past intervals[].
-               */
+              /* Parse discrete interval list */
 
-              num_interval = configdesc[type_offset];
-              frame->num_interval = 0;
+              frame->num_interval =
+                MIN(frame->num_interval, UVC_MAX_FRAME_INTERVALS);
 
-              if (num_interval > 0 &&
-                  num_interval <= UVC_MAX_FRAME_INTERVALS &&
+              if (frame->num_interval > 0 &&
                   (uint32_t)(type_offset + 1) +
-                      num_interval * 4 <= len)
+                      frame->num_interval * 4 <= len)
                 {
                   uint8_t k;
                   uint8_t list_offset = type_offset + 1;
-
-                  frame->num_interval = num_interval;
 
                   for (k = 0; k < frame->num_interval; k++)
                     {
@@ -3397,6 +3350,7 @@ static int uvc_parse_cs_interface(FAR struct uvc_priv_s *priv,
                 }
               else
                 {
+                  frame->num_interval = 0;
                   uinfo("UVC: Frame %d: %dx%d, "
                         "interval=%" PRIu32 " (continuous)\n",
                         frame->frame_index,
@@ -3715,12 +3669,7 @@ uvc_create(FAR struct usbhost_hubport_s *hport,
 
   atomic_set(&priv->crefs, 1);
 
-  priv->minor = uvc_alloc_devno();
-  if (priv->minor < 0)
-    {
-      kmm_free(priv);
-      return NULL;
-    }
+  priv->minor = -1;
 
   return &priv->usbclass;
 }
