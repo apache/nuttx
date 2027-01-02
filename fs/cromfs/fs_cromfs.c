@@ -119,11 +119,11 @@ static uint32_t cromfs_addr2offset(FAR const struct cromfs_volume_s *fs,
                                    FAR const void *addr);
 static int      cromfs_follow_link(FAR const struct cromfs_volume_s *fs,
                                    FAR const struct cromfs_node_s **ppnode,
-                                   bool follow,
+                                   FAR uint32_t *target,
                                    FAR struct cromfs_node_s *newnode);
 static int      cromfs_foreach_node(FAR const struct cromfs_volume_s *fs,
                                     FAR const struct cromfs_node_s *node,
-                                    bool follow, cromfs_foreach_t callback,
+                                    cromfs_foreach_t callback,
                                     FAR void *arg);
 static uint16_t cromfs_seglen(FAR const char *relpath);
 static int      cromfs_child_node(FAR const struct cromfs_volume_s *fs,
@@ -311,7 +311,7 @@ static uint32_t cromfs_addr2offset(FAR const struct cromfs_volume_s *fs,
 
 static int cromfs_follow_link(FAR const struct cromfs_volume_s *fs,
                               FAR const struct cromfs_node_s **ppnode,
-                              bool follow,
+                              FAR uint32_t *target,
                               FAR struct cromfs_node_s *newnode)
 {
   FAR const struct cromfs_node_s *linknode;
@@ -369,24 +369,19 @@ static int cromfs_follow_link(FAR const struct cromfs_volume_s *fs,
           return OK;
         }
 
-      /* Copy the origin node file name into the writable node copy */
+      /* Open the target, but keep walking the link's own directory. */
+
+      if (target != NULL)
+        {
+          *target = node->u.cn_link;
+        }
 
       newnode->cn_name   = node->cn_name;
       newnode->cn_pad    = 0;
-
-      /* Copy all attributes of the target node, but retain the hard link
-       * file name and, possibly, the peer node reference.
-       */
-
       newnode->cn_mode   = linknode->cn_mode;
       newnode->cn_size   = linknode->cn_size;
       newnode->u.cn_link = linknode->u.cn_link;
-
-      /* Copy the peer node offset, changing the peer only if we are
-       * following the hard link in the traversal.
-       */
-
-      newnode->cn_peer   = follow ? linknode->cn_peer : node->cn_peer;
+      newnode->cn_peer   = node->cn_peer;
 
       /* Switch from the original read-only in ROM to the writable copy in
        * on the stack.
@@ -405,14 +400,13 @@ static int cromfs_follow_link(FAR const struct cromfs_volume_s *fs,
  * Description:
  *   Visit each node in the file system, performing the requested callback
  *   for each node.  The attributes of the hard link are replaced with the
- *   attributes of the target node.  Optionally, traversal can be forced to
- *   follow the hard link paths.
+ *   attributes of the target node.
  *
  ****************************************************************************/
 
 static int cromfs_foreach_node(FAR const struct cromfs_volume_s *fs,
                                FAR const struct cromfs_node_s *node,
-                               bool follow, cromfs_foreach_t callback,
+                               cromfs_foreach_t callback,
                                FAR void *arg)
 {
   FAR const struct cromfs_node_s *pnode;
@@ -431,7 +425,7 @@ static int cromfs_foreach_node(FAR const struct cromfs_volume_s *fs,
     {
       /* Follow any hard links */
 
-      ret = cromfs_follow_link(fs, &pnode, follow, &newnode);
+      ret = cromfs_follow_link(fs, &pnode, &offset, &newnode);
       if (ret < 0)
         {
           return ret;
@@ -500,7 +494,7 @@ static int cromfs_child_node(FAR const struct cromfs_volume_s *fs,
    */
 
   pnode  = child;
-  ret    = cromfs_follow_link(fs, &pnode, false, &newnode);
+  ret    = cromfs_follow_link(fs, &pnode, NULL, &newnode);
   if (ret < 0)
     {
       return ret;
@@ -644,7 +638,7 @@ static int cromfs_compare_node(FAR const struct cromfs_volume_s *fs,
 
       /* Then recurse */
 
-      return cromfs_foreach_node(fs, child, true, cromfs_compare_node,
+      return cromfs_foreach_node(fs, child, cromfs_compare_node,
                                  cpnode);
     }
 
@@ -686,7 +680,7 @@ static int cromfs_find_node(FAR const struct cromfs_volume_s *fs,
        * defined.
        */
 
-      ret = cromfs_follow_link(fs, &root, false, &newnode);
+      ret = cromfs_follow_link(fs, &root, NULL, &newnode);
       if (ret < 0)
         {
           return ret;
@@ -714,7 +708,7 @@ static int cromfs_find_node(FAR const struct cromfs_volume_s *fs,
   cpnode.offset  = fs->cv_root;
   cpnode.seglen  = (uint16_t)cromfs_seglen(relpath);
 
-  ret = cromfs_foreach_node(fs, root, false, cromfs_compare_node, &cpnode);
+  ret = cromfs_foreach_node(fs, root, cromfs_compare_node, &cpnode);
   if (ret > 0)
     {
       *offset = cpnode.offset;
@@ -1337,7 +1331,7 @@ static int cromfs_readdir(FAR struct inode *mountpt,
 
   /* Get the attributes of the node by following the hard link. */
 
-  ret = cromfs_follow_link(fs, &node, false, &newnode);
+  ret = cromfs_follow_link(fs, &node, NULL, &newnode);
   if (ret < 0)
     {
       return ret;
