@@ -28,8 +28,8 @@ if(CONFIG_MM_KASAN)
        -fno-sanitize=pointer-compare -fno-sanitize=pointer-subtract)
 
   if(NOT "${CONFIG_MM_KASAN_MARK_LOCATION}" STREQUAL "")
-    target_compile_definitions(
-      mm PRIVATE -DMM_KASAN_MARK_LOCATION="${CONFIG_MM_KASAN_MARK_LOCATION}")
+    list(APPEND FLAGS
+         -DMM_KASAN_MARK_LOCATION="${CONFIG_MM_KASAN_MARK_LOCATION}")
   endif()
 
 endif()
