@@ -27,6 +27,16 @@
 # zblue needs the Linux HCI socket and ELF section start/stop symbols
 -Darwin,sim:zblue
 
+# Build selected configurations with Clang
+-,sim:taskmonitor
+-,sim:watchdog
+-,sim:watchdog-notifier
+-,sim:tcpblaster
+/sim/*/*/*/taskmonitor,CONFIG_SIM_TOOLCHAIN_CLANG
+/sim/*/*/*/watchdog,CONFIG_SIM_TOOLCHAIN_CLANG
+/sim/*/*/*/watchdog-notifier,CONFIG_SIM_TOOLCHAIN_CLANG
+/sim/*/*/*/tcpblaster,CONFIG_SIM_TOOLCHAIN_CLANG
+
 # Boards build by CMake
 CMake,sim:ostest
 CMake,sim:ostest_oneholder

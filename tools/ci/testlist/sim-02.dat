@@ -36,6 +36,18 @@
 # macOS matter compilation is not currently supported
 -Darwin,sim:matter
 
+# Build selected configurations with Clang
+-,sim:nsh
+-,sim:minmea
+-,sim:note
+-,sim:smp
+-,sim:mw
+/sim/*/*/*/nsh,CONFIG_SIM_TOOLCHAIN_CLANG
+/sim/*/*/*/minmea,CONFIG_SIM_TOOLCHAIN_CLANG
+/sim/*/*/*/note,CONFIG_SIM_TOOLCHAIN_CLANG
+/sim/*/*/*/smp,CONFIG_SIM_TOOLCHAIN_CLANG
+/sim/*/*/*/mw,CONFIG_SIM_TOOLCHAIN_CLANG
+
 # Boards build by CMake
 CMake,sim:dynconns
 CMake,sim:fb

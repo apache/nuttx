@@ -261,6 +261,10 @@ endif()
 
 set(PREPROCESS ${CMAKE_C_COMPILER} ${CMAKE_C_FLAG_ARGS} -E -P -x c)
 
+if(CONFIG_LIBM_TOOLCHAIN)
+  add_compile_options(--config=newlib.cfg)
+endif()
+
 # override nuttx_find_toolchain_lib
 
 set(NUTTX_FIND_TOOLCHAIN_LIB_DEFINED true)

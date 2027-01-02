@@ -196,9 +196,15 @@ else ifeq ($(CONFIG_HOST_MACOS),y)
 endif
 
 
-CC = $(CROSSDEV)cc
-CXX = $(CROSSDEV)c++
-CPP = $(CROSSDEV)cc -E -P -x c
+ifeq ($(CONFIG_ARCH_TOOLCHAIN_CLANG),y)
+  CC = clang
+  CXX = clang++
+  CPP = clang -E -P -x c
+else
+  CC = $(CROSSDEV)cc
+  CXX = $(CROSSDEV)c++
+  CPP = $(CROSSDEV)cc -E -P -x c
+endif
 LD = $(CROSSDEV)ld
 ifeq ($(CONFIG_HOST_MACOS),y)
 STRIP = $(CROSSDEV)strip
@@ -360,8 +366,10 @@ else ifeq ($(CONFIG_HOST_MACOS)$(CONFIG_HOST_ARM64),)
   # only libgcc_s.so.1 (no libgcc_s.a), and -no-pie forces gcc to look for
   # the static archive; skipping it lets gcc use the default PIE link path
   # which works correctly on aarch64 hosts.
-  ARCHCFLAGS += -no-pie
-  ARCHPICFLAGS += -no-pie
+  ifeq ($(CONFIG_ARCH_TOOLCHAIN_GCC),y)
+    ARCHCFLAGS += -no-pie
+    ARCHPICFLAGS += -no-pie
+  endif
   LDFLAGS += -no-pie
 endif
 

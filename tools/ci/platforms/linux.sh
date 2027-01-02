@@ -35,14 +35,17 @@ arm_clang_toolchain() {
 
   if [ ! -f "${NUTTXTOOLS}/clang-arm-none-eabi/bin/clang" ]; then
     local basefile
-    basefile=LLVMEmbeddedToolchainForArm-17.0.1-Linux-x86_64
+    basefile=ATfE-21.1.1-Linux-x86_64
     cd "${NUTTXTOOLS}"
     # Download the latest ARM clang toolchain prebuilt by ARM
-    curl -O -L -s https://github.com/ARM-software/LLVM-embedded-toolchain-for-Arm/releases/download/release-17.0.1/${basefile}.tar.xz
+    curl -O -L -s https://github.com/arm/arm-toolchain/releases/download/release-21.1.1-ATfE/${basefile}.tar.xz
+    curl -O -L -s https://github.com/arm/arm-toolchain/releases/download/release-21.1.1-ATfE/ATfE-newlib-overlay-21.1.1.tar.xz
     xz -d ${basefile}.tar.xz
+    xz -d ATfE-newlib-overlay-21.1.1.tar.xz
     tar xf ${basefile}.tar
+    tar xf ATfE-newlib-overlay-21.1.1.tar -C ${basefile}
     mv ${basefile} clang-arm-none-eabi
-    rm ${basefile}.tar
+    rm ${basefile}.tar ATfE-newlib-overlay-21.1.1.tar
   fi
 
   command clang --version

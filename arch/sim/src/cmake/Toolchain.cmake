@@ -46,6 +46,12 @@ if(APPLE AND CONFIG_SIM_TOOLCHAIN_GCC)
   endif()
 endif()
 
+if(CONFIG_ARCH_TOOLCHAIN_CLANG)
+  set(CMAKE_C_COMPILER clang)
+  set(CMAKE_CXX_COMPILER clang++)
+  set(CMAKE_ASM_COMPILER clang)
+endif()
+
 # Ninja archives large object lists through response files. Use LLVM binutils
 # because macOS /usr/bin/ar does not understand the @rsp syntax.
 if(APPLE)
@@ -280,7 +286,9 @@ elseif(NOT APPLE AND NOT SIM_HOST_ARM64)
   # only libgcc_s.so.1 (no libgcc_s.a), and -no-pie forces gcc to look for the
   # static archive; skipping it lets gcc use the default PIE link path which
   # works correctly on aarch64 hosts.
-  add_compile_options(-no-pie)
+  if(NOT CONFIG_ARCH_TOOLCHAIN_CLANG)
+    add_compile_options(-no-pie)
+  endif()
   add_link_options(-no-pie)
 endif()
 

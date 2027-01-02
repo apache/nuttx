@@ -20,6 +20,8 @@
 #
 # ##############################################################################
 
+# Toolchain selection (Clang/GCC) is done in arch/sim/src/cmake/Toolchain.cmake.
+
 add_subdirectory(src)
 
 if(CONFIG_HOST_LINUX)

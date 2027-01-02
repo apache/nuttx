@@ -96,13 +96,17 @@ function arm_clang_toolchain {
       if (-not (Test-Path -Path "$NUTTXTOOLS\clang-arm-none-eabi\bin\clang.exe")) {
         # Download the file
         Write-Host "Download: ARM clang toolchain" -ForegroundColor Green
-        $basefile = "LLVMEmbeddedToolchainForArm-17.0.1-Windows-x86_64"
+        $basefile = "ATfE-21.1.1-Windows-x86_64"
         Set-Location "$NUTTXTOOLS"
         # Download the latest ARM clang toolchain prebuilt by ARM
-        Invoke-WebRequest -Uri "https://github.com/ARM-software/LLVM-embedded-toolchain-for-Arm/releases/download/release-17.0.1/$basefile.zip" -OutFile "$NUTTXTOOLS\$basefile.zip" -ErrorAction Stop
+        Invoke-WebRequest -Uri "https://github.com/arm/arm-toolchain/releases/download/release-21.1.1-ATfE/$basefile.zip" -OutFile "$NUTTXTOOLS\$basefile.zip" -ErrorAction Stop
         Expand-Archive "$NUTTXTOOLS\$basefile.zip"
-        Move-Item -Path "$basefile\$basefile" -Destination "clang-arm-none-eabi"
+        Move-Item -Path "$basefile" -Destination "clang-arm-none-eabi"
+        # The newlib overlay provides the newlib runtime (incl. libm) and newlib.cfg
+        Invoke-WebRequest -Uri "https://github.com/arm/arm-toolchain/releases/download/release-21.1.1-ATfE/ATfE-newlib-overlay-21.1.1.tar.xz" -OutFile "$NUTTXTOOLS\ATfE-newlib-overlay-21.1.1.tar.xz" -ErrorAction Stop
+        tar -C "$NUTTXTOOLS\clang-arm-none-eabi" -xJf "$NUTTXTOOLS\ATfE-newlib-overlay-21.1.1.tar.xz"
         Remove-Item "$basefile*" -Force
+        Remove-Item "$NUTTXTOOLS\ATfE-newlib-overlay-21.1.1.tar.xz" -Force
       }
     }
     clang --version

@@ -543,7 +543,7 @@ function run {
 function dotest {
   echo "===================================================================================="
   config=`echo $1 | cut -d',' -f1`
-  check=${HOST},${config/\//:}
+  check=${HOST},${1/\//:}
 
   skip=0
   for re in $blacklist; do
