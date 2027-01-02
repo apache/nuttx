@@ -114,7 +114,7 @@ static uint64_t cpuload_callback(FAR const hrtimer_t *timer,
                                  uint64_t expired)
 {
   nxsched_process_cpuload_ticks(CPULOAD_SAMPLING_PERIOD);
-  return TICK2NSEC((uint64_t)CPULOAD_SAMPLING_PERIOD);
+  return TICK2NSEC(CPULOAD_SAMPLING_PERIOD);
 }
 #endif
 
@@ -299,7 +299,7 @@ void cpuload_init(void)
   static hrtimer_t g_cpuload_timer;
 
   hrtimer_start(&g_cpuload_timer, cpuload_callback,
-                TICK2NSEC((uint64_t)CPULOAD_SAMPLING_PERIOD),
+                TICK2NSEC(CPULOAD_SAMPLING_PERIOD),
                 HRTIMER_MODE_REL);
 }
 #endif

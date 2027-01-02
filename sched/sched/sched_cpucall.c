@@ -527,5 +527,5 @@ int nxsched_cpu_call_delay(cpu_set_t cpuset, clock_t delay,
 {
   data->cpuset = cpuset;
   return hrtimer_start(&data->delay, nxsched_cpu_call_delay_cb,
-                       TICK2NSEC((uint64_t)delay), HRTIMER_MODE_REL);
+                       TICK2NSEC(delay), HRTIMER_MODE_REL);
 }

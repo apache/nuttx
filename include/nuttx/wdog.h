@@ -33,7 +33,6 @@
 #include <nuttx/compiler.h>
 #include <nuttx/clock.h>
 #include <nuttx/hrtimer.h>
-#include <nuttx/list.h>
 #include <errno.h>
 #include <stdint.h>
 
@@ -143,7 +142,7 @@ int wd_start_abstick(FAR struct wdog_s *wdog, clock_t ticks,
                      wdentry_t wdentry, wdparm_t arg)
 {
   return wdog != NULL && wdentry != NULL ?
-         wd_start_abstick_internal(wdog, TICK2NSEC((uint64_t)ticks),
+         wd_start_abstick_internal(wdog, TICK2NSEC(ticks),
                                    wdentry, arg) :
          -EINVAL;
 }
@@ -232,7 +231,7 @@ int wd_start_next(FAR struct wdog_s *wdog, clock_t delay,
 
   return delay <= WDOG_MAX_DELAY && wdog && wdentry ?
          wd_start_abstick_internal(wdog,
-                          wdog->timer.expired + TICK2NSEC((uint64_t)delay),
+                          wdog->timer.expired + TICK2NSEC(delay),
                           wdentry, arg) : -EINVAL;
 }
 

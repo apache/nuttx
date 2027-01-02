@@ -173,7 +173,7 @@
 #define HSEC2TICK(dsec)       MSEC2TICK((dsec) * MSEC_PER_HSEC)
 #define SEC2TICK(sec)         MSEC2TICK((sec)  * MSEC_PER_SEC)
 
-#define TICK2NSEC(tick)       ((tick) * NSEC_PER_TICK)
+#define TICK2NSEC(tick)       ((uint64_t)(tick) * NSEC_PER_TICK)
 #define TICK2USEC(tick)       ((tick) * USEC_PER_TICK)
 
 #if (MSEC_PER_TICK * USEC_PER_MSEC) == USEC_PER_TICK

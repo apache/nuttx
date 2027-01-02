@@ -641,7 +641,7 @@ void *bl_os_zalloc(unsigned int size)
 
 static void bl_os_update_time(struct timespec *timespec, uint32_t ticks)
 {
-  uint32_t tmp;
+  clock_t tmp;
 
   tmp = TICK2SEC(ticks);
   timespec->tv_sec += tmp;
