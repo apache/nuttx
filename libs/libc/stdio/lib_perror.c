@@ -58,19 +58,31 @@
 
 void perror(FAR const char *s)
 {
+  int errcode = get_errno();
+  FAR const char *prefix = "";
+  FAR const char *separator = "";
+
+  if (s != NULL && *s != '\0')
+    {
+      prefix = s;
+      separator = ": ";
+    }
+
   /* If strerror() is not enabled, then just print the error number */
 
 #ifdef CONFIG_LIBC_STRERROR
 #  ifdef CONFIG_FILE_STREAM
-  fprintf(PERROR_STREAM, "%s: %s\n", s, strerror(get_errno()));
+  fprintf(PERROR_STREAM, "%s%s%s\n", prefix, separator,
+          strerror(errcode));
 #  else
-  dprintf(PERROR_FILENO, "%s: %s\n", s, strerror(get_errno()));
+  dprintf(PERROR_FILENO, "%s%s%s\n", prefix, separator,
+          strerror(errcode));
 #  endif
 #else
 #  ifdef CONFIG_FILE_STREAM
-  fprintf(PERROR_STREAM, "%s: Error %d\n", s, get_errno());
+  fprintf(PERROR_STREAM, "%s%sError %d\n", prefix, separator, errcode);
 #  else
-  dprintf(PERROR_FILENO, "%s: Error %d\n", s, get_errno());
+  dprintf(PERROR_FILENO, "%s%sError %d\n", prefix, separator, errcode);
 #  endif
 #endif
 }
