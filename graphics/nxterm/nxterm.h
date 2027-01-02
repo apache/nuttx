@@ -142,6 +142,7 @@ struct nxterm_state_s
   /* Font cache data storage */
 
   FCACHE fcache;                             /* Font cache handle */
+  bool cursorhidden;                         /* DEC private mode 25 */
   struct nxterm_bitmap_s cursor;
   struct nxterm_bitmap_s bm[CONFIG_NXTERM_MXCHARS];
 
@@ -216,6 +217,7 @@ enum nxterm_vt100state_e nxterm_vt100(FAR struct nxterm_state_s *priv,
 /* Generic text display helpers */
 
 void nxterm_home(FAR struct nxterm_state_s *priv);
+void nxterm_cursorleft(FAR struct nxterm_state_s *priv);
 void nxterm_clear(FAR struct nxterm_state_s *priv);
 void nxterm_newline(FAR struct nxterm_state_s *priv);
 FAR const
