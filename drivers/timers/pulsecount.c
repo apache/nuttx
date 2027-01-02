@@ -172,6 +172,7 @@ static int pulsecount_close(FAR struct file *filep)
 
       DEBUGASSERT(lower->ops->shutdown != NULL);
       lower->ops->shutdown(lower);
+      upper->started = false;
     }
 
   nxmutex_unlock(&upper->lock);
