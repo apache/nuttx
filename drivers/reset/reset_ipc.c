@@ -47,6 +47,22 @@
 #include <nuttx/wqueue.h>
 
 /****************************************************************************
+ * Pre-processor Definitions
+ ****************************************************************************/
+
+#ifdef CONFIG_ARCH_TRUSTZONE_SECURE
+/* Secure and non-secure worlds share the CPU: pausing or resetting would
+ * stall or reboot the non-secure side too.  Only PANIC and the
+ * transport-private STOP are acted on.
+ */
+
+#  define RESET_IPC_STATUS_DROPPED(s) \
+  ((s) != BOARDIOC_SOFTRESETCAUSE_PANIC && (s) != RESET_REASON_PRIVATE)
+#else
+#  define RESET_IPC_STATUS_DROPPED(s) false
+#endif
+
+/****************************************************************************
  * Private Function Prototypes
  ****************************************************************************/
 
@@ -180,6 +196,14 @@ static void reset_ipc_check_peer(FAR struct reset_ipc_s *ipc)
       return;
     }
 
+  if (RESET_IPC_STATUS_DROPPED(status))
+    {
+      /* Echo so the sender doesn't wait out its timeout. */
+
+      *ipc->local = status;
+      return;
+    }
+
   ipc->shadow = status;
 
   if (status == RESET_IPC_PAUSE)
@@ -282,7 +306,8 @@ static int reset_ipc_set_status(FAR struct reset_ipc_s *ipc,
    * status it asked for taken; only the interrupt is spared.
    */
 
-  if (status == *ipc->local || status == ipc->shadow)
+  if (status == *ipc->local || status == ipc->shadow ||
+      RESET_IPC_STATUS_DROPPED(status))
     {
       *ipc->local = status;
       return OK;
