@@ -59,8 +59,9 @@
  *   argv-element, or the text of the following argv-element, in optarg.
  *
  *   NOTES:
- *   1. opterr is not supported and this implementation of getopt() never
- *      printfs error messages.
+ *   1. getopt() prints a message on stderr for an unknown option or a
+ *      missing argument, unless opterr is 0 or optstring starts with ':'
+ *      (after a leading '+').
  *   2. getopt is NOT threadsafe!
  *   3. This version of getopt() does not reset global variables until
  *      -1 is returned.  As a result, your command line parsing loops

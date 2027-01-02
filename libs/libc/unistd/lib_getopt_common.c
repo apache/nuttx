@@ -28,6 +28,7 @@
 
 #include <assert.h>
 #include <stdbool.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "unistd.h"
@@ -108,6 +109,33 @@ static bool getopt_is_same_argv(FAR struct getopt_s *go, int argc,
  ****************************************************************************/
 
 /****************************************************************************
+ * Name: getopt_print_error
+ *
+ * Description:
+ *   Print a message about a wrong option on stderr, unless opterr is 0 or
+ *   optstring starts with ':'.
+ *
+ * Input Parameters:
+ *   go        - The getopt() variables
+ *   argv      - The arguments, argv[0] is the name of the program
+ *   noarg_ret - ':' if optstring starts with ':'
+ *   msg       - What is wrong
+ *   opt       - The option
+ *   len       - The length of the option, or -1 for the complete string
+ *
+ ****************************************************************************/
+
+void getopt_print_error(FAR struct getopt_s *go, FAR char * const argv[],
+                        int noarg_ret, FAR const char *msg,
+                        FAR const char *opt, int len)
+{
+  if (go->go_opterr != 0 && noarg_ret != ':')
+    {
+      dprintf(STDERR_FILENO, "%s: %s -- %.*s\n", argv[0], msg, len, opt);
+    }
+}
+
+/****************************************************************************
  * Name: getopt_common
  *
  * Description:
@@ -149,8 +177,9 @@ static bool getopt_is_same_argv(FAR struct getopt_s *go, int argc,
  *   parsed as a short option instead.
  *
  *   NOTES:
- *   1. opterr is not supported and this implementation of getopt() never
- *      printfs error messages.
+ *   1. getopt() prints a message on stderr for an unknown option or a
+ *      missing argument, unless opterr is 0 or optstring starts with ':'
+ *      (after a leading '+').
  *   2. getopt is NOT threadsafe!
  *   3. This version of getopt() does not reset global variables until
  *      -1 is returned.  As a result, your command line parsing loops
@@ -288,6 +317,8 @@ int getopt_common(int argc, FAR char * const argv[],
 
       if (*go->go_optptr == ':')
         {
+          getopt_print_error(go, argv, noarg_ret, "unknown option",
+                             go->go_optptr, 1);
           go->go_optopt = ':';
           getopt_next_char(go);
           return '?';
@@ -334,6 +365,8 @@ int getopt_common(int argc, FAR char * const argv[],
                 {
                   /* Skip over the unrecognized long option. */
 
+                  getopt_print_error(go, argv, noarg_ret, "unknown option",
+                                     go->go_optptr, -1);
                   go->go_optind++;
                   go->go_optptr = NULL;
                 }
@@ -365,6 +398,8 @@ int getopt_common(int argc, FAR char * const argv[],
                 {
                   /* Skip over the unrecognized long option. */
 
+                  getopt_print_error(go, argv, noarg_ret, "unknown option",
+                                     go->go_optptr, -1);
                   go->go_optind++;
                   go->go_optptr = NULL;
                   return ret;
@@ -391,6 +426,8 @@ int getopt_common(int argc, FAR char * const argv[],
 
               DEBUGASSERT(go->go_optptr != NULL);
 
+              getopt_print_error(go, argv, noarg_ret, "unknown option",
+                                 go->go_optptr, 1);
               go->go_optopt = *go->go_optptr;
               go->go_optptr = NULL;
               go->go_optind++;
@@ -416,6 +453,8 @@ int getopt_common(int argc, FAR char * const argv[],
         {
           /* No this character is not in the list of valid options */
 
+          getopt_print_error(go, argv, noarg_ret, "unknown option",
+                             go->go_optptr, 1);
           go->go_optopt = *go->go_optptr;
           getopt_next_char(go);
           return '?';
@@ -474,7 +513,14 @@ int getopt_common(int argc, FAR char * const argv[],
 
       /* Two colons means that the argument is optional. */
 
-      return (optchar[2] == ':') ? *optchar : noarg_ret;
+      if (optchar[2] == ':')
+        {
+          return *optchar;
+        }
+
+      getopt_print_error(go, argv, noarg_ret,
+                         "option requires an argument", optchar, 1);
+      return noarg_ret;
     }
 
   /* Restore the initial, uninitialized state, and return an error. */

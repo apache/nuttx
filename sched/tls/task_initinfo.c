@@ -152,9 +152,12 @@ int task_init_info(FAR struct task_group_s *group)
 #endif
 
 #ifndef CONFIG_BUILD_KERNEL
-      /* The index of the first argument for getopt() */
+      /* The index of the first argument for getopt(), which prints messages
+       * until the program sets opterr to 0
+       */
 
       info->ta_getopt.go_optind = 1;
+      info->ta_getopt.go_opterr = 1;
 #endif
 
 #ifdef CONFIG_SYSLOG
