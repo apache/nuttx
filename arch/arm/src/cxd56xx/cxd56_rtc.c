@@ -248,12 +248,14 @@ static void cxd56_rtc_initialize(wdparm_t arg)
 #ifdef CONFIG_CXD56_RTC_LATEINIT
   static struct wdog_s s_wdog;
   static int s_retry = 0;
+#endif
 
+  g_rtc_save = (struct rtc_backup_s *)BKUP->rtc_saved_data;
+
+#ifdef CONFIG_CXD56_RTC_LATEINIT
   /* Check whether RTC clock source selects the external RTC and the
    * synchronization from the external RTC is completed.
    */
-
-  g_rtc_save = (struct rtc_backup_s *)BKUP->rtc_saved_data;
 
   if (((getreg32(CXD56_TOPREG_CKSEL_ROOT) & STATUS_RTC_MASK)
        != STATUS_RTC_SEL) ||
