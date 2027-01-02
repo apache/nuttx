@@ -966,4 +966,35 @@ config INPUT_MPR121_KEYPAD_BUFSIZE
 		Size of the keyboard event buffer for each open file descriptor.
 
 endif # INPUT_MPR121_KEYPAD
+
+config INPUT_IPOD_CLICKWHEEL
+	bool "iPod Click Wheel"
+	default n
+	select INPUT_KEYBOARD
+	select SCHED_HPWORK
+	---help---
+		Enable the decoder of the frames that the click wheel module of
+		the iPod sends.  It reports the five buttons and the rotation of
+		the wheel as a keyboard through the keyboard upper half.  A lower
+		half receives the frames.
+
+if INPUT_IPOD_CLICKWHEEL
+
+config INPUT_IPOD_CLICKWHEEL_STEPS
+	int "Wheel positions per key event"
+	default 4
+	range 1 24
+	---help---
+		The wheel has 96 positions per turn.  One KEYCODE_DOWN (clockwise)
+		or KEYCODE_UP (counterclockwise) press and release is reported each
+		time the wheel has moved this many positions in one direction.
+
+config INPUT_IPOD_CLICKWHEEL_BUFSIZE
+	int "Click wheel event buffer size"
+	default 64
+	range 1 255
+	---help---
+		Number of keyboard events kept for each open file descriptor.
+
+endif # INPUT_IPOD_CLICKWHEEL
 endif # INPUT

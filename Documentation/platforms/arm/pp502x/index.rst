@@ -57,14 +57,16 @@ Supported Features
   counts microseconds, and the longest delay is 0x1fffffff microseconds,
   about 537 seconds. The current count is a 32-bit microsecond counter, which
   wraps after about 71 minutes.
+* The serial opto port (``CONFIG_PP502X_SERIAL_OPTO``), which receives 32-bit
+  words on a clock from the sender: the lower half of the iPod click wheel
+  driver (``CONFIG_INPUT_IPOD_CLICKWHEEL``)
 
 Not Supported
 =============
 
-DMA, I2S, the ATA controller, USB, the click wheel interface and the LCD
-interface have no driver. Of the power management unit only the real-time clock
-has a driver. The register maps of the blocks that the port does not use are not
-defined.
+DMA, I2S, the ATA controller, USB and the LCD interface have no driver. Of the
+power management unit only the real-time clock has a driver. The register maps
+of the blocks that the port does not use are not defined.
 The iPod Video does not use the LCD interface: its panel is behind a Broadcom
 BCM2722 video co-processor, which the LCD driver of the board drives.
 

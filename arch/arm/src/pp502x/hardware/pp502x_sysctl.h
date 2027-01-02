@@ -103,11 +103,13 @@
 
 #define PP502X_DEV_SER0         (1 << 6)   /* UART 0 */
 #define PP502X_DEV_I2C          (1 << 12)  /* I2C */
+#define PP502X_DEV_OPTO         (1 << 16)  /* Serial opto port */
 #define PP502X_DEV_PWM          (1 << 17)  /* PWM */
 
 /* DEV_INIT1 */
 
 #define PP502X_DEV_INIT1_PWM0_MASK  (3 << 2)   /* Clear to use PWM channel 0 */
+#define PP502X_DEV_INIT1_BIT18      (1 << 18)  /* Set at start; not known */
 
 /* DEV_INIT2 */
 
