@@ -1130,6 +1130,18 @@ ssize_t rwb_write(FAR struct rwbuffer_s *rwb, off_t startblock,
        * streaming applications.
        */
 
+#ifdef CONFIG_DRVR_INVALIDATE
+      /* Just invalidate the read buffer startblock + nblocks data.  This
+       * takes rhlock.
+       */
+
+      ret = rwb_invalidate_readahead(rwb, startblock, nblocks);
+      if (ret < 0)
+        {
+          ferr("ERROR: rwb_invalidate_readahead failed: %d\n", ret);
+          return ret;
+        }
+#else
       ret = rwb_lock(&rwb->rhlock);
       if (ret < 0)
         {
@@ -1139,22 +1151,11 @@ ssize_t rwb_write(FAR struct rwbuffer_s *rwb, off_t startblock,
       if (rwb_overlap(rwb->rhblockstart, rwb->rhnblocks, startblock,
                       nblocks))
         {
-#ifdef CONFIG_DRVR_INVALIDATE
-          /* Just invalidate the read buffer startblock + nblocks data */
-
-          ret = rwb_invalidate_readahead(rwb, startblock, nblocks);
-          if (ret < 0)
-            {
-              ferr("ERROR: rwb_invalidate_readahead failed: %d\n", ret);
-              rwb_unlock(&rwb->rhlock);
-              return ret;
-            }
-#else
           rwb_resetrhbuffer(rwb);
-#endif
         }
 
       rwb_unlock(&rwb->rhlock);
+#endif
     }
 #endif
 
