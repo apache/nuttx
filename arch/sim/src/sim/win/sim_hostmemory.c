@@ -76,7 +76,7 @@ void *host_allocshmem(const char *name, size_t size)
   return mem;
 }
 
-void host_freeshmem(void *mem)
+void host_freeshmem(void *mem, size_t size)
 {
   UnmapViewOfFile(mem);
 }
