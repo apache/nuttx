@@ -35,6 +35,7 @@ tool for monitoring sensor activity at runtime.
     sensors/lsm330.rst
     sensors/max31865.rst
     sensors/mcp9600.rst
+    sensors/mmc5983ma.rst
     sensors/mpl115a.rst
     sensors/mpu6050.rst
     sensors/nau7802.rst
