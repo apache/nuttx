@@ -96,6 +96,52 @@ static DEFINE_PER_CPU_BMP(struct inode, g_dir_inode) =
  ****************************************************************************/
 
 /****************************************************************************
+ * Name: open_pathcache
+ *
+ * Description:
+ *   Open a directory of a mountpoint that caches by path.  The cache key is
+ *   the canonical absolute path, so resolve it here; other mountpoints do
+ *   not need it.
+ *
+ ****************************************************************************/
+
+#if !defined(CONFIG_DISABLE_MOUNTPOINT) && defined(CONFIG_FS_PATHCACHE)
+static int open_pathcache(FAR struct inode *inode, FAR const char *relpath,
+                          FAR struct fs_dirent_s **dir)
+{
+  FAR char *path;
+  FAR char *abspath;
+  int ret;
+
+  path = lib_get_pathbuffer();
+  if (path == NULL)
+    {
+      return -ENOMEM;
+    }
+
+  abspath = lib_get_pathbuffer();
+  if (abspath == NULL)
+    {
+      lib_put_pathbuffer(path);
+      return -ENOMEM;
+    }
+
+  ret = inode_getpath(inode, path, PATH_MAX);
+  if (ret >= 0)
+    {
+      strlcat(path, relpath, PATH_MAX);
+      strlcat(path, "/", PATH_MAX);
+      ret = lib_realpath(path, abspath, true) < 0 ? -ENOENT :
+            pathcache_opendir(inode, relpath, dir, abspath);
+    }
+
+  lib_put_pathbuffer(abspath);
+  lib_put_pathbuffer(path);
+  return ret;
+}
+#endif
+
+/****************************************************************************
  * Name: open_mountpoint
  *
  * Description:
@@ -105,7 +151,6 @@ static DEFINE_PER_CPU_BMP(struct inode, g_dir_inode) =
  *   inode -- the inode of the mountpoint to open
  *   relpath -- the relative path within the mountpoint to open
  *   dir -- the dirent structure to be initialized
- *   abspath -- the absolute path of the directory being opened
  *
  * Returned Value:
  *   On success, 0 is returned; Otherwise, a negative errno is returned.
@@ -114,8 +159,7 @@ static DEFINE_PER_CPU_BMP(struct inode, g_dir_inode) =
 
 #ifndef CONFIG_DISABLE_MOUNTPOINT
 static int open_mountpoint(FAR struct inode *inode, FAR const char *relpath,
-                           FAR struct fs_dirent_s **dir,
-                           FAR const char *abspath)
+                           FAR struct fs_dirent_s **dir)
 {
   int ret;
 
@@ -134,7 +178,7 @@ static int open_mountpoint(FAR struct inode *inode, FAR const char *relpath,
 #ifdef CONFIG_FS_PATHCACHE
   if (INODE_IS_PATHCACHE(inode))
     {
-      ret = pathcache_opendir(inode, relpath, dir, abspath);
+      ret = open_pathcache(inode, relpath, dir);
     }
   else
 #endif
@@ -757,35 +801,15 @@ int dir_allocate(FAR struct file *filep, FAR const char *relpath)
 {
   FAR struct fs_dirent_s *dir;
   FAR struct inode *inode = filep->f_inode;
-  FAR char *tempbuf;
-  FAR char *tempbuf2;
+  FAR const char *last;
+  FAR char *path_prefix;
+  size_t len;
   int ret;
 
-  tempbuf = lib_get_tempbuffer(PATH_MAX);
-  if (tempbuf == NULL)
+  path_prefix = lib_get_pathbuffer();
+  if (path_prefix == NULL)
     {
       return -ENOMEM;
-    }
-
-  ret = inode_getpath(inode, tempbuf, PATH_MAX);
-  if (ret < 0)
-    {
-      goto errout_with_tempbuf;
-    }
-
-  strlcat(tempbuf, relpath, PATH_MAX);
-  strlcat(tempbuf, "/", PATH_MAX);
-  tempbuf2 = lib_get_tempbuffer(PATH_MAX);
-  if (tempbuf2 == NULL)
-    {
-      ret = -ENOMEM;
-      goto errout_with_tempbuf;
-    }
-
-  if (lib_realpath(tempbuf, tempbuf2, true) < 0)
-    {
-      ret = -ENOENT;
-      goto errout_with_tempbuf2;
     }
 
   /* Is this a node in the pseudo filesystem? Or a mountpoint? */
@@ -795,10 +819,11 @@ int dir_allocate(FAR struct file *filep, FAR const char *relpath)
     {
       /* Open the directory at the relative path */
 
-      ret = open_mountpoint(inode, relpath, &dir, tempbuf2);
+      ret = open_mountpoint(inode, relpath, &dir);
       if (ret < 0)
         {
-          goto errout_with_tempbuf2;
+          lib_put_pathbuffer(path_prefix);
+          return ret;
         }
     }
   else
@@ -807,34 +832,33 @@ int dir_allocate(FAR struct file *filep, FAR const char *relpath)
       ret = open_pseudodir(inode, &dir);
       if (ret < 0)
         {
-          goto errout_with_tempbuf2;
+          lib_put_pathbuffer(path_prefix);
+          return ret;
         }
     }
 
-  /* Assign the absolute path to fd_path, keeping the trailing "/" that
-   * lib_getfullpath() relies on to recognize a directory descriptor.
+  /* inode_getpath() already ends a mountpoint with '/', so only add the
+   * separator when the path does not end with one.
    */
 
-  if (tempbuf2[0] != '\0' && tempbuf2[strlen(tempbuf2) - 1] != '/')
+  inode_getpath(inode, path_prefix, PATH_MAX);
+  last = *relpath != '\0' ? relpath : path_prefix;
+  len  = strlen(last);
+  ret  = fs_heap_asprintf(&dir->fd_path, "%s%s%s", path_prefix, relpath,
+                          len > 0 && last[len - 1] == '/' ? "" : "/");
+  lib_put_pathbuffer(path_prefix);
+  if (ret < 0)
     {
-      strlcat(tempbuf2, "/", PATH_MAX);
-    }
-
-  dir->fd_path = fs_heap_strdup(tempbuf2);
-  if (dir->fd_path == NULL)
-    {
-      ret = -ENOMEM;
-      goto errout_with_dir;
+      dir->fd_path = NULL;
+      goto errout;
     }
 
   filep->f_inode = &g_dir_inode;
   filep->f_priv  = dir;
   inode_addref(&g_dir_inode);
-  lib_put_tempbuffer(tempbuf2);
-  lib_put_tempbuffer(tempbuf);
-  return OK;
+  return ret;
 
-errout_with_dir:
+errout:
 #ifndef CONFIG_DISABLE_MOUNTPOINT
   if (INODE_IS_MOUNTPT(inode))
     {
@@ -846,11 +870,6 @@ errout_with_dir:
       close_pseudodir(dir);
     }
 
-errout_with_tempbuf2:
-  lib_put_tempbuffer(tempbuf2);
-
-errout_with_tempbuf:
-  lib_put_tempbuffer(tempbuf);
   return ret;
 }
 
