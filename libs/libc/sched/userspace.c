@@ -28,6 +28,7 @@
 
 #include <nuttx/userspace.h>
 #include <nuttx/lib/lib.h>
+#include <nuttx/mm/mm.h>
 
 #if defined(CONFIG_BUILD_PROTECTED) && !defined(__KERNEL__)
 
@@ -48,6 +49,24 @@ int nxuser_init(int argc, char *argv[])
   lib_cxx_initialize();
 
   return CONFIG_INIT_ENTRYPOINT(argc, argv);
+}
+
+/****************************************************************************
+ * Name: nxuser_umm_init
+ *
+ * Description:
+ *   User-space heap initialization.  This runs in privileged state before
+ *   up_initialize() so that extra user heap regions can be added during
+ *   board/architecture initialization.
+ *
+ ****************************************************************************/
+
+void nxuser_umm_init(FAR const struct userspace_init_s *arg)
+{
+  DEBUGASSERT(arg);
+  DEBUGASSERT(arg->us_heapaddr && arg->us_heapsize > 0);
+
+  umm_initialize(arg->us_heapaddr, arg->us_heapsize);
 }
 
 #endif

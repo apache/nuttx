@@ -121,6 +121,14 @@ struct userspace_data_s
   FAR struct mm_heap_s **us_heap;
 };
 
+/* Argument type for umm_initialize() */
+
+struct userspace_init_s
+{
+  FAR void *us_heapaddr;
+  size_t us_heapsize;
+};
+
 /* Every user-space blob starts with a header that provides information about
  * the blob.  The form of that header is provided by struct userspace_s. An
  * instance of this is expected to reside at CONFIG_NUTTX_USERSPACE.
@@ -174,6 +182,10 @@ struct userspace_s
   CODE int (*work_usrstart)(void);
 #endif
 
+  /* User-space heap initialization before up_initialize() */
+
+  CODE void (*umm_initialize)(FAR const struct userspace_init_s *arg);
+
   /* Builtin support */
 
 #ifdef CONFIG_BUILTIN
@@ -210,6 +222,8 @@ int CONFIG_INIT_ENTRYPOINT(int argc, FAR char *argv[]);
  ****************************************************************************/
 
 int nxuser_init(int argc, char *argv[]);
+
+void nxuser_umm_init(FAR const struct userspace_init_s *a);
 
 #ifdef __cplusplus
 }

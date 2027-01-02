@@ -223,6 +223,7 @@ const struct userspace_s userspace __attribute__ ((section ("userspace"))) =
 #ifdef CONFIG_LIBC_USRWORK
     .work_usrstart    = work_usrstart,
 #endif
+    .umm_initialize   = nxuser_umm_init,
   },
 };
 
