@@ -139,6 +139,8 @@ int nxmq_wait_send(FAR struct mqueue_inode_s *msgq,
                    FAR const struct timespec *abstime,
                    clock_t ticks);
 void nxmq_notify_send(FAR struct mqueue_inode_s *msgq);
+void nxmq_handoff_msg(FAR struct mqueue_inode_s *msgq,
+                      FAR struct mqueue_msg_s *mqmsg);
 
 /* mq_recover.c *************************************************************/
 
@@ -146,6 +148,19 @@ static inline_function void nxmq_recover(FAR struct tcb_s *tcb,
                                          tstate_t exit_state)
 {
   FAR struct mqueue_inode_s *msgq;
+
+#ifndef CONFIG_DISABLE_MQUEUE
+  /* A sender may have given a message to the task that the task has not
+   * taken yet (see nxmq_handoff_msg()).  Nobody else refers to that
+   * message, so free it here.
+   */
+
+  if (tcb->waitmsg != NULL)
+    {
+      nxmq_free_msg(tcb->waitmsg);
+      tcb->waitmsg = NULL;
+    }
+#endif
 
   /* If were were waiting for a timed message queue event, then the
    * timer was canceled and deleted in nxtask_recover() before this
