@@ -1258,9 +1258,10 @@ static int fat_findsfnentry(FAR struct fat_mountpt_s *fs,
 
       /* No... get the next directory index and try again */
 
-      if (fat_nextdirentry(fs, &dirinfo->dir) != OK)
+      ret = fat_nextdirentry(fs, &dirinfo->dir);
+      if (ret < 0)
         {
-          return -ENOENT;
+          return ret == -ENOSPC ? -ENOENT : ret;
         }
     }
 }
@@ -1541,9 +1542,10 @@ static inline int fat_findlfnentry(FAR struct fat_mountpt_s *fs,
                * alias and all of the meat about the file or directory.
                */
 
-              if (fat_nextdirentry(fs, &dirinfo->dir) != OK)
+              ret = fat_nextdirentry(fs, &dirinfo->dir);
+              if (ret < 0)
                 {
-                  return -ENOENT;
+                  return ret == -ENOSPC ? -ENOENT : ret;
                 }
 
               /* Make sure that the directory entry is in the sector cache */
@@ -1600,9 +1602,10 @@ static inline int fat_findlfnentry(FAR struct fat_mountpt_s *fs,
       /* Continue at the next directory entry */
 
 next_entry:
-      if (fat_nextdirentry(fs, &dirinfo->dir) != OK)
+      ret = fat_nextdirentry(fs, &dirinfo->dir);
+      if (ret < 0)
         {
-          return -ENOENT;
+          return ret == -ENOSPC ? -ENOENT : ret;
         }
     }
 }
@@ -2149,9 +2152,10 @@ static inline int fat_getlfname(FAR struct fat_mountpt_s *fs,
 
       /* Read next directory entry */
 
-      if (fat_nextdirentry(fs, &fdir->dir) != OK)
+      ret = fat_nextdirentry(fs, &fdir->dir);
+      if (ret < 0)
         {
-          return -ENOENT;
+          return ret == -ENOSPC ? -ENOENT : ret;
         }
 
       /* Make sure that the directory sector into the sector cache */
@@ -2480,9 +2484,10 @@ static int fat_putlfname(FAR struct fat_mountpt_s *fs,
 
       /* Read next directory entry */
 
-      if (fat_nextdirentry(fs, &dirinfo->dir) != OK)
+      ret = fat_nextdirentry(fs, &dirinfo->dir);
+      if (ret < 0)
         {
-          return -ENOENT;
+          return ret == -ENOSPC ? -ENOENT : ret;
         }
 
       /* Make sure that the sector containing the directory entry is in the
@@ -2665,10 +2670,18 @@ int fat_finddirentry(FAR struct fat_mountpt_s *fs,
           ret = fat_findlfnentry(fs, dirinfo);
           if (ret < 0)
             {
-              /* There is no LFN entry for given file -> check SFN */
+              int ret2 = ret;
+
+              /* There is no LFN entry for given file -> check SFN.  If
+               * there is none either, return the error of the first search.
+               */
 
               *dirinfo = d;
               ret = fat_findsfnentry(fs, dirinfo);
+              if (ret == -ENOENT)
+                {
+                  ret = ret2;
+                }
             }
         }
       else
@@ -3307,7 +3320,15 @@ int fat_remove(FAR struct fat_mountpt_s *fs, FAR const char *relpath,
           /* Get the next directory entry */
 
           ret = fat_nextdirentry(fs, &dirinfo.dir);
-          if (ret < 0)
+          if (ret == -ENOSPC)
+            {
+              /* The last cluster has no unused entry, but all entries are
+               * deleted, so the directory is empty, too.
+               */
+
+              break;
+            }
+          else if (ret < 0)
             {
               return ret;
             }

@@ -1372,7 +1372,7 @@ int32_t fat_extendchain(struct fat_mountpt_s *fs, uint32_t cluster)
 
 int fat_nextdirentry(struct fat_mountpt_s *fs, struct fs_fatdir_s *dir)
 {
-  unsigned int cluster;
+  off_t cluster;
   unsigned int ndx;
 
   /* Increment the index to the next 32-byte directory entry */
@@ -1429,6 +1429,13 @@ int fat_nextdirentry(struct fat_mountpt_s *fs, struct fs_fatdir_s *dir)
               /* Get next cluster */
 
               cluster = fat_getcluster(fs, dir->fd_currcluster);
+
+              /* A read error is not the end of the directory */
+
+              if (cluster < 0)
+                {
+                  return -EIO;
+                }
 
               /* Check if a valid cluster was obtained. */
 
