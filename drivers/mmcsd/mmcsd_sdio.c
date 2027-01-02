@@ -192,6 +192,7 @@ static int     mmcsd_verifystate(FAR struct mmcsd_state_s *priv,
                                  uint32_t status);
 #ifdef CONFIG_MMCSD_MMCSUPPORT
 static int     mmcsd_switch(FAR struct mmcsd_state_s *priv, uint32_t arg);
+static int     mmcsd_flush_cache(FAR struct mmcsd_state_s *priv);
 #endif
 
 /* Transfer helpers *********************************************************/
@@ -1195,6 +1196,54 @@ static int mmcsd_switch(FAR struct mmcsd_state_s *priv, uint32_t arg)
   return mmcsd_recv_r1(priv, MMCSD_CMD6);
 }
 #endif
+
+/****************************************************************************
+ * Name: mmcsd_flush_cache
+ *
+ * Description:
+ *   Explicitly flush the eMMC device cache using MMC SWITCH (CMD6), then
+ *   wait until the card returns to TRAN state.
+ *
+ ****************************************************************************/
+
+static int mmcsd_flush_cache(FAR struct mmcsd_state_s *priv)
+{
+#ifdef CONFIG_MMCSD_MMCSUPPORT
+  int ret;
+
+  DEBUGASSERT(priv != NULL);
+
+  if (!IS_MMC(priv->type))
+    {
+      return IS_EMPTY(priv) ? -ENODEV : OK;
+    }
+
+  /* Flushing a disabled cache is rejected with R1 SWITCH_ERROR */
+
+  if (!priv->cache_en)
+    {
+      finfo("Device cache not enabled, skipping flush\n");
+      return OK;
+    }
+
+  ret = mmcsd_switch(priv, MMC_CMD6_FLUSH_CACHE());
+  if (ret != OK)
+    {
+      ferr("ERROR: mmcsd_switch(FLUSH_CACHE) failed: %d\n", ret);
+      return ret;
+    }
+
+  ret = mmcsd_transferready(priv);
+  if (ret != OK)
+    {
+      ferr("ERROR: mmcsd_transferready after FLUSH_CACHE failed: %d\n", ret);
+    }
+
+  return ret;
+#else
+  return -ENOSYS;
+#endif
+}
 
 /****************************************************************************
  * Name: mmcsd_get_r1
@@ -2778,9 +2827,26 @@ static int mmcsd_ioctl(FAR struct inode *inode, int cmd, unsigned long arg)
     {
       case BIOC_FLUSH:
         {
-          /* Wait for the previous SD programming operation. */
+          /* Wait for the previous SD programming operation, or flush the
+           * eMMC device cache.
+           */
 
-          ret = IS_SD(priv->type) ? mmcsd_transferready(priv) : -ENOTTY;
+          if (IS_SD(priv->type))
+            {
+              ret = mmcsd_transferready(priv);
+            }
+          else if (IS_MMC(priv->type))
+            {
+              ret = mmcsd_flush_cache(priv);
+              if (ret != OK)
+                {
+                  ferr("ERROR: mmcsd_flush_cache failed: %d\n", ret);
+                }
+            }
+          else
+            {
+              ret = -ENOTTY;
+            }
         }
         break;
 
@@ -3227,6 +3293,7 @@ static void mmcsd_decode_extcsd(FAR struct mmcsd_state_s *priv,
 {
   uint8_t hc_erase_grp_sz;
   uint8_t hc_wp_grp_sz;
+  uint32_t cache_size;
   int idx;
 
   /* User data partition size = SEC_COUNT x 512B for densities greater
@@ -3237,6 +3304,20 @@ static void mmcsd_decode_extcsd(FAR struct mmcsd_state_s *priv,
                           (extcsd[213] << 8) | extcsd[212];
   finfo("MMC ext CSD read succsesfully, number of block %" PRIuOFF "\n",
                                                 priv->part[0].nblocks);
+
+  /* CACHE_SIZE is little endian in kbit units, zero means no cache */
+
+  cache_size = ((uint32_t)extcsd[MMCSD_EXTCSD_CACHE_SIZE + 3] << 24) |
+               ((uint32_t)extcsd[MMCSD_EXTCSD_CACHE_SIZE + 2] << 16) |
+               ((uint32_t)extcsd[MMCSD_EXTCSD_CACHE_SIZE + 1] << 8) |
+               (uint32_t)extcsd[MMCSD_EXTCSD_CACHE_SIZE];
+
+  priv->cache_en = cache_size != 0 &&
+                   (extcsd[EXT_CSD_CACHE_CTRL] &
+                    MMCSD_CACHE_CTRL_CACHE_EN) != 0;
+
+  finfo("MMC cache size %" PRIu32 "kbit, cache enabled: %d\n",
+        cache_size, priv->cache_en);
 
   if (extcsd[MMCSD_EXTCSD_PARTITION_SUPPORT] & MMCSD_PART_SUPPORT_PART_EN)
     {
@@ -4772,6 +4853,9 @@ static int mmcsd_removed(FAR struct mmcsd_state_s *priv)
   priv->type         = MMCSD_CARDTYPE_UNKNOWN;
   priv->rca          = 0;
   priv->selblocklen  = 0;
+#ifdef CONFIG_MMCSD_MMCSUPPORT
+  priv->cache_en     = false;
+#endif
 
   /* Go back to the default 1-bit data bus. */
 
