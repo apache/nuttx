@@ -168,8 +168,12 @@ A successful ``phy_connect(phydev, &priv->dev)`` also sets
 ``priv->dev.phydev``, so the netdev upper-half dispatches standard PHY
 ioctls to ``phy_ioctl()``.
 
+A MAC that must apply the link mode to its hardware sets
+``phydev->adjust_link`` before ``phy_start()``.  The state machine calls it
+after each link change, before the carrier notification.
+
 For switch ports, or MACs that must apply their link mode before reporting
-carrier, ``phy_connect(phydev, NULL)`` creates a connection without automatic
+carrier without ``adjust_link``, ``phy_connect(phydev, NULL)`` creates a connection without automatic
 carrier notification or netdev ioctl dispatch. The MAC consumes
 ``state/link/speed/duplex`` under ``phydev->lock``, applies its hardware
 configuration, and reports carrier itself. It must forward PHY ioctls
