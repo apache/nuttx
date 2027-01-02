@@ -68,6 +68,12 @@ A signal that comes while a signal handler of the thread runs waits until
 the handler returns.  Only the default action of ``SIGKILL`` does not wait:
 it ends the process also when the handler never returns.
 
+The parent of a process that one of these default actions ends gets the
+signal: ``WIFSIGNALED()`` is true for the status of ``wait()`` and
+``waitpid()``, and ``WTERMSIG()`` is the signal.  ``SIGCHLD`` and
+``waitid()`` give ``CLD_KILLED`` in ``si_code`` and the signal in
+``si_status``.
+
 Job Control Signals
 -------------------
 
