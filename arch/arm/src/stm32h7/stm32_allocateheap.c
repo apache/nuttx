@@ -114,7 +114,14 @@
 #  define SRAM_END   (SRAM_START + STM32_SRAM_SIZE)
 
 #  define SRAM123_START STM32_SRAM123_BASE
-#  define SRAM123_END   (SRAM123_START + STM32_SRAM123_SIZE)
+#  if defined(BOARD_SRAM123_HEAP_SIZE)
+#    if BOARD_SRAM123_HEAP_SIZE > STM32_SRAM123_SIZE
+#      error Board heap exceeds SRAM123
+#    endif
+#    define SRAM123_END (SRAM123_START + BOARD_SRAM123_HEAP_SIZE)
+#  else
+#    define SRAM123_END (SRAM123_START + STM32_SRAM123_SIZE)
+#  endif
 
 #elif defined(CONFIG_ARCH_CHIP_STM32H7_CORTEXM7) && \
       defined(CONFIG_STM32_CORTEXM4_ENABLED)
@@ -405,7 +412,11 @@ void arm_addregion(void)
 #ifdef HAVE_DTCM
   if (mm_regions < CONFIG_MM_REGIONS)
     {
+#ifdef BOARD_DTCM_HEAP_SIZE
+      addregion(DTCM_START, BOARD_DTCM_HEAP_SIZE, "DTCM");
+#else
       addregion (DTCM_START, DTCM_END - DTCM_START, "DTCM");
+#endif
       mm_regions++;
     }
 #endif

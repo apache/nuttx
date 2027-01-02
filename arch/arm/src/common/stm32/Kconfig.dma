@@ -63,6 +63,10 @@ config STM32_DMA2D_L8
 	depends on STM32_FB_CMAP && STM32_LTDC_L1_L8
 	default y
 
+config STM32_DMA2D_L8_COPY
+	bool
+	depends on STM32_DMA2D_L8
+
 config STM32_DMA2D_AL44
 	bool "8 bpp AL44 (4-bit alpha + 4-bit CLUT)"
 	depends on STM32_FB_CMAP && STM32_LTDC_L1_AL44

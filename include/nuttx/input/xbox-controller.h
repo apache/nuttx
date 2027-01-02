@@ -82,10 +82,10 @@ struct xbox_controller_buttonstate_s
 
 /* The supported IOCTL commands. */
 
-enum
+enum xbox_controller_ioctl_cmds
 {
   XBOX_CONTROLLER_IOCTL_RUMBLE
-} xbox_controller_iotcl_cmds;
+};
 
 #ifdef __cplusplus
 }
