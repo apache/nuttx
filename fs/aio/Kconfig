@@ -42,7 +42,7 @@ config FS_AIO_LISTIO_MAX
 		This value defines the upper limit for the 'nent' parameter in
 		lio_listio(mode, aiocb_list, nent, sevp). Increasing this value allows
 		more operations to be queued.
-		Default: 10
+		Default: 256
 
 if FS_AIO
 
