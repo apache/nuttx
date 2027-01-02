@@ -46,6 +46,17 @@
  ****************************************************************************/
 
 /****************************************************************************
+ * Private Data
+ ****************************************************************************/
+
+/* This array maps an LED number to a GPIO pin */
+
+static const uint32_t g_ledpins[BOARD_NLEDS] =
+{
+  GPIO_LED1, GPIO_LED2, GPIO_LED3, GPIO_LED4
+};
+
+/****************************************************************************
  * Public Functions
  ****************************************************************************/
 
@@ -68,7 +79,10 @@ uint32_t board_userled_initialize(void)
 
 void board_userled(int led, bool ledon)
 {
-  cxd56_gpio_write(led, ledon);
+  if ((unsigned int)led < BOARD_NLEDS)
+    {
+      cxd56_gpio_write(g_ledpins[led], ledon);
+    }
 }
 
 /****************************************************************************
