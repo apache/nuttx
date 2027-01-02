@@ -151,6 +151,12 @@ int task_init_info(FAR struct task_group_s *group)
       task_init_stream(&info->ta_streamlist);
 #endif
 
+#ifndef CONFIG_BUILD_KERNEL
+      /* The index of the first argument for getopt() */
+
+      info->ta_getopt.go_optind = 1;
+#endif
+
 #ifdef CONFIG_SYSLOG
       info->ta_syslog_mask = g_syslog_mask;
 #endif
