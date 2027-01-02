@@ -2021,6 +2021,7 @@ int note_driver_initialize(void)
 int note_driver_register(FAR struct note_driver_s *driver)
 {
   irqstate_t flags;
+  int ret;
   int i;
 
   DEBUGASSERT(driver);
@@ -2055,7 +2056,32 @@ int note_driver_register(FAR struct note_driver_s *driver)
       return OK;
     }
 
-  return note_driver_fs_register(driver);
+  ret = note_driver_fs_register(driver);
+  if (ret < 0)
+    {
+      /* The node can belong to another driver with the same name: keep
+       * it, and take only this driver out of the array.
+       */
+
+      flags = spin_lock_irqsave_notrace(&g_note_lock);
+      for (i = 0; i < CONFIG_DRIVERS_NOTE_MAX; i++)
+        {
+          if (g_note_drivers[i] == driver)
+            {
+              for (; i < CONFIG_DRIVERS_NOTE_MAX - 1; i++)
+                {
+                  g_note_drivers[i] = g_note_drivers[i + 1];
+                }
+
+              g_note_drivers[i] = NULL;
+              break;
+            }
+        }
+
+      spin_unlock_irqrestore_notrace(&g_note_lock, flags);
+    }
+
+  return ret;
 }
 
 /****************************************************************************
