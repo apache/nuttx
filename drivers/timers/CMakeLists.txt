@@ -55,6 +55,10 @@ if(CONFIG_ONESHOT)
   list(APPEND SRCS oneshot.c)
 endif()
 
+if(CONFIG_ONESHOT_MOCK_TEST)
+  list(APPEND SRCS oneshot_mock.c)
+endif()
+
 if(CONFIG_ALARM_ARCH)
   list(APPEND SRCS arch_alarm.c)
 endif()

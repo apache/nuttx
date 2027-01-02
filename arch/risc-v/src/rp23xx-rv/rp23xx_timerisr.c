@@ -67,7 +67,7 @@ void up_timer_initialize(void)
 #ifdef CONFIG_SMP
   if (this_cpu() != 0)
     {
-      up_enable_irq(RISCV_IRQ_MTIMER);
+      riscv_timer_secondary_init();
       return;
     }
 #endif
