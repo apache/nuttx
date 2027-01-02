@@ -109,6 +109,8 @@ struct noteram_driver_s
    */
 
   uint32_t max_index;
+  atomic_t count_ref;       /* Reference count, init 1 at creation */
+  bool dynamic;             /* true if dynamically allocated */
   struct notifier_block nb;
   struct ratelimit_state_s ratelimit;
   dq_queue_t poll_list;     /* Registered poll users list */
@@ -213,9 +215,9 @@ DEFINE_PER_CPU_BMP(struct noteram_driver_s, g_noteram_driver) =
 #ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
     {
       {
-        CONFIG_SCHED_INSTRUMENTATION_FILTER_DEFAULT_MODE,
-#  ifdef CONFIG_SMP
-        CONFIG_SCHED_INSTRUMENTATION_CPUSET
+        CONFIG_DRIVERS_NOTERAM_FILTER_DEFAULT_MODE,
+#  ifndef CONFIG_UP
+        CONFIG_DRIVERS_NOTERAM_CPUSET
 #  endif
       },
 
@@ -248,6 +250,61 @@ DEFINE_PER_CPU_BMP(struct noteram_driver_s, g_noteram_driver) =
 /****************************************************************************
  * Private Functions
  ****************************************************************************/
+
+/****************************************************************************
+ * Name: noteram_free
+ ****************************************************************************/
+
+static void noteram_free(FAR struct noteram_driver_s *drv)
+{
+  if (drv->dynamic)
+    {
+      kmm_free(drv->header);
+    }
+
+  if (drv != &g_noteram_driver)
+    {
+      kmm_free(drv);
+    }
+}
+
+/****************************************************************************
+ * Name: noteram_deinitialize_by_name
+ ****************************************************************************/
+
+static int noteram_deinitialize_by_name(FAR const char *name)
+{
+  FAR struct noteram_driver_s *drv;
+  char devpath[PATH_MAX];
+  struct file filep;
+  int ret;
+
+  /* Only the nodes of the RAM note driver under /dev/note can go, the
+   * directory also holds the nodes of the other note drivers.
+   */
+
+  if (strchr(name, '/') != NULL)
+    {
+      return -EINVAL;
+    }
+
+  snprintf(devpath, sizeof(devpath), "/dev/note/%s", name);
+  ret = file_open(&filep, devpath, O_RDONLY);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  drv = (FAR struct noteram_driver_s *)filep.f_inode->i_private;
+  file_close(&filep);
+  if (drv == NULL || drv->driver.ops != &g_noteram_ops)
+    {
+      return -EINVAL;
+    }
+
+  noteram_deinitialize(&drv->driver);
+  return OK;
+}
 
 #ifdef CONFIG_BMP
 static void noteram_driver_initialize(void)
@@ -716,9 +773,17 @@ static int noteram_open(FAR struct file *filep)
 
   noteram_driver_initialize();
 
+  atomic_add(&drv->count_ref, 1);
+
   ctx = kmm_zalloc(sizeof(*ctx));
   if (ctx == NULL)
     {
+      if (atomic_sub(&drv->count_ref, 1) == 1)
+        {
+          noteram_free(drv);
+          return -ENOMEM;
+        }
+
       return -ENOMEM;
     }
 
@@ -774,6 +839,12 @@ int noteram_close(FAR struct file *filep)
 
   filep->f_priv = NULL;
   kmm_free(ctx);
+
+  if (atomic_sub(&drv->count_ref, 1) == 1)
+    {
+      noteram_free(drv);
+    }
+
   return OK;
 }
 
@@ -1016,6 +1087,56 @@ static int noteram_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
         ret = OK;
         break;
 
+      case PIPEIOC_GETSIZE:
+        if (arg == 0)
+          {
+            ret = -EINVAL;
+          }
+        else
+          {
+            *(FAR unsigned int *)arg = drv->bufsize;
+            ret = OK;
+          }
+        break;
+
+      case NOTE_CREATE:
+        {
+          FAR struct noteram_config_s *config =
+            (FAR struct noteram_config_s *)arg;
+
+          if (config == NULL || config->devname == NULL ||
+              config->bufsize == 0)
+            {
+              ret = -EINVAL;
+            }
+          else
+            {
+              FAR struct note_driver_s *new_drv;
+
+              new_drv = noteram_initialize(config->devname,
+                                           config->bufsize,
+                                           config->overwrite,
+                                           false, true);
+              ret = new_drv != NULL ? OK : -ENOMEM;
+            }
+        }
+        break;
+
+      case NOTE_DESTROY:
+        {
+          FAR const char *devname = (FAR const char *)arg;
+
+          if (devname == NULL)
+            {
+              ret = -EINVAL;
+            }
+          else
+            {
+              ret = noteram_deinitialize_by_name(devname);
+            }
+        }
+        break;
+
       default:
         break;
     }
@@ -1089,6 +1210,10 @@ static int noteram_poll(FAR struct file *filep, FAR struct pollfd_s *fds,
         {
           rspin_unlock_irqrestore_notrace(&drv->lock, flags);
           poll_notify(&fds, 1, POLLIN);
+        }
+      else
+        {
+          rspin_unlock_irqrestore_notrace(&drv->lock, flags);
         }
     }
   else
@@ -1343,7 +1468,7 @@ static int noteram_dump_printf(FAR struct lib_outstream_s *s,
   else
     {
       size_t count = NOTE_PRINTF_GET_COUNT(note->npt_type);
-      char fmt[128];
+      char fmt[29 * sizeof(" %llu")];
       size_t i;
 
       fmt[0] = '\0';
@@ -1728,7 +1853,7 @@ static int noteram_dump_one(FAR const struct note_max_s *p,
 
           counter = (FAR struct note_counter_s *)nbi->nev_data;
           ret += noteram_dump_header(s, &nbi->nev_cmn, ctx);
-          ret += lib_sprintf(s, "tracing_mark_write: C|%d|%s|%ld\n",
+          ret += lib_sprintf(s, "tracing_mark_write: C|%d|%s|%" PRId64 "\n",
                              pid, counter->name, counter->value);
         }
         break;
@@ -1741,6 +1866,50 @@ static int noteram_dump_one(FAR const struct note_max_s *p,
           ret += noteram_dump_header(s, &nev->nev_cmn, ctx);
           ret += lib_sprintf(s, "tracing_mark_write: I|%d|elapsed:%llu\n",
                             pid, (unsigned long long)nts->elapsed);
+        }
+        break;
+      case NOTE_DUMP_ASYNC_BEGIN:
+      case NOTE_DUMP_ASYNC_END:
+        {
+          FAR struct note_event_s *nev = (FAR struct note_event_s *)p;
+          FAR struct note_async_s *nas = (FAR struct note_async_s *)
+                                         nev->nev_data;
+          size_t total = note->nc_length - SIZEOF_NOTE_EVENT(0)
+                           - sizeof(struct note_async_s);
+          int32_t cookie;
+          size_t nlen;
+
+          if (note->nc_length <= SIZEOF_NOTE_EVENT(0)
+                + sizeof(struct note_async_s))
+            {
+              break;
+            }
+
+          cookie = nas->cookie;
+          nlen = strnlen(nas->names, total) + 1;
+          if (nlen > total)
+            {
+              nlen = total;
+            }
+
+          ret += noteram_dump_header(s, &nev->nev_cmn, ctx);
+          if (nlen < total)
+            {
+              ret += lib_sprintf(s, "tracing_mark_write: "
+                                 "%c|%d|%s|%s|%" PRId32 "\n",
+                                 note->nc_type == NOTE_DUMP_ASYNC_BEGIN
+                                 ? 'G' : 'H',
+                                 pid, nas->names,
+                                 nas->names + nlen, cookie);
+            }
+          else
+            {
+              ret += lib_sprintf(s, "tracing_mark_write: "
+                                 "%c|%d|%s|%" PRId32 "\n",
+                                 note->nc_type == NOTE_DUMP_ASYNC_BEGIN
+                                 ? 'S' : 'F',
+                                 pid, nas->names, cookie);
+            }
         }
         break;
 #endif
@@ -1902,6 +2071,13 @@ noteram_initialize(FAR const char *devname, size_t bufsize,
     {
       kmm_free(buffer);
     }
+  else
+    {
+      FAR struct noteram_driver_s *noteram_drv;
+
+      noteram_drv = container_of(drv, struct noteram_driver_s, driver);
+      noteram_drv->dynamic = true;
+    }
 
   return drv;
 }
@@ -1951,6 +2127,8 @@ noteram_initialize_with_buffer(FAR const char *devname,
       return NULL;
     }
 
+  atomic_set(&drv->count_ref, 1);
+
   if (devname)
     {
       memcpy(drv + 1, devname, len);
@@ -1962,7 +2140,7 @@ noteram_initialize_with_buffer(FAR const char *devname,
   drv->driver.filter.mode.type_mask =
     CONFIG_SCHED_INSTRUMENTATION_FILTER_DEFAULT_MODE;
 
-#  ifdef CONFIG_SMP
+#  ifndef CONFIG_UP
   drv->driver.filter.mode.cpuset =
     CONFIG_SCHED_INSTRUMENTATION_CPUSET;
 #  endif
@@ -2046,5 +2224,8 @@ void noteram_deinitialize(struct note_driver_s *drv)
 
   unregister_driver((char *)(noteram_drv + 1));
 
-  kmm_free(noteram_drv);
+  if (atomic_sub(&noteram_drv->count_ref, 1) == 1)
+    {
+      noteram_free(noteram_drv);
+    }
 }

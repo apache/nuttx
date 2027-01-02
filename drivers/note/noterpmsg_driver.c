@@ -89,7 +89,7 @@ DEFINE_PER_CPU_BMP(struct noterpmsg_driver_s, g_noterpmsg_driver) =
     {
       {
         CONFIG_DRIVERS_NOTERPMSG_FILTER_DEFAULT_MODE,
-#  ifdef CONFIG_SMP
+#  ifndef CONFIG_UP
         CONFIG_DRIVERS_NOTERPMSG_CPUSET
 #  endif
       },

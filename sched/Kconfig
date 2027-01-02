@@ -1503,7 +1503,7 @@ config SCHED_INSTRUMENTATION_FILTER
 	default y
 	---help---
 		Enables the filter logic for the instrumentation. If this option
-		is enabled, the instrumentation data passed to sched_note_add()
+		is enabled, the instrumentation data passed to note_add()
 		can be filtered by syscall and IRQ number.
 		The filter logic can be configured by sched_note_filter APIs defined in
 		include/nuttx/sched_note.h.
@@ -1522,7 +1522,7 @@ config SCHED_INSTRUMENTATION_FILTER_DEFAULT_MODE
 config SCHED_INSTRUMENTATION_CPUSET
 	hex "CPU bit set"
 	default 0xffff
-	depends on SMP && SCHED_INSTRUMENTATION_FILTER
+	depends on !UP && SCHED_INSTRUMENTATION_FILTER
 	---help---
 		Monitor only CPUs in the bitset.  Bit 0=CPU0, Bit1=CPU1, etc.
 

@@ -35,7 +35,12 @@
 
 #include <arch/syscall.h>
 
-#ifdef CONFIG_LIB_SYSCALL
+/* The syscall notes need the numbers in a flat build too, and whichever
+ * header includes this one first must get them.
+ */
+
+#if defined(CONFIG_LIB_SYSCALL) || \
+    defined(CONFIG_SCHED_INSTRUMENTATION_SYSCALL)
 
 /****************************************************************************
  * Pre-processor Definitions
@@ -101,5 +106,5 @@ extern const char *g_funcnames[SYS_nsyscalls];
 #endif
 
 #endif /* __ASSEMBLY__ */
-#endif /* CONFIG_LIB_SYSCALL */
+#endif /* CONFIG_LIB_SYSCALL || CONFIG_SCHED_INSTRUMENTATION_SYSCALL */
 #endif /* __INCLUDE_SYS_SYSCALL_H */

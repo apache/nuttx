@@ -108,7 +108,7 @@ DEFINE_PER_CPU_BMP(struct notefdx_s, g_notefdx) =
     {
       {
         CONFIG_DRIVERS_NOTET32FDX_FILTER_DEFAULT_MODE,
-#  ifdef CONFIG_SMP
+#  ifndef CONFIG_UP
         CONFIG_DRIVERS_NOTET32FDX_CPUSET
 #  endif
       },
@@ -189,7 +189,7 @@ static void notefdx_add(FAR struct note_driver_s *drv,
   if (!note->enable)
     {
       note->enable = true;
-      sched_note_taskname(notefdx_taskname_handler, channel);
+      note_taskname(notefdx_taskname_handler, channel);
     }
 
   T32_Fdx_SendPoll(channel, (FAR void *)buf, notelen);
