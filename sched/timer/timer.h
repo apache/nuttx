@@ -68,7 +68,7 @@ struct posix_timer_s
 
   clockid_t        pt_clock;       /* Specifies the clock to use as the timing base. */
   uint8_t          pt_flags;       /* See PT_FLAGS_* definitions */
-  uint8_t          pt_crefs;       /* Reference count */
+  uint16_t         pt_crefs;       /* Reference count */
   pid_t            pt_owner;       /* Creator of timer */
   int              pt_overrun;     /* Overruns since the last signal */
   int              pt_lastovr;     /* Overruns of the last signal taken */
@@ -113,6 +113,7 @@ int timer_release(FAR struct posix_timer_s *timer);
 clock_t timer_missed(FAR struct posix_timer_s *timer, FAR clock_t *next);
 FAR struct posix_timer_s *timer_gethandle(timer_t timerid);
 int timer_signal_overrun(FAR const void *source, int signo);
+FAR struct posix_timer_s *timer_getref(timer_t timerid);
 
 #if CONFIG_SCHED_CRITMONITOR_MAXTIME_THREAD >= 0
 void timer_cpu_gettime(FAR struct posix_timer_s *timer,

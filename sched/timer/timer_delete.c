@@ -29,6 +29,10 @@
 #include <time.h>
 #include <errno.h>
 
+#include <nuttx/irq.h>
+#include <nuttx/queue.h>
+#include <nuttx/spinlock.h>
+
 #include "timer/timer.h"
 
 #ifndef CONFIG_DISABLE_POSIX_TIMERS
@@ -64,14 +68,32 @@
 
 int timer_delete(timer_t timerid)
 {
-  int ret = timer_release(timer_gethandle(timerid));
-  if (ret < 0)
+  FAR struct posix_timer_s *timer;
+  irqstate_t flags;
+
+  /* Find the timer and take it from the list in one step, so that only one
+   * of two calls deletes it.  Then no other function finds it.
+   */
+
+  flags = enter_critical_section();
+  timer = timer_gethandle(timerid);
+  if (timer == NULL)
     {
-      set_errno(-ret);
-      ret = ERROR;
+      leave_critical_section(flags);
+      set_errno(EINVAL);
+      return ERROR;
     }
 
-  return ret;
+  spin_lock(&g_locktimers);
+  sq_rem((FAR sq_entry_t *)timer, (FAR sq_queue_t *)&g_alloctimers);
+  spin_unlock(&g_locktimers);
+
+  wd_cancel(&timer->pt_wdog);
+  nxsig_cancel_notification(&timer->pt_work);
+  leave_critical_section(flags);
+
+  timer_release(timer);
+  return OK;
 }
 
 #endif /* CONFIG_DISABLE_POSIX_TIMERS */

@@ -154,7 +154,12 @@ void timer_deleteall(FAR struct tcb_s *tcb)
 
   sq_init(&freetimers);
 
-  flags = spin_lock_irqsave(&g_locktimers);
+  /* The critical section keeps timer_delete() out: only one of the two takes
+   * a timer from the list
+   */
+
+  flags = enter_critical_section();
+  spin_lock(&g_locktimers);
 
 #ifdef HAVE_GROUP_MEMBERS
   /* Kernel threads share a group but are not one process */
@@ -191,7 +196,8 @@ void timer_deleteall(FAR struct tcb_s *tcb)
         }
     }
 
-  spin_unlock_irqrestore(&g_locktimers, flags);
+  spin_unlock(&g_locktimers);
+  leave_critical_section(flags);
 
   for (timer = (FAR struct posix_timer_s *)freetimers.head;
        timer != NULL;
@@ -253,6 +259,31 @@ FAR struct posix_timer_s *timer_gethandle(timer_t timerid)
       nxsched_put_tcb(owner);
     }
 
+  return timer;
+}
+
+/****************************************************************************
+ * Name: timer_getref
+ *
+ * Description:
+ *   timer_gethandle() with a reference: the timer stays valid until
+ *   timer_release(), also if another thread deletes it.
+ *
+ ****************************************************************************/
+
+FAR struct posix_timer_s *timer_getref(timer_t timerid)
+{
+  FAR struct posix_timer_s *timer;
+  irqstate_t flags;
+
+  flags = enter_critical_section();
+  timer = timer_gethandle(timerid);
+  if (timer != NULL)
+    {
+      timer->pt_crefs++;
+    }
+
+  leave_critical_section(flags);
   return timer;
 }
 

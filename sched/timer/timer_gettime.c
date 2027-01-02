@@ -110,40 +110,47 @@ void timer_cpu_gettime(FAR struct posix_timer_s *timer,
 
 int timer_gettime(timer_t timerid, FAR struct itimerspec *value)
 {
-  FAR struct posix_timer_s *timer = timer_gethandle(timerid);
+  FAR struct posix_timer_s *timer;
+  struct itimerspec curr;
+  irqstate_t flags;
   clock_t ticks;
   int ret = OK;
 
-  if (!timer || !value)
+  timer = value != NULL ? timer_getref(timerid) : NULL;
+  if (timer == NULL)
     {
       set_errno(EINVAL);
       ret = ERROR;
     }
   else
     {
+      /* Both values of one timer_settime() */
+
+      flags = enter_critical_section();
+
 #if CONFIG_SCHED_CRITMONITOR_MAXTIME_THREAD >= 0
       if (timer_is_cputime(timer))
         {
-          timer_cpu_gettime(timer, &value->it_value);
+          timer_cpu_gettime(timer, &curr.it_value);
         }
       else
 #endif
         {
-          irqstate_t flags;
-
           /* Get the number of ticks before the watchdog expires, or for
            * a polled timer before its next period (timer_missed())
            */
 
-          flags = enter_critical_section();
           ticks = wd_gettime(&timer->pt_wdog);
           timer_missed(timer, &ticks);
-          leave_critical_section(flags);
 
-          clock_ticks2time(&value->it_value, ticks);
+          clock_ticks2time(&curr.it_value, ticks);
         }
 
-      clock_ticks2time(&value->it_interval, timer->pt_delay);
+      clock_ticks2time(&curr.it_interval, timer->pt_delay);
+      leave_critical_section(flags);
+      timer_release(timer);
+
+      *value = curr;
     }
 
   return ret;
