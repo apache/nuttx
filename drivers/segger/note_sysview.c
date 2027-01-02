@@ -143,7 +143,7 @@ static struct note_sysview_driver_s g_note_sysview_driver =
     {
       {
         CONFIG_SEGGER_SYSVIEW_FILTER_DEFAULT_MODE,
-#  ifdef CONFIG_SMP
+#  ifndef CONFIG_UP
         CONFIG_SEGGER_SYSVIEW_CPUSET
 #  endif
       },

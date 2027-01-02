@@ -73,7 +73,7 @@ config DRIVERS_NOTET32FDX_BUFSIZE
 
 config DRIVERS_NOTET32FDX_CPUSET
 	hex "Trace32 FDX Note driver CPU set"
-	depends on SMP && SCHED_INSTRUMENTATION_FILTER
+	depends on !UP && SCHED_INSTRUMENTATION_FILTER
 	default SCHED_INSTRUMENTATION_CPUSET
 	---help---
 		CPU set for notefdx
