@@ -112,6 +112,7 @@ static int gt9xx_open(FAR struct file *filep);
 static int gt9xx_close(FAR struct file *filep);
 static ssize_t gt9xx_read(FAR struct file *filep, FAR char *buffer,
                           size_t buflen);
+static int gt9xx_ioctl(FAR struct file *filep, int cmd, unsigned long arg);
 static int gt9xx_poll(FAR struct file *filep, FAR struct pollfd_s *fds,
                       bool setup);
 
@@ -128,7 +129,7 @@ static const struct file_operations g_gt9xx_fileops =
   gt9xx_read,   /* read */
   NULL,         /* write */
   NULL,         /* seek */
-  NULL,         /* ioctl */
+  gt9xx_ioctl,  /* ioctl */
   NULL,         /* truncate */
   gt9xx_poll,   /* poll */
   NULL,         /* readv */
@@ -751,6 +752,46 @@ static int gt9xx_close(FAR struct file *filep)
 
   nxmutex_unlock(&priv->devlock);
   return OK;
+}
+
+/****************************************************************************
+ * Name: gt9xx_ioctl
+ *
+ * Description:
+ *   Handle the ioctl commands of the Touch Panel Device.
+ *
+ * Input Parameters:
+ *   filep - File Struct for Touch Panel
+ *   cmd   - ioctl command
+ *   arg   - Argument of the command
+ *
+ * Returned Value:
+ *   Zero (OK) on success; a negated errno value is returned on any failure.
+ *
+ ****************************************************************************/
+
+static int gt9xx_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
+{
+  switch (cmd)
+    {
+      case TSIOC_GETMAXPOINTS:
+        {
+          FAR uint8_t *maxpoint = (FAR uint8_t *)((uintptr_t)arg);
+
+          if (maxpoint == NULL)
+            {
+              return -EINVAL;
+            }
+
+          /* gt9xx_read() returns the first Touch Point only */
+
+          *maxpoint = 1;
+          return OK;
+        }
+
+      default:
+        return -ENOTTY;
+    }
 }
 
 /****************************************************************************
