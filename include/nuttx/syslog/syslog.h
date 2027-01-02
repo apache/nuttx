@@ -454,7 +454,7 @@ ssize_t syslog_write_priority(int priority, FAR const char *buffer,
  *
  ****************************************************************************/
 
-#ifdef CONFIG_SYSLOG
+#if defined(CONFIG_SYSLOG) || defined(CONFIG_BINARY_SYSLOG)
 int syslog_flush(void);
 #else
 #  define syslog_flush()
@@ -501,7 +501,7 @@ void syslog_flush_intbuffer(bool force);
  *
  ****************************************************************************/
 
-#ifdef CONFIG_SYSLOG
+#if defined(CONFIG_SYSLOG) || defined(CONFIG_BINARY_SYSLOG)
 int nx_vsyslog(int priority, FAR const IPTR char *fmt, FAR va_list *ap);
 
 int early_vsyslog(FAR const IPTR char *fmt, FAR va_list *ap);

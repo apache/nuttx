@@ -22,7 +22,7 @@
 
 target_sources(c PRIVATE lib_openlog.c lib_setlogmask.c)
 
-if(CONFIG_SYSLOG)
+if(CONFIG_SYSLOG OR CONFIG_BINARY_SYSLOG)
   target_sources(c PRIVATE lib_syslog.c)
 endif()
 

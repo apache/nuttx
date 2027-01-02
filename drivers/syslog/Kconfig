@@ -51,6 +51,13 @@ config SYSLOG_TO_SCHED_NOTE
 		If this option is enabled, syslog will be redirected to sched_note,
 		It uses the sched_note_printf macro to replace syslog
 
+config BINARY_SYSLOG
+	bool "Enable binary system logging (binlog)"
+	---help---
+		Enable binary syslog encoding. Log arguments are encoded
+		into compact binary frames (note_printf_s format) and
+		written through syslog channel dispatch.
+
 config SYSLOG_NONE
 	bool "Disable system logging"
 	---help---
@@ -91,12 +98,13 @@ config SYSLOG_OPENLOG
 		openlog() and closelog() still exist but do nothing, and the
 		messages have no ident, as when a program never calls openlog().
 
-if SYSLOG
+if SYSLOG || BINARY_SYSLOG
 comment "SYSLOG options"
 
 config SYSLOG_CRLF
 	bool "Syslog convert LF to CRLF"
 	default y
+	depends on SYSLOG
 	---help---
 		Prepend a carriage return before every linefeed that goes into the
 		syslog.

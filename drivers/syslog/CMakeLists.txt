@@ -28,9 +28,11 @@ if(CONFIG_ARCH_LOWPUTC)
   list(APPEND SRCS syslog_early.c)
 endif()
 
-if(CONFIG_SYSLOG)
+if(CONFIG_SYSLOG OR CONFIG_BINARY_SYSLOG)
 
-  if(CONFIG_SYSLOG_RFC5424)
+  if(CONFIG_BINARY_SYSLOG)
+    list(APPEND SRCS vsyslog_binary.c)
+  elseif(CONFIG_SYSLOG_RFC5424)
     list(APPEND SRCS vsyslog_rfc5424.c)
   else()
     list(APPEND SRCS vsyslog.c)

@@ -58,6 +58,15 @@
 #  define CONFIG_SCHED_INSTRUMENTATION_CPUSET ~0
 #endif
 
+/* Maximum size of a single note record (bytes).  Used by both the note
+ * drivers and by the binary syslog backend to size stack buffers that hold
+ * one encoded note_printf_s frame.
+ */
+
+#define NOTE_BUFFER_SIZE 256
+static_assert(NOTE_BUFFER_SIZE >= sizeof(struct note_event_s),
+              "Buffer size too small");
+
 /* Note filter mode flag definitions */
 
 #define NOTE_FILTER_MODE_FLAG_SWITCH                         \
