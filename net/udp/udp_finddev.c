@@ -123,10 +123,12 @@ FAR struct net_driver_s *udp_find_laddr_device(FAR struct udp_conn_s *conn)
  *   network device that the UDP pack should be sent on.
  *
  * Input Parameters:
- *   conn - UDP connection structure.
+ *   conn   - UDP connection structure.
+ *   remote - The remote address, or NULL to use the one of 'conn'.
  *
  * Returned Value:
- *   A pointer to the network driver to use.
+ *   A pointer to the network driver to use.  NULL is returned if no device
+ *   leads to the remote address.
  *
  ****************************************************************************/
 
@@ -151,6 +153,13 @@ udp_find_raddr_device(FAR struct udp_conn_s *conn,
             (FAR const struct sockaddr_in *)remote;
 
           net_ipv4addr_copy(raddr, inaddr->sin_addr.s_addr);
+
+          /* 0.0.0.0 is mapped to 127.0.0.1, as in udp_connect() */
+
+          if (net_ipv4addr_cmp(raddr, INADDR_ANY))
+            {
+              net_ipv4addr_copy(raddr, HTONL(INADDR_LOOPBACK));
+            }
         }
       else
         {
@@ -227,6 +236,13 @@ udp_find_raddr_device(FAR struct udp_conn_s *conn,
 
           net_ipv6addr_copy(raddr.in6_u.u6_addr16,
                             inaddr->sin6_addr.s6_addr16);
+
+          /* :: is mapped to ::1, as in udp_connect() */
+
+          if (net_ipv6addr_cmp(raddr.in6_u.u6_addr16, g_ipv6_unspecaddr))
+            {
+              net_ipv6addr_copy(raddr.in6_u.u6_addr16, g_ipv6_loopback);
+            }
         }
       else
         {
