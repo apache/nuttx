@@ -37,9 +37,9 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
-/* mktemp() replaces at most six X's */
+/* At least six trailing X's are required. */
 
-#define MKSTEMP_MAXXS    6
+#define MKSTEMP_MINXS    6
 
 /* The number of names that are tried when the file exists */
 
@@ -94,10 +94,10 @@ int mkostemps(FAR char *path_template, int suffixlen, int flags)
   /* Count the X's before the suffix */
 
   end = len - suffixlen;
-  for (xlen = 0; xlen < MKSTEMP_MAXXS && xlen < end &&
-       path_template[end - xlen - 1] == 'X'; xlen++);
+  for (xlen = 0; xlen < end && path_template[end - xlen - 1] == 'X';
+       xlen++);
 
-  if (xlen < MKSTEMP_MAXXS)
+  if (xlen < MKSTEMP_MINXS)
     {
       set_errno(EINVAL);
       return -1;
@@ -175,8 +175,7 @@ int mkstemps(FAR char *path_template, int suffixlen)
  * Input Parameters:
  *   path_template - The base file name that will be modified to produce
  *     the unique file name.  This must be a full path beginning with /tmp.
- *     This function will modify only the first XXXXXX characters within
- *     that full path.
+ *     This function will replace all trailing X characters in the path.
  *
  * Returned Value:
  *   Upon successful completion, mkstemp() returns an open file descriptor.

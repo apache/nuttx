@@ -149,9 +149,20 @@ static void get_base62(FAR uint8_t *ptr)
  *
  ****************************************************************************/
 
-static void copy_base62(FAR const uint8_t *src, FAR char *dest, int len)
+static void copy_base62(FAR const uint8_t *src, FAR char *dest, size_t len)
 {
-  if (len < MAX_XS)
+  if (len > MAX_XS)
+    {
+      /* Keep the leading characters valid while using the base62 counter for
+       * the last six characters.  Those last six are enough to ensure that
+       * the generated name is unique.
+       */
+
+      memset(dest, '0', len - MAX_XS);
+      dest += len - MAX_XS;
+      len = MAX_XS;
+    }
+  else
     {
       src += MAX_XS - len;
     }
@@ -171,8 +182,8 @@ static void copy_base62(FAR const uint8_t *src, FAR char *dest, int len)
  *
  * Description:
  *   The mktemp() function generates a unique temporary filename from
- *   template. The last six characters of template must be XXXXXX and these
- *   are replaced with a string that makes the filename unique. Since it
+ *   template. The template must end with at least six X characters. All
+ *   trailing X characters are replaced with a unique string. Since it
  *   will be modified, template must not be a string constant, but should be
  *   declared as a character array.
  *
@@ -185,9 +196,9 @@ FAR char *mktemp(FAR char *path_template)
   struct stat buf;
   FAR char *xptr;
   int saved_errno;
-  int xlen;
+  size_t xlen;
   int ret;
-  int i;
+  size_t i;
 
   if (path_template == NULL)
     {
@@ -198,21 +209,13 @@ FAR char *mktemp(FAR char *path_template)
   /* Count the number of X's at the end of the template */
 
   xptr = &path_template[strlen(path_template)];
-  for (xlen = 0; xlen < MAX_XS && path_template < xptr && *(xptr - 1) == 'X';
+  for (xlen = 0; path_template < xptr && *(xptr - 1) == 'X';
        xlen++, xptr--);
 
   if (xlen < MAX_XS)
     {
       set_errno(EINVAL);
       return NULL;
-    }
-
-  /* Ignore any X's after the sixth */
-
-  if (xlen > MAX_XS)
-    {
-      xptr += xlen - MAX_XS;
-      xlen = MAX_XS;
     }
 
   /* If xlen is small, then we need to determine the maximum number of
