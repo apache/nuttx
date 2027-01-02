@@ -126,7 +126,31 @@ static long_long scanexp(FAR char **f, bool flag)
 
   while (isdigit(c))
     {
-      y = 10 * y + c - '0';
+      if (neg)
+        {
+          if (y < llong_min / 10 ||
+              (y == llong_min / 10 && c - '0' > -(llong_min % 10)))
+            {
+              y = llong_min;
+            }
+          else
+            {
+              y = 10 * y - (c - '0');
+            }
+        }
+      else
+        {
+          if (y > LLONG_MAX / 10 ||
+              (y == LLONG_MAX / 10 && c - '0' > LLONG_MAX % 10))
+            {
+              y = LLONG_MAX;
+            }
+          else
+            {
+              y = 10 * y + c - '0';
+            }
+        }
+
       c = shgetc(s);
     }
 
