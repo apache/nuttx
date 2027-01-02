@@ -26,6 +26,7 @@
 
 #include <nuttx/config.h>
 
+#include <limits.h>
 #include <errno.h>
 #include <assert.h>
 
@@ -164,6 +165,15 @@ int nxsem_post(FAR sem_t *sem)
           if (old < 0)
             {
               break;
+            }
+
+#ifdef CONFIG_CUSTOM_SEMAPHORE_MAXVALUE
+          if (old >= sem->maxvalue)
+#else
+          if (old >= SEM_VALUE_MAX)
+#endif
+            {
+              return -EOVERFLOW;
             }
 
           new = old + 1;
