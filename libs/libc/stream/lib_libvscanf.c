@@ -516,6 +516,12 @@ static int vscanf_internal(FAR struct lib_instream_s *stream, FAR int *lastc,
 
                   count++;
                 }
+              else
+                {
+                  /* Input failure: there is no input left to convert */
+
+                  break;
+                }
             }
 
 #ifdef CONFIG_LIBC_SCANSET
@@ -573,6 +579,12 @@ static int vscanf_internal(FAR struct lib_instream_s *stream, FAR int *lastc,
                     }
 
                   count++;
+                }
+              else
+                {
+                  /* Input failure: there is no input left to convert */
+
+                  break;
                 }
             }
 #endif
@@ -633,6 +645,12 @@ static int vscanf_internal(FAR struct lib_instream_s *stream, FAR int *lastc,
                     }
 
                   count++;
+                }
+              else
+                {
+                  /* Input failure: there is no input left to convert */
+
+                  break;
                 }
             }
 
@@ -1014,6 +1032,12 @@ static int vscanf_internal(FAR struct lib_instream_s *stream, FAR int *lastc,
 
                   count++;
                 }
+              else
+                {
+                  /* Input failure: there is no input left to convert */
+
+                  break;
+                }
             }
 
 #ifdef CONFIG_LIBC_FLOATINGPOINT
@@ -1290,6 +1314,12 @@ static int vscanf_internal(FAR struct lib_instream_s *stream, FAR int *lastc,
 
                   count++;
                 }
+              else
+                {
+                  /* Input failure: there is no input left to convert */
+
+                  break;
+                }
             }
 #endif
 
@@ -1402,6 +1432,15 @@ static int vscanf_internal(FAR struct lib_instream_s *stream, FAR int *lastc,
 
           break;
         }
+    }
+
+  /* The input also fails if it ends in the literal part of the format.  At
+   * the end of the format there is nothing left to match.
+   */
+
+  if (lib_stream_eof(c) && fmt_char(fmt))
+    {
+      conv = true;
     }
 
   /* sscanf is required to return EOF if the input ends before the first
