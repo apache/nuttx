@@ -949,9 +949,9 @@ static inline int fat_findalias(FAR struct fat_mountpt_s *fs,
    * with the first entry.
    */
 
-  tmpinfo.dir.fd_startcluster = tmpinfo.dir.fd_currcluster;
-  tmpinfo.dir.fd_currsector   = tmpinfo.fd_seq.ds_startsector;
-  tmpinfo.dir.fd_index        = 0;
+  tmpinfo.dir.fd_currcluster = tmpinfo.dir.fd_startcluster;
+  tmpinfo.dir.fd_currsector  = tmpinfo.fd_seq.ds_startsector;
+  tmpinfo.dir.fd_index       = 0;
 
   /* Search for the single short file name directory entry in this
    * directory.
