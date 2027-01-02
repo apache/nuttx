@@ -316,6 +316,11 @@ bool lib_isbasedigit(int ch, int base, FAR int *value);
 
 int lib_checkbase(int base, FAR const char **pptr);
 
+/* Defined in lib_wcsnumber.c */
+
+size_t lib_wcsnumber_len(FAR const wchar_t **pptr);
+void lib_wcsnumber_copy(FAR char *dest, FAR const wchar_t *src, size_t len);
+
 #ifdef CONFIG_LIBC_DLFCN
 /* Defined in lib_dlerror.c */
 

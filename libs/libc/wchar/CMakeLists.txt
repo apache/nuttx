@@ -72,4 +72,5 @@ target_sources(
           lib_wcpcpy.c
           lib_wcpncpy.c
           lib_wcscasecmp.c
-          lib_wcsncasecmp.c)
+          lib_wcsncasecmp.c
+          lib_wcsnumber.c)
