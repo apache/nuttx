@@ -44,6 +44,8 @@ Help is also available:
         Do not prompt for new default selections; accept all recommended default values
      --nocopy
         Do not copy defconfig from nuttx/boards/<board>/configs to nuttx/.config
+     --jobs N
+        Refresh up to N configurations at once with --cmake. The default is 1.
      --cmake
         Use CMake refresh target instead of make refresh to refresh the defconfig
      --help
@@ -93,17 +95,15 @@ The steps to refresh the configurations and/or files given to ``refresh.sh`` are
 
 With the ``--cmake`` option, the configuration is refreshed with the CMake build
 instead, so it also works for board configurations that have no ``Make.defs``
-file.  For each configuration, ``refresh.sh``:
+file. Each configuration gets a temporary build directory. The script runs
+``cmake --build <directory> -t refreshsilent`` to generate a new defconfig,
+then compares and saves it in the same way as the Make-based refresh.
 
-1. Configures a temporary CMake build directory ``refresh/`` in the top-level
-   NuttX directory with ``cmake -B refresh -DBOARD_CONFIG=<config> -GNinja``.
-
-2. Runs ``cmake --build refresh -t refreshsilent``, which updates the
-   configuration with the default values and creates the new defconfig file.
-
-3. Copies the new defconfig file out of ``refresh/``, removes ``refresh/``, and
-   compares and saves the new defconfig file in the same way as the Make-based
-   refresh.
+Use ``--cmake --jobs 4`` to process independent configurations in batches of
+up to four. The script waits for a batch to finish before showing differences
+and prompting in input order. If a configure or build step fails, the script
+stops without saving changes from that batch. The Make flow uses shared files
+and runs serially.
 
 The ``.config`` and ``Make.defs`` files in the top-level directory are not used
 or modified in this mode.
