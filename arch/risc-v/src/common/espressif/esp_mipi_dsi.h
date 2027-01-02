@@ -140,6 +140,26 @@ int esp_mipi_dsi_configure_dpi(
       FAR const struct esp_mipi_dsi_dpi_config_s *cfg);
 
 /****************************************************************************
+ * Name: esp_mipi_dsi_set_video_link_policy
+ *
+ * Description:
+ *   Select panel-specific frame ACK and continuous clock settings.
+ *   Call after DPI configuration and before video start. Other panels
+ *   retain the host defaults (frame ACK enabled and automatic clock).
+ *
+ * Input Parameters:
+ *   frame_ack        - Enable video frame acknowledgement
+ *   continuous_clock - Keep the clock lane in HS during video
+ *
+ * Returned Value:
+ *   Zero (OK) on success; a negated errno value on failure.
+ *
+ ****************************************************************************/
+
+int esp_mipi_dsi_set_video_link_policy(bool frame_ack,
+                                      bool continuous_clock);
+
+/****************************************************************************
  * Name: esp_mipi_dsi_bind_framebuffer
  *
  * Description:

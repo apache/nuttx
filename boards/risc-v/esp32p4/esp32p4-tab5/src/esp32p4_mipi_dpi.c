@@ -66,4 +66,15 @@ void tab5_mipi_dsi_dpi_config(FAR struct esp_mipi_dsi_dpi_config_s *cfg)
   cfg->dpi_clock_freq_mhz = TAB5_MIPI_DSI_DPI_CLK_MHZ;
   cfg->virtual_channel = 0;
   cfg->format = MIPI_DSI_FMT_RGB565;
+
+#ifdef CONFIG_ESP32P4_TAB5_LCD_AUTO
+  /* The board.h defaults describe ST7121. Override ST7123 porches. */
+
+  if (tab5_panel_is_st7123())
+    {
+      cfg->vsync_pulse_width = 2;
+      cfg->vsync_back_porch = 8;
+      cfg->vsync_front_porch = 220;
+    }
+#endif
 }

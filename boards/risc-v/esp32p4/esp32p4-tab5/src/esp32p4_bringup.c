@@ -145,7 +145,8 @@ int esp_bringup(void)
     }
 #endif
 
-#ifdef CONFIG_ESP32P4_TAB5_TOUCHSCREEN
+#if defined(CONFIG_ESP32P4_TAB5_TOUCHSCREEN) || \
+    defined(TAB5_LCD_IS_SITRONIX)
   /* Reset the touchscreen by pulsing the TOUCH_EN pin */
 
   ret = tab5_touchscreen_power_init();
@@ -164,6 +165,25 @@ int esp_bringup(void)
       .num_data_lanes = TAB5_MIPI_DSI_LANES,
       .lane_bit_rate_mbps = TAB5_MIPI_DSI_LANE_BITRATE_MBPS,
     };
+
+#ifdef CONFIG_ESP32P4_TAB5_LCD_AUTO
+  ret = tab5_panel_detect();
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  if (tab5_panel_is_st7123())
+    {
+      bus_cfg.lane_bit_rate_mbps = TAB5_ST7123_LANE_BITRATE_MBPS;
+    }
+  else
+    {
+      bus_cfg.lane_bit_rate_mbps = TAB5_ST7121_LANE_BITRATE_MBPS;
+    }
+#elif defined(CONFIG_ESP32P4_TAB5_LCD_ST7121)
+  bus_cfg.lane_bit_rate_mbps = TAB5_ST7121_LANE_BITRATE_MBPS;
+#endif
 
   ret = esp_mipi_dsi_initialize(&bus_cfg);
   if (ret < 0)
@@ -195,8 +215,13 @@ int esp_bringup(void)
                   "ERROR: failed to reload FB test pattern: %d\n", ret);
         }
 
+#ifdef CONFIG_ESP32P4_TAB5_LCD_AUTO
       syslog(LOG_INFO, "/dev/fb0 registered (%s)\n",
-              TAB5_LCD_PANEL_NAME);
+             tab5_panel_is_st7123() ? "ST7123" : "ST7121");
+#else
+      syslog(LOG_INFO, "/dev/fb0 registered (%s)\n",
+             TAB5_LCD_PANEL_NAME);
+#endif
     }
 #endif
 

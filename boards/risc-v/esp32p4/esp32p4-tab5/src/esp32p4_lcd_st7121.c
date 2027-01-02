@@ -22,8 +22,16 @@
 
 /* ST7121 panel bring-up for M5Stack Tab5.
  *
- * Init init table sourced from https://github.com/espressif/esp-iot-solution
- * under components/display/lcd/esp_lcd_st7121/esp_lcd_st7121.c.
+ * Vendor init table from Espressif esp-iot-solution:
+ * components/display/lcd/esp_lcd_st7121/esp_lcd_st7121.c
+ * Copyright (c) 2026 Espressif Systems (Shanghai) CO LTD.
+ * Licensed under Apache-2.0.
+ *
+ * ST7121 link settings and DCS initialization order are based on the
+ * working configuration described by mochimochi-man in 98TAB5 (MIT).
+ * 98TAB5 reference copyright (c) 2026 mochimochi-man.
+ * https://github.com/mochimochi-man/98TAB5
+ * See main/panel_tab5.cpp.  The NuttX driver uses its own MIPI DSI API.
  */
 
 /****************************************************************************
@@ -41,6 +49,7 @@
 
 #include <arch/board/board.h>
 
+#include "espressif/esp_mipi_dsi.h"
 #include "esp32p4-tab5.h"
 #include "esp32p4_lcd_st7121.h"
 
@@ -49,7 +58,6 @@
  ****************************************************************************/
 
 #define ST7121_NAME               "st7121"
-#define ST7121_COMMAND_DELAY_MS    5
 
 /****************************************************************************
  * Private Types
@@ -229,9 +237,23 @@ static const uint8_t g_st7121_cmd_60d[] =
   0x71, 0x21, 0x00
 };
 
+/* Native RGB scan order, shared with ST7123.  Keep this orientation
+ * consistent with the vendor BSP; do not reverse the scan axes.
+ */
+
+static const uint8_t g_st7121_cmd_36[] =
+{
+  0x00
+};
+
 static const uint8_t g_st7121_cmd_35[] =
 {
   0x00
+};
+
+static const uint8_t g_st7121_cmd_3a[] =
+{
+  0x55
 };
 
 static const struct st7121_init_cmd_s g_st7121_init[] =
@@ -266,6 +288,8 @@ static const struct st7121_init_cmd_s g_st7121_init[] =
   {0x11, NULL, 0, 80},
   {0x29, NULL, 0, 800},
   {0x35, g_st7121_cmd_35, sizeof(g_st7121_cmd_35), 0},
+  {0x36, g_st7121_cmd_36, sizeof(g_st7121_cmd_36), 0},
+  {0x3a, g_st7121_cmd_3a, sizeof(g_st7121_cmd_3a), 0},
 };
 
 #define ST7121_INIT_COUNT (nitems(g_st7121_init))
@@ -292,7 +316,7 @@ static int st7121_send_init(FAR struct mipi_dsi_device *device)
         {
           syslog(LOG_ERR,
                  "ERROR: DCS 0x%02x failed: %zd (cmd %u/%u)\n",
-                 cmd->cmd, n, i + 1, ST7121_INIT_COUNT);
+                 cmd->cmd, n, i + 1, (unsigned int)ST7121_INIT_COUNT);
           return (int)n;
         }
 
@@ -300,8 +324,6 @@ static int st7121_send_init(FAR struct mipi_dsi_device *device)
         {
           up_mdelay(cmd->delay_ms);
         }
-
-      up_mdelay(ST7121_COMMAND_DELAY_MS);
     }
 
   return OK;
@@ -346,7 +368,7 @@ FAR struct mipi_dsi_device *tab5_st7121_initialize(
   device->format = MIPI_DSI_FMT_RGB565;
   device->mode_flags = MIPI_DSI_MODE_VIDEO | MIPI_DSI_MODE_VIDEO_BURST |
                        MIPI_DSI_MODE_LPM;
-  device->hs_rate = TAB5_MIPI_DSI_LANE_BITRATE_MBPS * 1000000UL;
+  device->hs_rate = TAB5_ST7121_LANE_BITRATE_MBPS * 1000000UL;
   device->lp_rate = 0;
 
   ret = mipi_dsi_attach(device);
@@ -356,14 +378,9 @@ FAR struct mipi_dsi_device *tab5_st7121_initialize(
       return NULL;
     }
 
-  ret = mipi_dsi_dcs_soft_reset(device);
-  if (ret < 0)
-    {
-      syslog(LOG_ERR, "ERROR: soft reset failed: %d\n", ret);
-      return NULL;
-    }
-
-  up_mdelay(120);
+  /* The board has already reset the panel through its power path.
+   * Follow the documented working 98TAB5 ST7121 command order.
+   */
 
   ret = st7121_send_init(device);
   if (ret < 0)
@@ -372,5 +389,18 @@ FAR struct mipi_dsi_device *tab5_st7121_initialize(
       return NULL;
     }
 
+  /* X68KTab5 ESP-IDF compatibility policy: frame ACK off and continuous
+   * HS clock. Apply only to ST7121 after the DCS initialization sequence.
+   * The host keeps AUTO clock until video starts.
+   */
+
+  ret = esp_mipi_dsi_set_video_link_policy(false, true);
+  if (ret < 0)
+    {
+      syslog(LOG_ERR, "ERROR: ST7121 video link policy failed: %d\n", ret);
+      return NULL;
+    }
+
+  syslog(LOG_INFO, "ST7121 native MADCTL 00 COLMOD 55 at 900 Mbps\n");
   return device;
 }
