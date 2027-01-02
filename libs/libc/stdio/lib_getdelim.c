@@ -105,18 +105,27 @@ ssize_t getdelim(FAR char **lineptr, size_t *n, int delimiter,
    * an uninitialized *n.
    */
 
-  bufsize = *n;
-  if (*lineptr == NULL || bufsize == 0)
+  if (*lineptr == NULL)
     {
-      /* Pick an initial buffer size */
+      /* Pick an initial buffer size without reading *n, which is ignored
+       * when *lineptr is NULL.
+       */
 
       bufsize = BUFSIZE_INIT;
       *n      = BUFSIZE_INIT;
-
-      /* Free any mystery buffer. It will be reallocated below. */
-
-      if (*lineptr != NULL)
+    }
+  else
+    {
+      bufsize = *n;
+      if (bufsize == 0)
         {
+          /* Pick an initial buffer size */
+
+          bufsize = BUFSIZE_INIT;
+          *n      = BUFSIZE_INIT;
+
+          /* Free any mystery buffer. It will be reallocated below. */
+
           lib_free(*lineptr);
           *lineptr = NULL;
         }
