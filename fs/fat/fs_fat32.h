@@ -924,6 +924,7 @@ struct fat_shared_s
   uint8_t  s_attr;                    /* Directory entry attributes snapshot */
   uint16_t s_dirindex;                /* Index into s_dirsector to dir entry */
   off_t    s_dirsector;               /* Sector containing the directory entry */
+  off_t    s_dircluster;              /* Start cluster of the directory */
   off_t    s_size;                    /* Size of the file in bytes */
   off_t    s_startcluster;            /* Start cluster of file on media */
 };
