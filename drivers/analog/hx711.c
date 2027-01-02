@@ -562,7 +562,6 @@ static int32_t hx711_single_read(FAR struct hx711_dev_s *dev)
     {
       /* Timeout while waiting for chip, assuming chip is not connected */
 
-      nxmutex_unlock(&dev->excl);
       return INT32_MIN;
     }
 
