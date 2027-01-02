@@ -24,7 +24,7 @@ framework:
 The client and the network:
 
 - ``CONFIG_NET_TCP=y``
-- ``CONFIG_NET_IPv4=y``
+- ``CONFIG_NET_IPv4=y`` or ``CONFIG_NET_IPv6=y``, or both
 - ``CONFIG_NET_LOOPBACK=y``
 - ``CONFIG_NET_TCPBACKLOG=y``
 - ``CONFIG_NET_SOCKOPTS=y``
@@ -39,8 +39,8 @@ The program:
   only some of the positions. The complete set takes more than a minute on a
   small device.
 
-The loopback device needs the address 127.0.0.1. Each connection stays for
-``CONFIG_NET_TCP_WAIT_TIMEOUT``. Set
+The loopback device needs the address 127.0.0.1 for IPv4 and ::1 for IPv6. Each
+connection stays for ``CONFIG_NET_TCP_WAIT_TIMEOUT``. Set
 ``CONFIG_NET_TCP_ALLOC_CONNS`` and ``CONFIG_NET_ALLOC_DEVIF_CALLBACKS`` to 1, so
 that there are enough connections.
 
