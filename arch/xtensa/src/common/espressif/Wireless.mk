@@ -86,6 +86,13 @@ INCLUDES += $(INCDIR_PREFIX)$(ARCH_SRCDIR)$(DELIM)chip$(DELIM)$(ESP_HAL_3RDPARTY
 
 CFLAGS += $(DEFINE_PREFIX)MBEDTLS_CONFIG_FILE="<mbedtls/esp_config.h>"
 
+# The global mutexes of this copy do not have the esp_ prefix of its
+# functions.  Add it: Mbed TLS of nuttx-apps defines mutexes with the same
+# names.
+
+ESP_MBEDTLS_MUTEXES = gmtime key_slot psa_globaldata psa_rngdata readdir
+CFLAGS += $(foreach m,$(ESP_MBEDTLS_MUTEXES),$(DEFINE_PREFIX)mbedtls_threading_$(m)_mutex=esp_mbedtls_threading_$(m)_mutex)
+
 VPATH += chip$(DELIM)$(ESP_HAL_3RDPARTY_REPO)$(DELIM)components$(DELIM)mbedtls$(DELIM)mbedtls$(DELIM)tf-psa-crypto$(DELIM)drivers$(DELIM)builtin$(DELIM)src
 
 CHIP_CSRCS += aes.c
@@ -132,6 +139,7 @@ CHIP_CSRCS += psa_crypto_rsa.c
 CHIP_CSRCS += psa_crypto_cipher.c
 CHIP_CSRCS += psa_crypto_mac.c
 CHIP_CSRCS += psa_crypto_hash.c
+CHIP_CSRCS += threading.c
 
 VPATH += chip$(DELIM)$(ESP_HAL_3RDPARTY_REPO)$(DELIM)components$(DELIM)mbedtls$(DELIM)mbedtls$(DELIM)tf-psa-crypto$(DELIM)core
 
