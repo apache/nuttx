@@ -24,6 +24,7 @@
  * Included Files
  ****************************************************************************/
 
+#include <sys/stat.h>
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -39,6 +40,60 @@
 /****************************************************************************
  * Private Functions
  ****************************************************************************/
+
+/****************************************************************************
+ * Name: opendir_checkparents
+ *
+ * Description:
+ *   The VFS folds ".." before lookup.  Check the directory it would
+ *   discard so a missing component or a regular file cannot be skipped.
+ *
+ ****************************************************************************/
+
+static int opendir_checkparents(FAR const char *path)
+{
+  FAR const char *p = path;
+  FAR char *prefix = NULL;
+  struct stat st;
+  int ret = 0;
+
+  while ((p = strstr(p, "/..")) != NULL)
+    {
+      size_t len = p - path;
+
+      p += 3;
+      if (len == 0 || (*p != '/' && *p != '\0'))
+        {
+          continue;
+        }
+
+      if (prefix == NULL)
+        {
+          prefix = lib_malloc(strlen(path) + 1);
+          if (prefix == NULL)
+            {
+              return -ENOMEM;
+            }
+        }
+
+      memcpy(prefix, path, len);
+      prefix[len] = '\0';
+      if (stat(prefix, &st) < 0)
+        {
+          ret = -get_errno();
+          break;
+        }
+
+      if (!S_ISDIR(st.st_mode))
+        {
+          ret = -ENOTDIR;
+          break;
+        }
+    }
+
+  lib_free(prefix);
+  return ret;
+}
 
 /****************************************************************************
  * Public Functions
@@ -74,6 +129,17 @@ FAR DIR *opendir(FAR const char *path)
 {
   FAR DIR *dir;
   int fd;
+
+  if (path != NULL)
+    {
+      int ret = opendir_checkparents(path);
+
+      if (ret < 0)
+        {
+          set_errno(-ret);
+          return NULL;
+        }
+    }
 
   dir = lib_malloc(sizeof(*dir));
   if (dir == NULL)
