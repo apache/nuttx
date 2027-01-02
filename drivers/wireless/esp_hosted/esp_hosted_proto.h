@@ -66,6 +66,7 @@
 /* Packet type of the boot event (header byte 11, ESPH_IF_PRIV) */
 
 #define ESPH_PKT_EVENT         0x33
+#define ESPH_EVENT_BOOT        0x22  /* First payload byte */
 
 /* Endpoint TLVs: {1, 6, name} {2, length, data} */
 

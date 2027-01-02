@@ -28,12 +28,20 @@ not contain the host code of that project.
 Compatibility
 =============
 
-The driver talks to a firmware compatible with **esp-hosted-mcu 3.1.0**, using
+By default the driver talks to firmware compatible with **esp-hosted-mcu 3.1.0**, using
 the **RPC V2** commands (``rpc_v2.proto``). Firmware built for the older RPC V1
-commands, which have other numbers, does not work.
+commands, which use different numbers, requires separate support.
 
-Nothing in the driver depends on the model of the co-processor. These ones
-were tested:
+For an ESP32-C6 on SDIO, the experimental option
+``CONFIG_WL_ESP_HOSTED_C6_AUTO`` recognizes a tagged 3.x boot or checks the
+version of a known untagged C6 before using the 1.4.1 station commands.
+Other profiles are rejected. This option excludes Bluetooth and OTA.
+With 1.4.1, use WPA2-PSK. A driver-initiated reset triggers an experimental
+attempt to verify the same firmware and rejoin. An unexpected legacy boot
+requires a host restart. Only the first eight legacy scan results
+are considered, even for a requested SSID.
+
+The default mode was tested with the following co-processors:
 
 .. list-table::
    :header-rows: 1
@@ -106,9 +114,8 @@ These options matter:
        ``CONFIG_BT_CONTROLLER_ONLY``
      - Bluetooth LE controller, with the Bluetooth stack in the host.
 
-The version of the firmware is read when the co-processor boots. It is only
-reported in the log: the driver does not reject other versions, but only 3.1.0
-was tested.
+Without automatic detection the driver logs the boot version and accepts
+other versions. The tests above used 3.1.0.
 
 Architecture
 ============
@@ -264,7 +271,13 @@ to -1. The firmware can also use a GPIO for this line, but then:
 SDIO
 ----
 
-The co-processor takes the whole SDIO bus, it cannot be shared with an SD card.
+The co-processor needs a dedicated SDIO bus. A board may share the
+controller with a card on separate pins if it serializes access.
+Boards that release reset and wait for the co-processor before routing the
+bus can select ``CONFIG_WL_ESP_HOSTED_SDIO_PRESTARTED`` to skip the initial
+reset. On subsequent opens, the board must restore the identification
+clock during reset. The first probe after reset queries the OCR directly.
+Retries use the normal SDIO reset sequence.
 In the ESP32 chips the pins of SDIO are fixed.
 
 The driver uses the bus with four data lines, or with D0 only if the SDIO

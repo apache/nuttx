@@ -130,6 +130,22 @@ struct esph_stats_s
 struct esph_netdev_s;
 struct esph_bt_s;
 
+#ifdef CONFIG_WL_ESP_HOSTED_C6_AUTO
+struct esph_dev_s;
+
+enum esph_profile_e
+{
+  ESPH_UNSET,
+  ESPH_PROBING,
+  ESPH_LEGACY,
+  ESPH_NATIVE,
+  ESPH_REJECTED
+};
+
+int esph_c6_start(FAR struct esph_dev_s *dev, FAR uint8_t *mac);
+void esph_c6_reset(FAR struct esph_dev_s *dev);
+#endif
+
 struct esph_dev_s
 {
   FAR const struct esp_hosted_lower_s *lower;
@@ -165,6 +181,11 @@ struct esph_dev_s
   struct esph_boot_s boot;
   struct esph_stats_s stats;
   uint16_t           seq;
+#ifdef CONFIG_WL_ESP_HOSTED_C6_AUTO
+  volatile enum esph_profile_e profile;
+  uint8_t             legacy_mac[6];
+  bool                caps_pending;
+#endif
 
   /* Network interface, NULL until it is registered */
 

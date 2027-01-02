@@ -54,7 +54,6 @@
 
 /* Boot event: {type, length} and then a list of {tag, length, value} */
 
-#define EVENT_BOOT             0x22
 #define EVENT_HDR_SIZE         2
 
 #define TAG_VERSION            0x17
@@ -269,7 +268,7 @@ int esph_boot_parse(FAR const uint8_t *payload, size_t len,
 
   memset(boot, 0, sizeof(*boot));
 
-  if (len < EVENT_HDR_SIZE || payload[0] != EVENT_BOOT)
+  if (len < EVENT_HDR_SIZE || payload[0] != ESPH_EVENT_BOOT)
     {
       return -EPROTO;
     }

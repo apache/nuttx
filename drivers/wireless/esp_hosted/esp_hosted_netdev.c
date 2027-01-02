@@ -116,6 +116,15 @@
    IW_EVENT_SIZE(freq))
 
 #define RPC_RECORD_SIZE        128
+
+#ifdef CONFIG_WL_ESP_HOSTED_C6_AUTO
+/* Limit a legacy reply to the tested count. This is a host policy,
+ * not a firmware limit on the number of visible access points.
+ */
+
+#  define C6_SCAN_LIMIT 8
+#endif
+
 #define SCAN_MAX_RECORDS \
   ((CONFIG_WL_ESP_HOSTED_RPC_BUFSIZE - 64) / RPC_RECORD_SIZE)
 
@@ -262,6 +271,44 @@ static int esph_wifi_start(FAR struct esph_netdev_s *priv)
   uint32_t boots = priv->core->stats.boots;
   esph_rpc_t msg;
   int ret;
+
+#ifdef CONFIG_WL_ESP_HOSTED_C6_AUTO
+  if (priv->core->profile == ESPH_PROBING)
+    {
+      uint8_t mac[MAC_LEN];
+
+      ret = esph_c6_start(priv->core, mac);
+      if (ret < 0)
+        {
+          return ret;
+        }
+
+      /* Not fatal: the interface works with the default power save */
+
+      memset(&msg, 0, sizeof(msg));
+      msg.which_payload = ESPH_RPC_REQ_WIFI_SET_PS_TAG;
+      msg.payload.req_wifi_set_ps.type = priv->powersave ?
+                                         WIFI_PS_MIN_MODEM : WIFI_PS_NONE;
+      if (esph_rpc_call(priv->core, &msg) < 0)
+        {
+          wlwarn("WARNING: failed to set the power save\n");
+        }
+
+      if (priv->core->profile != ESPH_LEGACY ||
+          priv->core->stats.boots != boots)
+        {
+          return -ECONNRESET;
+        }
+
+      priv->link = LINK_IDLE;
+      return OK;
+    }
+  else if (priv->core->profile != ESPH_NATIVE)
+    {
+      return priv->core->profile == ESPH_REJECTED ? -EPROTONOSUPPORT :
+                                                    -ECONNRESET;
+    }
+#endif
 
   /* The Espressif firmware uses these values instead of the ones it was
    * built with.
@@ -584,6 +631,21 @@ static int esph_join(FAR struct esph_netdev_s *priv)
       memcpy(sta->bssid.bytes, priv->bssid, MAC_LEN);
     }
 
+#ifdef CONFIG_WL_ESP_HOSTED_C6_AUTO
+  if (priv->core->profile == ESPH_LEGACY)
+    {
+      if (priv->authmode != WIFI_AUTH_WPA2_PSK ||
+          priv->passphrase_len < 8 || priv->passphrase_len > 63)
+        {
+          return -EOPNOTSUPP;
+        }
+
+      sta->threshold.rssi = -127;
+      sta->has_pmf_cfg = true;
+      sta->pmf_cfg.capable = true;
+    }
+#endif
+
   /* Do not accept a network weaker than the one asked for */
 
   sta->has_threshold      = true;
@@ -665,6 +727,16 @@ static void esph_join_worker(FAR void *arg)
                  MSEC2TICK(CONNECT_TIMEOUT_MS));
       ret = esph_join(priv);
     }
+
+#ifdef CONFIG_WL_ESP_HOSTED_C6_AUTO
+  if (priv->core->profile == ESPH_REJECTED)
+    {
+      /* This will not change without a restart of the host */
+
+      work_cancel(LPWORK, &priv->joinwork);
+      ret = OK;
+    }
+#endif
 
   if (ret < 0)
     {
@@ -1336,6 +1408,13 @@ static int esph_scan_fetch(FAR struct esph_netdev_s *priv)
 
   memset(&msg, 0, sizeof(msg));
   msg.which_payload = ESPH_RPC_REQ_WIFI_SCAN_GET_AP_RECORDS_TAG;
+#ifdef CONFIG_WL_ESP_HOSTED_C6_AUTO
+  if (priv->core->profile == ESPH_LEGACY)
+    {
+      count = MIN(count, C6_SCAN_LIMIT);
+    }
+#endif
+
   msg.payload.req_wifi_scan_get_ap_records.number = count;
   ret = esph_rpc_call(priv->core, &msg);
   if (ret < 0)
@@ -1416,6 +1495,16 @@ static int esph_scan_begin(FAR struct esph_netdev_s *priv,
 
   memset(&msg, 0, sizeof(msg));
   msg.which_payload = ESPH_RPC_REQ_WIFI_SCAN_START_TAG;
+#ifdef CONFIG_WL_ESP_HOSTED_C6_AUTO
+  if (priv->core->profile == ESPH_LEGACY)
+    {
+      msg.payload.req_wifi_scan_start.block = true;
+      ret = esph_rpc_call(priv->core, &msg);
+      priv->scan = ret < 0 ? SCAN_IDLE : SCAN_DONE;
+      return ret;
+    }
+#endif
+
   msg.payload.req_wifi_scan_start.has_config = true;
   msg.payload.req_wifi_scan_start.config_set = 1;
 
@@ -1786,16 +1875,32 @@ int esph_netdev_register(FAR struct esph_dev_s *dev)
   nxsem_init(&priv->linksem, 0, 0);
   spin_lock_init(&priv->qlock);
 
-  ret = esph_get_mac(dev, priv->dev.netdev.d_mac.ether.ether_addr_octet);
-  if (ret < 0)
+#ifdef CONFIG_WL_ESP_HOSTED_C6_AUTO
+  if (dev->profile == ESPH_PROBING)
     {
-      goto errout;
-    }
+      ret = esph_wifi_start(priv);
+      if (ret < 0)
+        {
+          goto errout;
+        }
 
-  ret = esph_wifi_start(priv);
-  if (ret < 0)
+      memcpy(priv->dev.netdev.d_mac.ether.ether_addr_octet,
+             dev->legacy_mac, MAC_LEN);
+    }
+  else
+#endif
     {
-      goto errout;
+      ret = esph_get_mac(dev, priv->dev.netdev.d_mac.ether.ether_addr_octet);
+      if (ret < 0)
+        {
+          goto errout;
+        }
+
+      ret = esph_wifi_start(priv);
+      if (ret < 0)
+        {
+          goto errout;
+        }
     }
 
   priv->dev.ops      = &g_esph_netdev_ops;
@@ -1810,6 +1915,15 @@ int esph_netdev_register(FAR struct esph_dev_s *dev)
     }
 
   dev->netdev = priv;
+#ifdef CONFIG_WL_ESP_HOSTED_C6_AUTO
+  if (dev->profile == ESPH_UNSET || dev->profile == ESPH_PROBING)
+    {
+      /* It restarted before the boot event could find the interface */
+
+      esph_netdev_restart(dev);
+    }
+#endif
+
   return OK;
 
 errout:
