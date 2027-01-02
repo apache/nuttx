@@ -128,14 +128,6 @@ config LIBC_ELF_SYSTEM_SYMTAB
 
 endif # LIBC_ELF_HAVE_SYMTAB
 
-config LIBC_ELF_LOADTO_LMA
-	bool "elf load sections to LMA"
-	default n
-	---help---
-		Load all section to LMA not VMA, so the startup code(e.g. start.S) need
-		relocate .data section to the final address(VMA) and zero .bss section
-		by self.
-
 config LIBC_ELF_GOT
 	bool "Find the GOT when loading an ELF module"
 	default y

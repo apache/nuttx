@@ -132,7 +132,7 @@ static int elf_loadbinary(FAR struct binary_s *binp,
 
   /* Load the program binary */
 
-  ret = libelf_load_with_addrenv(&loadinfo);
+  ret = libelf_load_with_addrenv(&loadinfo, false);
   libelf_dumploadinfo(&loadinfo);
   if (ret != 0)
     {
@@ -211,29 +211,17 @@ static int elf_loadbinary(FAR struct binary_s *binp,
     {
       binp->uid = sym.st_value;
     }
-  else
-    {
-      binp->uid = 0;
-    }
 
   ret = libelf_findsymbol(&loadinfo, "nx_gid", &sym);
   if (ret == 0)
     {
       binp->gid = sym.st_value;
     }
-  else
-    {
-      binp->gid = 0;
-    }
 
   ret = libelf_findsymbol(&loadinfo, "nx_mode", &sym);
   if (ret == 0)
     {
       binp->mode = sym.st_value;
-    }
-  else
-    {
-      binp->mode = 0;
     }
 #endif
 

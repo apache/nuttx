@@ -484,7 +484,6 @@ static bool libelf_elfsize(FAR struct mod_loadinfo_s *loadinfo, bool alloc)
   return true;
 }
 
-#ifdef CONFIG_LIBC_ELF_LOADTO_LMA
 /****************************************************************************
  * Name: libelf_vma2lma
  *
@@ -519,7 +518,6 @@ static int libelf_vma2lma(FAR struct mod_loadinfo_s *loadinfo,
 
   return -ENOENT;
 }
-#endif
 
 /****************************************************************************
  * Name: libelf_set_emptysect_vma
@@ -573,7 +571,7 @@ static void libelf_set_emptysect_vma(FAR struct mod_loadinfo_s *loadinfo,
  ****************************************************************************/
 
 static inline int libelf_loadfile(FAR struct mod_loadinfo_s *loadinfo,
-                                  int gotidx)
+                                  int gotidx, bool is_vma)
 {
   FAR uint8_t *text = (FAR uint8_t *)loadinfo->textalloc;
   FAR uint8_t *data = (FAR uint8_t *)loadinfo->datastart;
@@ -699,14 +697,15 @@ static inline int libelf_loadfile(FAR struct mod_loadinfo_s *loadinfo,
 
           if (shdr->sh_type != SHT_NOBITS)
             {
-#ifdef CONFIG_LIBC_ELF_LOADTO_LMA
-              ret = libelf_vma2lma(loadinfo, shdr, (FAR Elf_Addr *)pptr);
-              if (ret < 0)
+              if (is_vma)
                 {
-                  berr("ERROR: Failed to convert addr %d: %d\n", i, ret);
-                  return ret;
+                  ret = libelf_vma2lma(loadinfo, shdr, (FAR Elf_Addr *)pptr);
+                  if (ret < 0)
+                    {
+                      berr("ERROR: Failed to convert addr %d: %d\n", i, ret);
+                      return ret;
+                    }
                 }
-#endif
 
               /* Read the section data from sh_offset to the memory region */
 
@@ -723,12 +722,13 @@ static inline int libelf_loadfile(FAR struct mod_loadinfo_s *loadinfo,
            * section must be cleared.
            */
 
-#ifndef CONFIG_LIBC_ELF_LOADTO_LMA
           else if (*pptr != NULL)
             {
-              memset(*pptr, 0, shdr->sh_size);
+              if (!is_vma)
+                {
+                  memset(*pptr, 0, shdr->sh_size);
+                }
             }
-#endif
 
 skipload:
 
@@ -917,7 +917,7 @@ void libelf_pinrelease(FAR struct file **pinfile)
  *
  ****************************************************************************/
 
-int libelf_load(FAR struct mod_loadinfo_s *loadinfo)
+int libelf_load_vma(FAR struct mod_loadinfo_s *loadinfo, bool is_vma)
 {
   int gotidx;
   int ret;
@@ -978,106 +978,34 @@ int libelf_load(FAR struct mod_loadinfo_s *loadinfo)
    * GOT. Therefore we cannot do two different allocations.
    */
 
-#ifndef CONFIG_LIBC_ELF_LOADTO_LMA
-
-  if (loadinfo->ehdr.e_type == ET_REL || loadinfo->ehdr.e_type == ET_EXEC)
+  if (!is_vma)
     {
+      if (loadinfo->ehdr.e_type == ET_REL ||
+          loadinfo->ehdr.e_type == ET_EXEC)
+        {
 #  ifndef CONFIG_ARCH_USE_SEPARATED_SECTION
-      if (loadinfo->xipbase != 0)
-        {
-          loadinfo->textalloc = loadinfo->xipbase +
-                                loadinfo->shdr[1].sh_offset;
-        }
-      else if (loadinfo->textsize > 0)
-        {
-#    ifdef CONFIG_ARCH_USE_TEXT_HEAP
-          loadinfo->textalloc = (uintptr_t)
-                                up_textheap_memalign(loadinfo->textalign,
-                                                     loadinfo->textsize +
-                                                     loadinfo->segpad);
-#    else
-          loadinfo->textalloc = (uintptr_t)lib_memalign(loadinfo->textalign,
-                                                        loadinfo->textsize +
-                                                        loadinfo->segpad);
-#    endif
-          if (!loadinfo->textalloc)
-            {
-              berr("ERROR: Failed to allocate memory for the module text\n");
-              ret = -ENOMEM;
-              goto errout_with_buffers;
-            }
-        }
-
-      if (loadinfo->datasize > 0)
-        {
-#    ifdef CONFIG_ARCH_USE_DATA_HEAP
-          loadinfo->datastart = (uintptr_t)
-                                 up_dataheap_memalign(loadinfo->dataalign,
-                                                      loadinfo->datasize);
-#    else
-          loadinfo->datastart = (uintptr_t)lib_memalign(loadinfo->dataalign,
-                                                        loadinfo->datasize);
-#    endif
-          if (!loadinfo->datastart)
-            {
-              berr("ERROR: Failed to allocate memory for the module data\n");
-              ret = -ENOMEM;
-              goto errout_with_buffers;
-            }
-        }
-#  endif
-    }
-  else if (loadinfo->ehdr.e_type == ET_DYN)
-    {
-      if (loadinfo->fdpic)
-        {
-          /* The two segments are placed independently, thus only the
-           * writable segment is allocated, once per instance.
-           */
-
           if (loadinfo->xipbase != 0)
             {
-              /* The text stays on the media.  The media address is the base
-               * of the file, thus add the file offset of the segment.
-               */
-
-              for (i = 0; i < loadinfo->ehdr.e_phnum; i++)
-                {
-                  FAR Elf_Phdr *phdr = &loadinfo->phdr[i];
-
-                  if (phdr->p_type == PT_LOAD &&
-                      (phdr->p_flags & PF_X) != 0)
-                    {
-                      loadinfo->textalloc = loadinfo->xipbase +
-                                            phdr->p_offset;
-                      break;
-                    }
-                }
+              loadinfo->textalloc = loadinfo->xipbase +
+                                    loadinfo->shdr[1].sh_offset;
             }
           else if (loadinfo->textsize > 0)
             {
-              /* The filesystem cannot show its media, thus copy the text
-               * to RAM.  The instances no longer share it.
-               */
-
-#  if defined(CONFIG_ARCH_USE_TEXT_HEAP) && \
-      defined(CONFIG_ARCH_USE_SEPARATED_SECTION)
-              loadinfo->textalloc = (uintptr_t)
-                                    up_textheap_memalign(".text",
-                                                         loadinfo->textalign,
-                                                         loadinfo->textsize);
-#  elif defined(CONFIG_ARCH_USE_TEXT_HEAP)
+#    ifdef CONFIG_ARCH_USE_TEXT_HEAP
               loadinfo->textalloc = (uintptr_t)
                                     up_textheap_memalign(loadinfo->textalign,
-                                                         loadinfo->textsize);
-#  else
+                                                         loadinfo->textsize +
+                                                         loadinfo->segpad);
+#    else
               loadinfo->textalloc = (uintptr_t)
                                     lib_memalign(loadinfo->textalign,
-                                                 loadinfo->textsize);
-#  endif
-              if (loadinfo->textalloc == 0)
+                                                 loadinfo->textsize +
+                                                 loadinfo->segpad);
+#    endif
+              if (!loadinfo->textalloc)
                 {
-                  berr("ERROR: Failed to allocate the module's text\n");
+                  berr("ERROR: Failed to allocate memory"
+                       "for the module text\n");
                   ret = -ENOMEM;
                   goto errout_with_buffers;
                 }
@@ -1085,67 +1013,143 @@ int libelf_load(FAR struct mod_loadinfo_s *loadinfo)
 
           if (loadinfo->datasize > 0)
             {
-#  if defined(CONFIG_ARCH_USE_DATA_HEAP) && \
-      defined(CONFIG_ARCH_USE_SEPARATED_SECTION)
-              loadinfo->datastart =
-                (uintptr_t)up_dataheap_memalign(".data",
-                                                loadinfo->dataalign,
-                                                loadinfo->datasize);
-#  elif defined(CONFIG_ARCH_USE_DATA_HEAP)
-              loadinfo->datastart =
-                (uintptr_t)up_dataheap_memalign(loadinfo->dataalign,
-                                                loadinfo->datasize);
-#  else
-              loadinfo->datastart =
-                (uintptr_t)lib_memalign(loadinfo->dataalign,
-                                        loadinfo->datasize);
-#  endif
+#    ifdef CONFIG_ARCH_USE_DATA_HEAP
+              loadinfo->datastart = (uintptr_t)
+                up_dataheap_memalign(loadinfo->dataalign,
+                                     loadinfo->datasize);
+#    else
+              loadinfo->datastart = (uintptr_t)
+                lib_memalign(loadinfo->dataalign,
+                             loadinfo->datasize);
+#    endif
               if (!loadinfo->datastart)
                 {
-                  berr("ERROR: Failed to allocate the module's data\n");
+                  berr("ERROR: Failed to allocate memory"
+                       "for the module data\n");
                   ret = -ENOMEM;
                   goto errout_with_buffers;
                 }
             }
-
-          /* The pool was reserved at the end of the segment when it was
-           * sized, so it starts that many descriptors back from the end.
-           */
-
-          loadinfo->descpool = (FAR struct fdpic_desc_s *)
-                               (loadinfo->datastart + loadinfo->datasize) -
-                               loadinfo->ndesc;
+#  endif
         }
-      else
+      else if (loadinfo->ehdr.e_type == ET_DYN)
         {
-          /* Everything else keeps text and data adjacent: one allocation,
-           * data behind text.
-           */
-
-          loadinfo->textalloc = (uintptr_t)
-                                lib_memalign(loadinfo->textalign,
-                                             loadinfo->textsize +
-                                             loadinfo->datasize +
-                                             loadinfo->segpad);
-
-          if (!loadinfo->textalloc)
+          if (loadinfo->fdpic)
             {
-              berr("ERROR: Failed to allocate memory for the module\n");
-              ret = -ENOMEM;
-              goto errout_with_buffers;
-            }
+              /* The two segments are placed independently, thus only the
+               * writable segment is allocated, once per instance.
+               */
 
-          loadinfo->datastart = loadinfo->textalloc +
-                                loadinfo->textsize +
-                                loadinfo->segpad;
+              if (loadinfo->xipbase != 0)
+                {
+                  /* The text stays on the media.  The media address is
+                   * the base of the file, thus add the file offset of
+                   * the segment.
+                   */
+
+                  for (i = 0; i < loadinfo->ehdr.e_phnum; i++)
+                    {
+                      FAR Elf_Phdr *phdr = &loadinfo->phdr[i];
+
+                      if (phdr->p_type == PT_LOAD &&
+                          (phdr->p_flags & PF_X) != 0)
+                        {
+                          loadinfo->textalloc = loadinfo->xipbase +
+                                                phdr->p_offset;
+                          break;
+                        }
+                    }
+                }
+              else if (loadinfo->textsize > 0)
+                {
+                  /* The filesystem cannot show its media, thus copy the text
+                   * to RAM.  The instances no longer share it.
+                   */
+
+#  if defined(CONFIG_ARCH_USE_TEXT_HEAP) && \
+      defined(CONFIG_ARCH_USE_SEPARATED_SECTION)
+                  loadinfo->textalloc = (uintptr_t)
+                    up_textheap_memalign(".text", loadinfo->textalign,
+                                         loadinfo->textsize);
+#  elif defined(CONFIG_ARCH_USE_TEXT_HEAP)
+                  loadinfo->textalloc = (uintptr_t)
+                    up_textheap_memalign(loadinfo->textalign,
+                                         loadinfo->textsize);
+#  else
+                  loadinfo->textalloc = (uintptr_t)
+                                        lib_memalign(loadinfo->textalign,
+                                                     loadinfo->textsize);
+#  endif
+                  if (loadinfo->textalloc == 0)
+                    {
+                      berr("ERROR: Failed to allocate the module's text\n");
+                      ret = -ENOMEM;
+                      goto errout_with_buffers;
+                    }
+                }
+
+              if (loadinfo->datasize > 0)
+                {
+#  if defined(CONFIG_ARCH_USE_DATA_HEAP) && \
+      defined(CONFIG_ARCH_USE_SEPARATED_SECTION)
+                  loadinfo->datastart =
+                    (uintptr_t)up_dataheap_memalign(".data",
+                                                    loadinfo->dataalign,
+                                                    loadinfo->datasize);
+#  elif defined(CONFIG_ARCH_USE_DATA_HEAP)
+                  loadinfo->datastart =
+                    (uintptr_t)up_dataheap_memalign(loadinfo->dataalign,
+                                                    loadinfo->datasize);
+#  else
+                  loadinfo->datastart =
+                    (uintptr_t)lib_memalign(loadinfo->dataalign,
+                                            loadinfo->datasize);
+#  endif
+                  if (!loadinfo->datastart)
+                    {
+                      berr("ERROR: Failed to allocate the module's data\n");
+                      ret = -ENOMEM;
+                      goto errout_with_buffers;
+                    }
+                }
+
+              /* The pool was reserved at the end of the segment when it was
+               * sized, so it starts that many descriptors back from the end.
+               */
+
+              loadinfo->descpool = (FAR struct fdpic_desc_s *)
+                                   (loadinfo->datastart +
+                                    loadinfo->datasize) - loadinfo->ndesc;
+            }
+          else
+            {
+              /* Everything else keeps text and data adjacent:
+               * one allocation, data behind text.
+               */
+
+              loadinfo->textalloc = (uintptr_t)
+                                    lib_memalign(loadinfo->textalign,
+                                                 loadinfo->textsize +
+                                                 loadinfo->datasize +
+                                                 loadinfo->segpad);
+
+              if (!loadinfo->textalloc)
+                {
+                  berr("ERROR: Failed to allocate memory for the module\n");
+                  ret = -ENOMEM;
+                  goto errout_with_buffers;
+                }
+
+              loadinfo->datastart = loadinfo->textalloc +
+                                    loadinfo->textsize +
+                                    loadinfo->segpad;
+            }
         }
     }
 
-#endif /* CONFIG_LIBC_ELF_LOADTO_LMA */
-
   /* Load ELF section data into memory */
 
-  ret = libelf_loadfile(loadinfo, gotidx);
+  ret = libelf_loadfile(loadinfo, gotidx, is_vma);
   if (ret < 0)
     {
       berr("ERROR: libelf_loadfile failed: %d\n", ret);
@@ -1189,7 +1193,8 @@ errout_with_buffers:
  ****************************************************************************/
 
 #ifdef CONFIG_ARCH_ADDRENV
-int libelf_load_with_addrenv(FAR struct mod_loadinfo_s *loadinfo)
+int libelf_load_with_addrenv(FAR struct mod_loadinfo_s *loadinfo,
+                             bool is_vma)
 {
   int gotidx;
   int ret;
@@ -1260,7 +1265,7 @@ int libelf_load_with_addrenv(FAR struct mod_loadinfo_s *loadinfo)
       goto errout_with_buffers;
     }
 
-  ret = libelf_loadfile(loadinfo, gotidx);
+  ret = libelf_loadfile(loadinfo, gotidx, is_vma);
   if (ret < 0)
     {
       berr("ERROR: libelf_loadfile failed: %d\n", ret);
