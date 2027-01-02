@@ -45,49 +45,40 @@
  *   --option:          Any argument is in the next argv entry
  *   --option=argument: The argument is in the same argv entry
  *
+ *   Return zero for an exact match, a positive value for a matching prefix,
+ *   and a negative value when there is no match.
+ *
  ****************************************************************************/
 
 static int compare_long_option(FAR const char *cmdarg,
                                FAR const char *optname,
                                FAR const char **argument)
 {
-  int result;
+  int cmdlen = 0;
+  int optlen;
 
   *argument = NULL;
 
-  for (; ; )
+  /* Only the option name, up to '=' or '\0', participates in the match. */
+
+  while (cmdarg[cmdlen] != '\0' && cmdarg[cmdlen] != '=')
     {
-      int rawchar = *cmdarg++;
-      int optchar = *optname++;
-      int cmdchar;
-
-      /* The command line option may terminate with either '\0' or '='. */
-
-      cmdchar = rawchar;
-      if (cmdchar == '=')
-        {
-          cmdchar = '\0';
-        }
-
-      /* Perform the comparison */
-
-      result = cmdchar - optchar;
-      if (result != 0 || cmdchar == '\0')
-        {
-          /* If the '=' is the real terminator, then return the argument
-           * that follows the '='
-           */
-
-          if (rawchar == '=')
-            {
-              *argument = cmdarg;
-            }
-
-          break;
-        }
+      cmdlen++;
     }
 
-  return result;
+  optlen = strlen(optname);
+  if (cmdlen == 0 || cmdlen > optlen ||
+      strncmp(cmdarg, optname, cmdlen) != 0)
+    {
+      return -1;
+    }
+
+  if (cmdarg[cmdlen] == '=')
+    {
+      *argument = &cmdarg[cmdlen + 1];
+    }
+
+  return optlen - cmdlen;
 }
 
 /****************************************************************************
@@ -104,7 +95,9 @@ int getopt_long_option(FAR struct getopt_s *go,
                        FAR int *longindex, int noarg_ret)
 {
   int ndx;
+  int match = -1;
   int ret;
+  bool ambiguous = false;
 
   /* The option list may not be NULL in this context */
 
@@ -113,16 +106,57 @@ int getopt_long_option(FAR struct getopt_s *go,
       goto errout;
     }
 
-  /* Search the list of long options for a matching name.
+  /* Search the list of long options for an exact match or unique prefix.
+   * An exact match takes precedence over a longer matching option name.
    * The last element of the option array must be filled with zeroes.
    */
 
   for (ndx = 0; longopts[ndx].name != NULL; ndx++)
     {
+      FAR const char *argument = NULL;
+      int result;
+
+      result = compare_long_option(go->go_optptr, longopts[ndx].name,
+                                   &argument);
+      if (result < 0)
+        {
+          continue;
+        }
+
+      if (result == 0)
+        {
+          match = ndx;
+          ambiguous = false;
+          break;
+        }
+
+      if (match < 0)
+        {
+          match = ndx;
+        }
+      else
+        {
+          ambiguous = true;
+        }
+    }
+
+  if (match < 0 || ambiguous)
+    {
+      /* This option is not in the list of valid options.  There is no option
+       * character to report, so optopt is zero, as in the other C libraries.
+       */
+
+      go->go_optopt = 0;
+      return '?';
+    }
+
+  for (ndx = 0; longopts[ndx].name != NULL; ndx++)
+    {
       FAR char *terminator = NULL;
 
-      if (compare_long_option(go->go_optptr, longopts[ndx].name,
-                              (FAR const char **)&terminator) == 0)
+      if (ndx == match &&
+          compare_long_option(go->go_optptr, longopts[ndx].name,
+                              (FAR const char **)&terminator) >= 0)
         {
           /* Found the option with the matching name.  Does it have an
            * argument provided in the same argv entry like
