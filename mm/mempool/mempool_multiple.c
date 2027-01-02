@@ -943,7 +943,14 @@ ssize_t mempool_multiple_alloc_size(FAR struct mempool_multiple_s *mpool,
   pool = mempool_multiple_get_pool(mpool, blk);
   if (pool != NULL)
     {
-      ret = (ssize_t)pool->blocksize;
+      size_t overhead = 0;
+
+      if (mpool != NULL && mpool->minpoolsize == 0u)
+        {
+          overhead = MEMPOOL_HEADSIZE;
+        }
+
+      ret = (ssize_t)(pool->blocksize - overhead);
     }
 
   return ret;
