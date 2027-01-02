@@ -40,6 +40,11 @@
 struct statfs; /* Forward reference */
 struct inode;  /* Forward reference */
 
+#ifdef CONFIG_FS_UNIONFS_WRITABLE
+extern const struct mountpt_operations g_unionfs_writable_operations;
+bool unionfs_overlay_option(FAR const char *options);
+#endif
+
 /* Callback used by foreach_mountpoints to traverse all mountpoints in the
  * pseudo-file system.
  */

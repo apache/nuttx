@@ -48,6 +48,7 @@
 #include <nuttx/mutex.h>
 
 #include "inode/inode.h"
+#include "unionfs.h"
 #include "fs_heap.h"
 
 #if !defined(CONFIG_DISABLE_MOUNTPOINT) && defined(CONFIG_FS_UNIONFS)
@@ -64,14 +65,6 @@ struct unionfs_dir_s
   bool fu_prefix[2];                   /* True: Fake directory in prefix */
   FAR char *fu_relpath;                /* Path being enumerated */
   FAR struct fs_dirent_s *fu_lower[2]; /* dirent struct used by contained file system */
-};
-
-/* This structure describes one contained file system mountpoint */
-
-struct unionfs_mountpt_s
-{
-  FAR struct inode *um_node;         /* Filesystem inode */
-  FAR char *um_prefix;               /* Path prefix to filesystem */
 };
 
 /* This structure describes the union file system */
@@ -102,10 +95,6 @@ static FAR const char *unionfs_offsetpath(FAR const char *relpath,
                                           FAR const char *prefix);
 static bool    unionfs_ispartprefix(FAR const char *partprefix,
                                     FAR const char *prefix);
-static int     unionfs_tryopen(FAR struct file *filep,
-                               FAR const char *relpath,
-                               FAR const char *prefix, int oflags,
-                               mode_t mode);
 static int     unionfs_tryopendir(FAR struct inode *inode,
                                   FAR const char *relpath,
                                   FAR const char *prefix,
@@ -156,10 +145,7 @@ static int     unionfs_trystatdir(FAR struct inode *inode,
 static int     unionfs_trystatfile(FAR struct inode *inode,
                                    FAR const char *relpath,
                                    FAR const char *prefix);
-static FAR char *unionfs_relpath(FAR const char *path,
-                                 FAR const char *name);
 
-static int     unionfs_unbind_child(FAR struct unionfs_mountpt_s *um);
 static void    unionfs_destroy(FAR struct unionfs_inode_s *ui);
 
 /* Operations on opened files (with struct file) */
@@ -436,8 +422,10 @@ static bool unionfs_ispartprefix(FAR const char *partprefix,
  * Name: unionfs_tryopen
  ****************************************************************************/
 
-static int unionfs_tryopen(FAR struct file *filep, FAR const char *relpath,
-                           FAR const char *prefix, int oflags, mode_t mode)
+UNIONFS_SHARED int unionfs_tryopen(FAR struct file *filep,
+                                   FAR const char *relpath,
+                                   FAR const char *prefix,
+                                   int oflags, mode_t mode)
 {
   FAR const struct mountpt_operations *ops;
   FAR const char *trypath;
@@ -928,7 +916,8 @@ static int unionfs_tryunlink(FAR struct inode *inode,
  * Name: unionfs_relpath
  ****************************************************************************/
 
-static FAR char *unionfs_relpath(FAR const char *path, FAR const char *name)
+UNIONFS_SHARED FAR char *unionfs_relpath(FAR const char *path,
+                                         FAR const char *name)
 {
   FAR char *relpath;
   int pathlen;
@@ -974,7 +963,7 @@ static FAR char *unionfs_relpath(FAR const char *path, FAR const char *name)
  * Name: unionfs_unbind_child
  ****************************************************************************/
 
-static int unionfs_unbind_child(FAR struct unionfs_mountpt_s *um)
+UNIONFS_SHARED int unionfs_unbind_child(FAR struct unionfs_mountpt_s *um)
 {
   FAR struct inode *mpinode = um->um_node;
   FAR struct inode *bdinode = NULL;

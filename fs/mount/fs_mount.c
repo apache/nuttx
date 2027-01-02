@@ -38,6 +38,7 @@
 
 #include "driver/driver.h"
 #include "inode/inode.h"
+#include "mount/mount.h"
 #include "vfs/vfs.h"
 
 /****************************************************************************
@@ -417,6 +418,13 @@ int nx_mount(FAR const char *source, FAR const char *target,
       return -ENOTBLK;
     }
 
+#ifdef CONFIG_FS_UNIONFS_WRITABLE
+  if (mops == &g_unionfs_operations && unionfs_overlay_option(data))
+    {
+      mops = &g_unionfs_writable_operations;
+    }
+#endif
+
   inode_lock();
 #ifndef CONFIG_DISABLE_PSEUDOFS_OPERATIONS
   /* Check if the inode already exists */
@@ -460,6 +468,26 @@ int nx_mount(FAR const char *source, FAR const char *target,
     }
 #endif
 
+#ifdef CONFIG_FS_UNIONFS_WRITABLE
+  /* Binding OverlayFS consumes its source mounts.  Require a target
+   * before bind so it cannot fail to allocate one afterwards.
+   */
+
+  if (mops == &g_unionfs_writable_operations && mountpt_inode == NULL)
+    {
+      ret = -ENOENT;
+      goto errout_with_search;
+    }
+
+  if (mops == &g_unionfs_writable_operations &&
+      mountpt_inode->i_child != NULL)
+    {
+      ret = -ENOTEMPTY;
+      inode_release(mountpt_inode);
+      goto errout_with_search;
+    }
+#endif
+
   /* Bind the block driver to an instance of the file system.  The file
    * system returns a reference to some opaque, fs-dependent structure
    * that encapsulates this binding.
@@ -485,7 +513,12 @@ int nx_mount(FAR const char *source, FAR const char *target,
     }
 #endif
 
-  inode_unlock();
+#ifdef CONFIG_FS_UNIONFS_WRITABLE
+  if (mops != &g_unionfs_writable_operations)
+#endif
+    {
+      inode_unlock();
+    }
 
   /* On failure, the bind method returns -errorcode */
 
@@ -494,7 +527,13 @@ int nx_mount(FAR const char *source, FAR const char *target,
 #else
   ret = mops->bind(NULL, data, &fshandle);
 #endif
-  inode_lock();
+#ifdef CONFIG_FS_UNIONFS_WRITABLE
+  if (mops != &g_unionfs_writable_operations)
+#endif
+    {
+      inode_lock();
+    }
+
   if (ret < 0)
     {
       /* The inode is unhappy with the driver for some reason.  Back out
@@ -503,6 +542,12 @@ int nx_mount(FAR const char *source, FAR const char *target,
        */
 
       ferr("ERROR: Bind method failed: %d\n", ret);
+#ifdef CONFIG_FS_UNIONFS_WRITABLE
+      if (mops == &g_unionfs_writable_operations)
+        {
+          inode_release(mountpt_inode);
+        }
+#endif
 
 #if defined(BDFS_SUPPORT) || defined(MDFS_SUPPORT)
 #ifdef NODFS_SUPPORT
@@ -521,6 +566,13 @@ int nx_mount(FAR const char *source, FAR const char *target,
    * NOTE that the new inode will be created with an initial reference
    * count of zero.
    */
+
+#ifdef CONFIG_FS_UNIONFS_WRITABLE
+  if (mountpt_inode != NULL)
+    {
+      mountpt_inode->i_flags |= FSNODEFLAG_MOUNTREF;
+    }
+#endif
 
   if (mountpt_inode == NULL)
     {

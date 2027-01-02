@@ -114,6 +114,9 @@ int nx_umount2(FAR const char *target, unsigned int flags)
   struct inode_search_s desc;
   FAR char *path = NULL;
   int ret;
+#ifdef CONFIG_FS_UNIONFS_WRITABLE
+  bool overlayref = false;
+#endif
 
   if (!nxsched_capable(PR_CAP_RAWIO))
     {
@@ -179,6 +182,20 @@ int nx_umount2(FAR const char *target, unsigned int flags)
    */
 
   inode_lock();
+
+#ifdef CONFIG_FS_UNIONFS_WRITABLE
+  if (mountpt_inode->u.i_mops == &g_unionfs_writable_operations)
+    {
+      if (atomic_read(&mountpt_inode->i_crefs) >
+          INODE_MOUNT_REFS(mountpt_inode) + 1)
+        {
+          ret = -EBUSY;
+          goto errout_with_lock;
+        }
+
+      overlayref = INODE_MOUNT_REFS(mountpt_inode) == 2;
+    }
+#endif
 
   ret = inode_checkpathperm(mountpt_inode, W_OK | X_OK, INODE_CHECK_LOCKED);
   if (ret < 0)
@@ -262,6 +279,9 @@ int nx_umount2(FAR const char *target, unsigned int flags)
    */
 
   mountpt_inode->i_flags  &= ~(FSNODEFLAG_TYPE_MASK | FSNODEFLAG_NOEXEC);
+#ifdef CONFIG_FS_UNIONFS_WRITABLE
+  mountpt_inode->i_flags  &= ~FSNODEFLAG_MOUNTREF;
+#endif
   mountpt_inode->i_private = NULL;
   mountpt_inode->u.i_mops  = NULL;
 
@@ -301,6 +321,12 @@ int nx_umount2(FAR const char *target, unsigned int flags)
        */
 
       inode_release(mountpt_inode);
+#ifdef CONFIG_FS_UNIONFS_WRITABLE
+      if (overlayref)
+        {
+          inode_release(mountpt_inode);
+        }
+#endif
     }
 
   /* Did the unbind method return a contained block driver */
