@@ -552,7 +552,8 @@ int usbhost_composite(FAR struct usbhost_hubport_s *hport,
   nintfs   = 0;
   nmerged  = 0;
 
-  for (offset = 0; offset < desclen - sizeof(struct usb_desc_s); )
+  offset = 0;
+  while (offset + (int)sizeof(struct usb_desc_s) <= desclen)
     {
       desc = (FAR struct usb_desc_s *)&configdesc[offset];
       int len = desc->len;
@@ -607,7 +608,8 @@ int usbhost_composite(FAR struct usbhost_hubport_s *hport,
 
               /* Keep track of which interfaces will be merged */
 
-              mask      = (1 << iad->nifs) - 1;
+              mask      = (iad->nifs == 32) ? UINT32_MAX :
+                          ((1u << iad->nifs) - 1u);
               mergeset |= mask << iad->firstif;
             }
         }
@@ -681,7 +683,9 @@ int usbhost_composite(FAR struct usbhost_hubport_s *hport,
    * If the interface has a IAD, we have to use info in the IAD.
    */
 
-  for (i = 0, offset = 0; offset < desclen - sizeof(struct usb_desc_s); )
+  i = 0;
+  offset = 0;
+  while (offset + (int)sizeof(struct usb_desc_s) <= desclen)
     {
       desc = (FAR struct usb_desc_s *)&configdesc[offset];
       int len = desc->len;
@@ -709,7 +713,8 @@ int usbhost_composite(FAR struct usbhost_hubport_s *hport,
                   goto errout_with_members;
                 }
 
-              if ((mergeset & (1 << ifdesc->ifno)) == 0)
+              if (ifdesc->alt == 0 &&
+                  (mergeset & (1u << ifdesc->ifno)) == 0)
                 {
                   if (i >= nclasses)
                     {
