@@ -1343,7 +1343,7 @@ static int noteram_dump_printf(FAR struct lib_outstream_s *s,
   else
     {
       size_t count = NOTE_PRINTF_GET_COUNT(note->npt_type);
-      char fmt[128];
+      char fmt[29 * sizeof(" %llu")];
       size_t i;
 
       fmt[0] = '\0';

@@ -73,6 +73,8 @@
 
 #define NOTE_PRINTF_GET_TYPE(tag, index) (((tag) >> (index) * 2) & 0x03)
 #define NOTE_PRINTF_GET_COUNT(tag)       ((tag) >> 58)
+#define NOTE_PRINTF_SET_COUNT(tag, n) \
+        (((tag) & ~((uint64_t)0x3f << 58)) | ((uint64_t)(n) << 58))
 
 #define sched_note_event(tag, level, event, buf, len) \
         sched_note_event_ip(tag, level, up_getpc(), event, buf, len)

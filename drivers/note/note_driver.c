@@ -1824,6 +1824,7 @@ void note_driver_vprintf_ip(FAR struct note_driver_s *driver, uint8_t tag,
 
   end_packed_struct *var;
   size_t next = 0;
+  size_t i = 0;
 
   note = (FAR struct note_printf_s *)data;
   length = sizeof(data) - 1 - SIZEOF_NOTE_PRINTF(0);
@@ -1841,9 +1842,8 @@ void note_driver_vprintf_ip(FAR struct note_driver_s *driver, uint8_t tag,
   if (type)
     {
       size_t count = NOTE_PRINTF_GET_COUNT(type);
-      size_t i;
 
-      for (i = 0; i < count; i++)
+      for (; i < count; i++)
         {
           var = (FAR void *)&note->npt_data[next];
           switch (NOTE_PRINTF_GET_TYPE(type, i))
@@ -1915,6 +1915,13 @@ void note_driver_vprintf_ip(FAR struct note_driver_s *driver, uint8_t tag,
     }
 
 done:
+  if (type)
+    {
+      /* The dump reads as many arguments as the count says */
+
+      type = NOTE_PRINTF_SET_COUNT(type, i);
+    }
+
   length = SIZEOF_NOTE_PRINTF(next);
   note_common(tcb, &note->npt_cmn, length, NOTE_DUMP_PRINTF);
   note->npt_ip = ip;
