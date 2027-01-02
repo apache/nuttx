@@ -33,6 +33,7 @@
 #include <unistd.h>
 #include <errno.h>
 #include <nuttx/debug.h>
+#include <nuttx/mutex.h>
 
 #include "pthread.h"
 
@@ -219,6 +220,10 @@ int pthread_rwlock_init(FAR pthread_rwlock_t *lock,
       pthread_cond_destroy(&lock->cv);
       return err;
     }
+
+  /* Count the mutex under our caller, not under pthread_rwlock_init() */
+
+  mutex_stat_site(&lock->lock.mutex, return_address(0));
 
   return err;
 }
