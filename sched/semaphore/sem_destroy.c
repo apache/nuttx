@@ -28,6 +28,9 @@
 
 #include <errno.h>
 
+#include <nuttx/irq.h>
+
+#include "sched/sched.h"
 #include "semaphore/semaphore.h"
 
 /****************************************************************************
@@ -63,10 +66,22 @@ int nxsem_destroy(FAR sem_t *sem)
   bool mutex;
   FAR atomic_t *val;
   int32_t new;
+#ifdef CONFIG_PRIORITY_PROTECT
+  FAR struct tcb_s *htcb = NULL;
+  bool shared = false;
+  bool put = false;
+#endif
 
   DEBUGASSERT(sem != NULL);
 
   mutex = NXSEM_IS_MUTEX(sem);
+#ifdef CONFIG_PRIORITY_PROTECT
+  if (mutex && NXSEM_USER(sem))
+    {
+      shared = nxsem_shared(sem);
+    }
+#endif
+
   val = mutex ? NXSEM_MHOLDER(sem) : NXSEM_COUNT(sem);
   new = mutex ? NXSEM_NO_MHOLDER : 1;
 
@@ -93,7 +108,39 @@ int nxsem_destroy(FAR sem_t *sem)
 
   /* Release holders of the semaphore */
 
+#ifdef CONFIG_PRIORITY_PROTECT
+  if ((sem->flags & SEM_PRIO_MASK) == SEM_PRIO_PROTECT)
+    {
+      irqstate_t flags = enter_critical_section();
+
+      if (mutex && NXSEM_MACQUIRED(old))
+        {
+          htcb = nxsched_get_tcb(old & (~NXSEM_MBLOCKING_BIT));
+          put = htcb != NULL;
+        }
+      else if (!mutex)
+        {
+          htcb = this_task();
+        }
+
+      if (nxsem_holder_allowed(this_task(), htcb, sem, shared))
+        {
+          nxsem_protect_release(htcb, sem);
+        }
+
+      leave_critical_section(flags);
+    }
+#endif
+
   nxsem_destroyholder(sem);
   sem->flags = 0;
+
+#ifdef CONFIG_PRIORITY_PROTECT
+  if (put)
+    {
+      nxsched_put_tcb(htcb);
+    }
+#endif
+
   return OK;
 }

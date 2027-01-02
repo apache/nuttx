@@ -46,13 +46,14 @@
  * Description:
  *   Fill in the SCHED_SPORADIC related members of param from the TCB.
  *   Must be called within a critical section since the sporadic scheduler
- *   state may be modified concurrently.
+ *   state may be modified concurrently.  It is shared with
+ *   pthread_setschedprio().
  *
  ****************************************************************************/
 
 #ifdef CONFIG_SCHED_SPORADIC
-static void nxsched_get_sporadic_param(FAR struct tcb_s *tcb,
-                                       FAR struct sched_param *param)
+void nxsched_get_sporadic_param(FAR struct tcb_s *tcb,
+                                FAR struct sched_param *param)
 {
   if (nxsched_get_policy(tcb) == TCB_FLAG_SCHED_SPORADIC)
     {

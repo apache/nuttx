@@ -30,23 +30,32 @@
 #include <sched.h>
 #include <errno.h>
 
+#include <nuttx/irq.h>
 #include <nuttx/sched.h>
 #include <nuttx/arch.h>
 
 #include "sched/sched.h"
+#include "semaphore/semaphore.h"
 
 /****************************************************************************
  * Public Functions
  ****************************************************************************/
 
 /****************************************************************************
- * Name:  pthread_setsetprio
+ * Name:  pthread_setschedprio
  *
  * Description:
  *   The pthread_setschedprio() function sets the scheduling priority for
  *   the thread whose thread ID is given by 'thread' to the value given by
- *   'prio'.  If the  thread_setschedprio() function fails, the scheduling
+ *   'prio'.  If the pthread_setschedprio() function fails, the scheduling
  *   priority of the target thread will not be changed.
+ *
+ *   Per POSIX XSH 2.8.4, for a running or runnable thread whose effective
+ *   priority is raised, the thread is placed at the tail of its new
+ *   priority list; if unchanged, it does not change position; if lowered,
+ *   it is placed at the head of its new priority list.  When priority
+ *   inheritance or priority protection is active, only base_priority is
+ *   updated and effective priority remains elevated until release.
  *
  * Input Parameters:
  *   thread - the thread ID of the task to reprioritize.
@@ -58,6 +67,7 @@
  *    fail for the following reasons:
  *
  *    EINVAL - prio is out of range.
+ *    EPERM  - the caller does not have permission to control thread.
  *    ESRCH  - thread ID does not correspond to any thread.
  *
  * Assumptions:
@@ -66,38 +76,125 @@
 
 int pthread_setschedprio(pthread_t thread, int prio)
 {
-  struct sched_param param =
-  {
-    0
-  };
-
-  int ret;
+  FAR struct tcb_s *rtcb;
+  FAR struct tcb_s *tcb;
+  irqstate_t flags;
+  int old_eff;
+  int eff_priority;
+  int ret = OK;
 
   if (!nxsched_may_control((pid_t)thread))
     {
       return EPERM;
     }
 
-#ifdef CONFIG_SCHED_SPORADIC
-  /* Get the current sporadic scheduling parameters.  Those will not be
-   * modified.
-   */
-
-  ret = nxsched_get_param((pid_t)thread, &param);
-  if (ret < 0)
+  if (prio < SCHED_PRIORITY_MIN || prio > SCHED_PRIORITY_MAX)
     {
-      return -ret;
+      return EINVAL;
+    }
+
+  flags = enter_critical_section();
+
+  rtcb = this_task();
+  if ((pid_t)thread == 0 || (pid_t)thread == rtcb->pid)
+    {
+      tcb = rtcb;
+    }
+  else
+    {
+      tcb = nxsched_get_tcb((pid_t)thread);
+      if (tcb == NULL)
+        {
+          leave_critical_section(flags);
+          return ESRCH;
+        }
+    }
+
+  /* The priority of an IDLE task is fixed (nxsched_set_scheduler()) */
+
+  if (is_idle_task(tcb))
+    {
+      ret = EPERM;
+      goto errout_with_lock;
+    }
+
+#ifdef CONFIG_SCHED_SPORADIC
+  if (nxsched_get_policy(tcb) == TCB_FLAG_SCHED_SPORADIC)
+    {
+      struct sched_param param =
+      {
+        0
+      };
+
+      nxsched_get_sporadic_param(tcb, &param);
+      param.sched_priority = prio;
+      ret = nxsched_set_sporadic_param(&param, tcb);
+      if (ret >= 0)
+        {
+          ret = nxsched_reprioritize(tcb, prio);
+        }
+
+      if (ret < 0)
+        {
+          ret = -ret;
+        }
+
+      goto errout_with_lock;
     }
 #endif
 
-  /* Call nxsched_set_param() to change the priority */
+  old_eff = tcb->sched_priority;
 
-  param.sched_priority = prio;
-  ret = nxsched_set_param((pid_t)thread, &param);
-  if (ret < 0)
+#if defined(CONFIG_PRIORITY_INHERITANCE) || defined(CONFIG_PRIORITY_PROTECT)
+  tcb->base_priority = (uint8_t)prio;
+  eff_priority = prio;
+
+#  ifdef CONFIG_PRIORITY_INHERITANCE
+  if (tcb->boost_priority > eff_priority)
     {
-      return -ret;
+      eff_priority = tcb->boost_priority;
     }
 
-  return OK;
+  {
+    int hpriority = nxsem_holder_priority(tcb);
+
+    if (hpriority > eff_priority)
+      {
+        eff_priority = hpriority;
+      }
+  }
+#  endif
+
+#  ifdef CONFIG_PRIORITY_PROTECT
+  {
+    int ceiling = nxsem_protect_maxceiling(tcb);
+
+    if (ceiling > eff_priority)
+      {
+        eff_priority = ceiling;
+      }
+  }
+#  endif
+#else
+  eff_priority = prio;
+#endif
+
+  if (eff_priority > old_eff)
+    {
+      ret = nxsched_set_priority(tcb, eff_priority);
+    }
+  else if (eff_priority < old_eff)
+    {
+      ret = nxsched_set_priority_notail(tcb, eff_priority);
+    }
+
+  if (ret < 0)
+    {
+      ret = -ret;
+    }
+
+errout_with_lock:
+  leave_critical_section(flags);
+  nxsched_put_tcb(tcb);
+  return ret;
 }

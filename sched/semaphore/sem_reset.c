@@ -32,15 +32,38 @@
 
 #include <nuttx/irq.h>
 
+#include "sched/sched.h"
 #include "semaphore/semaphore.h"
 
 /****************************************************************************
  * Private Functions
  ****************************************************************************/
 
-static inline_function void reset_mutex(FAR sem_t *sem)
+static inline_function FAR struct tcb_s *reset_mutex(FAR sem_t *sem,
+                                                     bool shared)
 {
+  FAR struct tcb_s *htcb = NULL;
+
+  UNUSED(shared);
+
   /* Support only resetting mutex by removing one waiter */
+
+#ifdef CONFIG_PRIORITY_PROTECT
+  if ((sem->flags & SEM_PRIO_MASK) == SEM_PRIO_PROTECT)
+    {
+      uint32_t old_mholder = atomic_read(NXSEM_MHOLDER(sem));
+
+      if (NXSEM_MACQUIRED(old_mholder))
+        {
+          htcb = nxsched_get_tcb(old_mholder & (~NXSEM_MBLOCKING_BIT));
+
+          if (nxsem_holder_allowed(this_task(), htcb, sem, shared))
+            {
+              nxsem_protect_release(htcb, sem);
+            }
+        }
+    }
+#endif
 
   /* Post the mutex once with holder value set to RESET | BLOCKS
    * so we know that it is ok in this case to call the post from
@@ -58,6 +81,8 @@ static inline_function void reset_mutex(FAR sem_t *sem)
     {
       atomic_set(NXSEM_MHOLDER(sem), NXSEM_NO_MHOLDER);
     }
+
+  return htcb;
 }
 
 static inline_function void reset_sem(FAR sem_t *sem, int16_t count)
@@ -136,11 +161,18 @@ static inline_function void reset_sem(FAR sem_t *sem, int16_t count)
 int nxsem_reset(FAR sem_t *sem, int16_t count)
 {
   irqstate_t flags;
+  FAR struct tcb_s *htcb = NULL;
+  bool shared = false;
   int ret = OK;
 
   if (sem == NULL || count < 0)
     {
       return -EINVAL;
+    }
+
+  if (NXSEM_IS_MUTEX(sem) && NXSEM_USER(sem))
+    {
+      shared = nxsem_shared(sem);
     }
 
   /* Don't allow any context switches that may result from the following
@@ -159,7 +191,7 @@ int nxsem_reset(FAR sem_t *sem, int16_t count)
     {
       if (count == 1)
         {
-          reset_mutex(sem);
+          htcb = reset_mutex(sem, shared);
         }
       else
         {
@@ -175,5 +207,6 @@ int nxsem_reset(FAR sem_t *sem, int16_t count)
 
   leave_critical_section(flags);
   sched_unlock();
+  nxsched_put_tcb(htcb);
   return ret;
 }

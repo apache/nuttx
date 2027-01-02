@@ -42,9 +42,8 @@
  ****************************************************************************/
 
 #ifdef CONFIG_SCHED_SPORADIC
-static inline_function
-int set_sporadic_param(FAR const struct sched_param *param,
-                       FAR struct tcb_s *tcb)
+int nxsched_set_sporadic_param(FAR const struct sched_param *param,
+                               FAR struct tcb_s *tcb)
 {
   FAR struct sporadic_s *sporadic;
   clock_t repl_ticks;
@@ -56,6 +55,11 @@ int set_sporadic_param(FAR const struct sched_param *param,
 
   if (nxsched_get_policy(tcb) == TCB_FLAG_SCHED_SPORADIC)
     {
+      if (param->sched_priority <= param->sched_ss_low_priority)
+        {
+          return -EINVAL;
+        }
+
       ret = nxsched_validate_sporadic(param, &repl_ticks, &budget_ticks);
       if (ret >= 0)
         {
@@ -94,7 +98,7 @@ int set_sporadic_param(FAR const struct sched_param *param,
   return ret;
 }
 #else
-#  define set_sporadic_param(p, t) OK
+#  define nxsched_set_sporadic_param(p, t) OK
 #endif
 
 /****************************************************************************
@@ -188,7 +192,7 @@ int nxsched_set_param(pid_t pid, FAR const struct sched_param *param)
 
       if (ret >= 0)
         {
-          ret = set_sporadic_param(param, tcb);
+          ret = nxsched_set_sporadic_param(param, tcb);
         }
 
       /* Then perform the reprioritization */
