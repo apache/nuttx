@@ -33,7 +33,6 @@
 #include <limits.h>
 #include <ctype.h>
 #include <fcntl.h>
-#include <string.h>
 #include <stdlib.h>
 
 #include "libc.h"
@@ -63,6 +62,9 @@
 wint_t ungetwc_unlocked(wint_t wc, FAR FILE *f)
 {
   char mbc[MB_LEN_MAX];
+#if CONFIG_NUNGET_CHARS > 0
+  int i;
+#endif
   int l = 1;
 
   lib_orient_wide(f);
@@ -84,8 +86,15 @@ wint_t ungetwc_unlocked(wint_t wc, FAR FILE *f)
 #if CONFIG_NUNGET_CHARS > 0
   if (f->fs_nungotten + l <= CONFIG_NUNGET_CHARS)
     {
-      memcpy(f->fs_ungotten + f->fs_nungotten, mbc, l);
+      /* Reverse the encoding for the LIFO read path. */
+
+      for (i = 0; i < l; i++)
+        {
+          f->fs_ungotten[f->fs_nungotten + i] = mbc[l - i - 1];
+        }
+
       f->fs_nungotten += l;
+      f->fs_flags &= ~__FS_FLAG_EOF;
       return wc;
     }
   else
