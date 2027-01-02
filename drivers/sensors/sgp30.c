@@ -642,7 +642,7 @@ static int sgp30_open(FAR struct file *filep)
                   if (ret < 0)
                     {
                       sgp30_dbg("sgp30_soft_reset failed, %d\n", ret);
-                      return ret;
+                      break;
                     }
 
                   nxsched_usleep(CONFIG_SGP30_RESET_DELAY_US);

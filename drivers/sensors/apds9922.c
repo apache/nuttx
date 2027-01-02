@@ -1994,6 +1994,7 @@ static ssize_t apds9922_als_read(FAR struct file *filep, FAR char *buffer,
   if (buflen < 1)
     {
       snerr("ERROR: Buffer not large enough to read data\n");
+      nxmutex_unlock(&priv->devlock);
       return (ssize_t)-EINVAL;
     }
 
