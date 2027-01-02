@@ -118,19 +118,14 @@ static ssize_t fmemopen_write(FAR void *c, FAR const char *buf, size_t size)
     {
       fmemopen_cookie->end = fmemopen_cookie->pos;
 
-      /* POSIX states that a null byte shall be written at the current
-       * position or end of the buffer when the write advances the buffer
-       * contents size (and always if it fits).
+      /* POSIX.1-2024 states that for streams open for update or for
+       * writing only, a null byte shall be written at the new end position
+       * only if it fits.  A completely filled buffer is left unterminated.
        */
 
       if ((size_t)fmemopen_cookie->end < fmemopen_cookie->size)
         {
           fmemopen_cookie->buf[fmemopen_cookie->end] = '\0';
-        }
-      else if ((fmemopen_cookie->oflags & O_ACCMODE) == O_WRONLY &&
-               fmemopen_cookie->buf[fmemopen_cookie->size - 1] != '\0')
-        {
-          fmemopen_cookie->buf[fmemopen_cookie->size - 1] = '\0';
         }
     }
 
