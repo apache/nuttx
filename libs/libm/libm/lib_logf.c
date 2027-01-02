@@ -30,6 +30,7 @@
 
 #include <math.h>
 #include <float.h>
+#include <errno.h>
 
 /****************************************************************************
  * Pre-processor Definitions
@@ -61,6 +62,20 @@ float logf(float x)
   float epsilon;
   float rf; /* epsilon relax factor */
   int   iter;
+
+  /* The iteration below only works for positive numbers */
+
+  if (x < 0.0F)
+    {
+      set_errno(EDOM);
+      return NAN_F;
+    }
+
+  if (x == 0.0F)
+    {
+      set_errno(ERANGE);
+      return -INFINITY_F;
+    }
 
   y = 0.0F;
   y_old = 1.0F;
@@ -101,7 +116,7 @@ float logf(float x)
 
   if (y == -FLT_MAX_EXP_X)
     {
-      return INFINITY_F;
+      return -INFINITY_F;
     }
 
   return y;
