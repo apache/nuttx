@@ -152,5 +152,16 @@ int stm32_bringup(void)
     }
 #endif
 
+#ifdef CONFIG_ADC
+  /* Initialize ADC and register the ADC driver (/dev/adc0) */
+
+  ret = stm32_adc_setup();
+  if (ret != OK)
+    {
+      syslog(LOG_ERR, "ERROR: stm32_adc_setup() failed: %d\n", ret);
+      return ret;
+    }
+#endif
+
   return OK;
 }

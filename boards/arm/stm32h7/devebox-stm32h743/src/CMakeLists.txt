@@ -46,6 +46,10 @@ if(CONFIG_DAC)
   list(APPEND SRCS stm32_dac_init.c)
 endif()
 
+if(CONFIG_ADC)
+  list(APPEND SRCS stm32_adc.c)
+endif()
+
 if(CONFIG_DEV_GPIO)
   list(APPEND SRCS stm32_gpio_helper.c)
 endif()

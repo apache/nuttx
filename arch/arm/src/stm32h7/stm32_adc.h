@@ -29,6 +29,8 @@
 
 #include <nuttx/config.h>
 #include <nuttx/analog/adc.h>
+#include <nuttx/analog/ioctl.h>
+#include <arch/chip/stm32h7_adc.h>
 #include "chip.h"
 #include "hardware/stm32_adc.h"
 
@@ -766,10 +768,6 @@
 #    error "CONFIG_STM32_ADC3_TIMTRIG is out of range"
 #  endif
 #endif
-
-/****************************************************************************
- * Public Types
- ****************************************************************************/
 
 /****************************************************************************
  * Public Function Prototypes
