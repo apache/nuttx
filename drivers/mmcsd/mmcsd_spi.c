@@ -557,82 +557,86 @@ static uint32_t mmcsd_sendcmd(FAR struct mmcsd_slot_s *slot,
   result = response;
   switch (cmd->resp)
     {
-    /* The R1B response is two bytes long */
+      /* The R1B response is two bytes long */
 
-    case MMCSD_CMDRESP_R1B:
-      {
-        uint32_t busy = 0;
-        clock_t start;
-        clock_t elapsed;
+      case MMCSD_CMDRESP_R1B:
+        {
+          uint32_t busy = 0;
+          clock_t start;
+          clock_t elapsed;
 
-        start = START_TIME;
-        do
-          {
-            busy = SPI_SEND(spi, 0xff);
-            elapsed = ELAPSED_TIME(start);
-          }
-        while (elapsed < slot->twrite && busy != 0xff);
+          start = START_TIME;
+          do
+            {
+              busy = SPI_SEND(spi, 0xff);
+              elapsed = ELAPSED_TIME(start);
+            }
+          while (elapsed < slot->twrite && busy != 0xff);
 
-        if (busy != 0xff)
-          {
-            ferr("ERROR: Failed: card still busy (%02" PRIx32 ")\n", busy);
-            return (uint32_t)-1;
-          }
+          if (busy != 0xff)
+            {
+              ferr("ERROR: Failed: card still busy (%02" PRIx32 ")\n", busy);
+              return (uint32_t)-1;
+            }
 
-        finfo("CMD%d[%08" PRIx32 "] R1B=%02" PRIx8 "\n",
-              cmd->cmd & 0x3f, arg, response);
-      }
-      break;
+          finfo("CMD%d[%08" PRIx32 "] R1B=%02" PRIx8 "\n",
+                cmd->cmd & 0x3f, arg, response);
+        }
+        break;
 
-    /* The R1 response is a single byte */
+      /* The R1 response is a single byte */
 
-    case MMCSD_CMDRESP_R1:
-      {
-        finfo("CMD%d[%08" PRIx32 "] R1=%02" PRIx8 "\n",
-              cmd->cmd & 0x3f, arg, response);
-      }
-      break;
+      case MMCSD_CMDRESP_R1:
+        {
+          finfo("CMD%d[%08" PRIx32 "] R1=%02" PRIx8 "\n",
+                cmd->cmd & 0x3f, arg, response);
+        }
+        break;
 
-    /* The R2 response is two bytes long */
+      /* The R2 response is two bytes long */
 
-    case MMCSD_CMDRESP_R2:
-      {
-        result  = ((uint32_t)(response & 0xff) << 8);
-        result |= SPI_SEND(spi, 0xff) & 0xff;
+      case MMCSD_CMDRESP_R2:
+        {
+          result  = ((uint32_t)(response & 0xff) << 8);
+          result |= SPI_SEND(spi, 0xff) & 0xff;
 
-        finfo("CMD%d[%08" PRIx32 "] R2=%04" PRIx32 "\n",
-              cmd->cmd & 0x3f, arg, result);
-      }
-      break;
+          finfo("CMD%d[%08" PRIx32 "] R2=%04" PRIx32 "\n",
+                cmd->cmd & 0x3f, arg, result);
+        }
+        break;
 
-    /* The R3 response is 5 bytes long. The first byte is identical to R1. */
+      /* The R3 response is 5 bytes long. The first byte is identical to
+       * R1.
+       */
 
-    case MMCSD_CMDRESP_R3:
-      {
-        slot->ocr  = ((uint32_t)(SPI_SEND(spi, 0xff) & 0xff) << 24);
-        slot->ocr |= ((uint32_t)(SPI_SEND(spi, 0xff) & 0xff) << 16);
-        slot->ocr |= ((uint32_t)(SPI_SEND(spi, 0xff) & 0xff) << 8);
-        slot->ocr |= SPI_SEND(spi, 0xff) & 0xff;
+      case MMCSD_CMDRESP_R3:
+        {
+          slot->ocr  = ((uint32_t)(SPI_SEND(spi, 0xff) & 0xff) << 24);
+          slot->ocr |= ((uint32_t)(SPI_SEND(spi, 0xff) & 0xff) << 16);
+          slot->ocr |= ((uint32_t)(SPI_SEND(spi, 0xff) & 0xff) << 8);
+          slot->ocr |= SPI_SEND(spi, 0xff) & 0xff;
 
-        finfo("CMD%d[%08" PRIx32 "] R1=%02" PRIx8 " OCR=%08" PRIx32 "\n",
-              cmd->cmd & 0x3f, arg, response, slot->ocr);
-      }
-      break;
+          finfo("CMD%d[%08" PRIx32 "] R1=%02" PRIx8 " OCR=%08" PRIx32 "\n",
+                cmd->cmd & 0x3f, arg, response, slot->ocr);
+        }
+        break;
 
-    /* The R7 response is 5 bytes long. The first byte is identical to R1. */
+      /* The R7 response is 5 bytes long. The first byte is identical to
+       * R1.
+       */
 
-    case MMCSD_CMDRESP_R7:
-    default:
-      {
-        slot->r7  = ((uint32_t)(SPI_SEND(spi, 0xff) & 0xff) << 24);
-        slot->r7 |= ((uint32_t)(SPI_SEND(spi, 0xff) & 0xff) << 16);
-        slot->r7 |= ((uint32_t)(SPI_SEND(spi, 0xff) & 0xff) << 8);
-        slot->r7 |= SPI_SEND(spi, 0xff) & 0xff;
+      case MMCSD_CMDRESP_R7:
+      default:
+        {
+          slot->r7  = ((uint32_t)(SPI_SEND(spi, 0xff) & 0xff) << 24);
+          slot->r7 |= ((uint32_t)(SPI_SEND(spi, 0xff) & 0xff) << 16);
+          slot->r7 |= ((uint32_t)(SPI_SEND(spi, 0xff) & 0xff) << 8);
+          slot->r7 |= SPI_SEND(spi, 0xff) & 0xff;
 
-        finfo("CMD%d[%08" PRIx32 "] R1=%02" PRIx8 " R7=%08" PRIx32 "\n",
-              cmd->cmd & 0x3f, arg, response, slot->r7);
-      }
-      break;
+          finfo("CMD%d[%08" PRIx32 "] R1=%02" PRIx8 " R7=%08" PRIx32 "\n",
+                cmd->cmd & 0x3f, arg, response, slot->r7);
+        }
+        break;
     }
 
   return result;
@@ -677,6 +681,7 @@ static uint32_t mmcsd_nsac(FAR struct mmcsd_slot_s *slot, FAR uint8_t *csd,
 
   uint32_t nsac = MMCSD_CSD_NSAC(csd) * ((uint32_t)100 * 1000);
   uint32_t fhkz = (frequency + 500) / 1000;
+
   return (nsac + (fhkz >> 1)) / fhkz;
 }
 
@@ -1867,7 +1872,7 @@ static int mmcsd_mediainitialize(FAR struct mmcsd_slot_s *slot)
                   result = mmcsd_sendcmd(slot, &g_acmd41, 0);
                   if (result == MMCSD_SPIR1_OK)
                     {
-                       break;
+                      break;
                     }
                 }
             }
@@ -1877,9 +1882,9 @@ static int mmcsd_mediainitialize(FAR struct mmcsd_slot_s *slot)
               result = mmcsd_sendcmd(slot, &g_cmd1, 0);
               if (result == MMCSD_SPIR1_OK)
                 {
-                   finfo("%d. Identified MMC card\n", i);
-                   slot->type = MMCSD_CARDTYPE_MMC;
-                   break;
+                  finfo("%d. Identified MMC card\n", i);
+                  slot->type = MMCSD_CARDTYPE_MMC;
+                  break;
                 }
             }
 
