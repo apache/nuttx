@@ -625,12 +625,13 @@ static int32_t hx711_single_read(FAR struct hx711_dev_s *dev)
    * number in 32bit integer, we would end up with positive (and false)
    * reading.
    *
-   * If number is negative, convert it to 32bit negative.
+   * The loop above leaves the reading shifted left by one, so the sign is
+   * in bit 24.  If number is negative, convert it to 32bit negative.
    */
 
-  if (value & 0x800000)
+  if (value & 0x1000000)
     {
-      value |= 0xff000000;
+      value |= 0xfe000000;
     }
 
   /* Apply tare value and sign at the end */
