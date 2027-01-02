@@ -56,7 +56,7 @@
 
 #define ROUND_DOWN(x, y)    (((x) / (y)) * (y))
 #define DEVNAME_FMT         "/dev/uorb/sensor_%s%d"
-#define TIMING_BUF_ESIZE    (sizeof(uint32_t))
+#define TIMING_BUF_ESIZE    (sizeof(uint64_t))
 
 /****************************************************************************
  * Private Types
@@ -108,6 +108,7 @@ struct sensor_user_s
   unsigned int     event;      /* The event of this sensor, eg: SENSOR_EVENT_FLUSH_COMPLETE. */
   bool             flushing;   /* The is used to indicate user is flushing */
   size_t           bufferpos;  /* The index of user generation in buffer */
+  uint64_t         generation; /* The generation of user, state has its low 32 bits */
 
   /* The subscriber info
    * Support multi advertisers to subscribe their own data when they
@@ -123,6 +124,7 @@ struct sensor_upperhalf_s
 {
   FAR struct sensor_lowerhalf_s *lower;  /* The handle of lower half driver */
   struct sensor_state_s          state;  /* The state of sensor device */
+  uint64_t           generation;         /* The generation, state has its low 32 bits */
   struct circbuf_s   timing;             /* The circular buffer of generation */
   struct circbuf_s   buffer;             /* The circular buffer of data */
   rmutex_t           lock;               /* Manages exclusive access to file operations */
@@ -577,18 +579,95 @@ static void sensor_generate_timing(FAR struct sensor_upperhalf_s *upper,
 
   while (nums-- > 0)
     {
-      upper->state.generation += interval;
-      circbuf_overwrite(&upper->timing, &upper->state.generation,
+      upper->generation += interval;
+      upper->state.generation = (uint32_t)upper->generation;
+      circbuf_overwrite(&upper->timing, &upper->generation,
                         TIMING_BUF_ESIZE);
+    }
+}
+
+static uint64_t sensor_get_generation(FAR struct sensor_upperhalf_s *upper,
+                                      size_t pos)
+{
+  uint64_t generation = 0;
+
+  circbuf_peekat(&upper->timing, pos * TIMING_BUF_ESIZE,
+                 &generation, TIMING_BUF_ESIZE);
+  return generation;
+}
+
+static void sensor_set_user_generation(FAR struct sensor_user_s *user,
+                                       uint64_t generation)
+{
+  user->generation = generation;
+  user->state.generation = (uint32_t)generation;
+}
+
+/* The number of samples from the position to the newest one.  It can be more
+ * than the buffer has, if the sensor has overwritten some of them.
+ */
+
+static size_t sensor_unread(FAR struct sensor_upperhalf_s *upper, size_t pos)
+{
+  return (upper->timing.head - pos * TIMING_BUF_ESIZE) / TIMING_BUF_ESIZE;
+}
+
+/* Copy samples from the position.  The heads of the two buffers count bytes
+ * and wrap after a different number of samples, so count the samples back
+ * from the head of the data.
+ */
+
+static ssize_t sensor_peek_data(FAR struct sensor_upperhalf_s *upper,
+                                size_t pos, FAR char *buffer, size_t len)
+{
+  return circbuf_peekat(&upper->buffer, upper->buffer.head -
+                        sensor_unread(upper, pos) * upper->state.esize,
+                        buffer, len);
+}
+
+/* If the sensor has overwritten samples that the user did not read, move the
+ * user to the oldest sample in the buffer.
+ */
+
+static void sensor_catch_up(FAR struct sensor_upperhalf_s *upper,
+                            FAR struct sensor_user_s *user)
+{
+  size_t unread = sensor_unread(upper, user->bufferpos);
+  size_t used = circbuf_used(&upper->timing) / TIMING_BUF_ESIZE;
+  uint64_t generation;
+  int64_t delta;
+
+  if (unread <= used)
+    {
+      return;
+    }
+
+  user->bufferpos += unread - used;
+  generation = sensor_get_generation(upper, user->bufferpos);
+  if (user->state.interval == UINT32_MAX)
+    {
+      sensor_set_user_generation(user, generation - 1);
+    }
+  else
+    {
+      delta = generation - user->generation -
+              (upper->state.min_interval >> 1);
+      if (delta > 0)
+        {
+          sensor_set_user_generation(user, user->generation +
+                                     ROUND_DOWN(delta,
+                                                user->state.interval));
+        }
     }
 }
 
 static bool sensor_is_updated(FAR struct sensor_upperhalf_s *upper,
                               FAR struct sensor_user_s *user)
 {
-  long delta = (long long)upper->state.generation - user->state.generation;
+  int64_t delta;
 
-  if (delta <= 0)
+  sensor_catch_up(upper, user);
+  if (sensor_unread(upper, user->bufferpos) == 0)
     {
       return false;
     }
@@ -606,32 +685,9 @@ static bool sensor_is_updated(FAR struct sensor_upperhalf_s *upper,
        *   next generation user want
        */
 
-      return delta >= user->state.interval -
-                      (upper->state.min_interval >> 1);
-    }
-}
-
-static void sensor_catch_up(FAR struct sensor_upperhalf_s *upper,
-                            FAR struct sensor_user_s *user)
-{
-  uint32_t generation;
-  long delta;
-
-  circbuf_peek(&upper->timing, &generation, TIMING_BUF_ESIZE);
-  delta = (long long)generation - user->state.generation;
-  if (delta > 0)
-    {
-      user->bufferpos = upper->timing.tail / TIMING_BUF_ESIZE;
-      if (user->state.interval == UINT32_MAX)
-        {
-          user->state.generation = generation - 1;
-        }
-      else
-        {
-          delta -= upper->state.min_interval >> 1;
-          user->state.generation += ROUND_DOWN(delta,
-                                               user->state.interval);
-        }
+      delta = upper->generation - user->generation +
+              (upper->state.min_interval >> 1);
+      return delta >= user->state.interval;
     }
 }
 
@@ -639,14 +695,16 @@ static ssize_t sensor_do_samples(FAR struct sensor_upperhalf_s *upper,
                                  FAR struct sensor_user_s *user,
                                  FAR char *buffer, size_t len)
 {
-  uint32_t generation;
+  uint64_t generation;
+  int64_t delta;
   ssize_t ret = 0;
   size_t nums;
   size_t pos;
   size_t end;
 
   sensor_catch_up(upper, user);
-  nums = upper->timing.head / TIMING_BUF_ESIZE - user->bufferpos;
+  nums = sensor_unread(upper, user->bufferpos);
+  end = user->bufferpos + nums;
   if (len < nums * upper->state.esize)
     {
       nums = len / upper->state.esize;
@@ -660,9 +718,7 @@ static ssize_t sensor_do_samples(FAR struct sensor_upperhalf_s *upper,
     {
       if (buffer != NULL)
         {
-          ret = circbuf_peekat(&upper->buffer,
-                               user->bufferpos * upper->state.esize,
-                               buffer, len);
+          ret = sensor_peek_data(upper, user->bufferpos, buffer, len);
         }
       else
         {
@@ -670,9 +726,9 @@ static ssize_t sensor_do_samples(FAR struct sensor_upperhalf_s *upper,
         }
 
       user->bufferpos += nums;
-      circbuf_peekat(&upper->timing,
-                     (user->bufferpos - 1) * TIMING_BUF_ESIZE,
-                     &user->state.generation, TIMING_BUF_ESIZE);
+      sensor_set_user_generation(user,
+                                 sensor_get_generation(upper,
+                                                       user->bufferpos - 1));
       smdebug(upper->name, "do sample interval:%" PRIu32 ", "
               "user.generation:%" PRIu32 ", ret:%zd",
               upper->state.generation, user->state.generation, ret);
@@ -696,38 +752,32 @@ static ssize_t sensor_do_samples(FAR struct sensor_upperhalf_s *upper,
    */
 
   pos = user->bufferpos;
-  end = upper->timing.head / TIMING_BUF_ESIZE;
-  circbuf_peekat(&upper->timing, pos * TIMING_BUF_ESIZE,
-                 &generation, TIMING_BUF_ESIZE);
-  while (pos++ != end)
+  generation = sensor_get_generation(upper, pos);
+  while (pos != end)
     {
-      uint32_t next_generation;
-      long delta;
+      uint64_t next_generation;
 
-      if (pos * TIMING_BUF_ESIZE == upper->timing.head)
+      if (++pos == end)
         {
-          next_generation = upper->state.generation +
-                            upper->state.min_interval;
+          next_generation = upper->generation + upper->state.min_interval;
         }
       else
         {
-          circbuf_peekat(&upper->timing, pos * TIMING_BUF_ESIZE,
-                         &next_generation, TIMING_BUF_ESIZE);
+          next_generation = sensor_get_generation(upper, pos);
         }
 
       delta = next_generation + generation -
-              ((user->state.generation + user->state.interval) << 1);
+              ((user->generation + user->state.interval) << 1);
       smdebug(upper->name, "do sample interval:%" PRIu32 ", "
-              "generation:%" PRIu32 ", user generation:% "PRIu32 ", "
-              "next generation:%" PRIu32, user->state.interval,
-              generation, user->state.generation, next_generation);
+              "generation:%" PRIu64 ", user generation:%" PRIu64 ", "
+              "next generation:%" PRIu64, user->state.interval,
+              generation, user->generation, next_generation);
       if (delta >= 0)
         {
           if (buffer != NULL)
             {
-              ret += circbuf_peekat(&upper->buffer,
-                                    (pos - 1) * upper->state.esize,
-                                    buffer + ret, upper->state.esize);
+              ret += sensor_peek_data(upper, pos - 1, buffer + ret,
+                                      upper->state.esize);
             }
           else
             {
@@ -735,7 +785,8 @@ static ssize_t sensor_do_samples(FAR struct sensor_upperhalf_s *upper,
             }
 
           user->bufferpos = pos;
-          user->state.generation += user->state.interval;
+          sensor_set_user_generation(user, user->generation +
+                                     user->state.interval);
           if (ret >= len)
             {
               break;
@@ -745,12 +796,16 @@ static ssize_t sensor_do_samples(FAR struct sensor_upperhalf_s *upper,
       generation = next_generation;
     }
 
-  if (pos - 1 == end && sensor_is_updated(upper, user))
+  if (pos == end)
     {
-      generation = upper->state.generation - user->state.generation +
-                   (upper->state.min_interval >> 1);
-      user->state.generation += ROUND_DOWN(generation,
-                                           user->state.interval);
+      delta = upper->generation - user->generation +
+              (upper->state.min_interval >> 1);
+      if (delta >= user->state.interval)
+        {
+          sensor_set_user_generation(user, user->generation +
+                                     ROUND_DOWN(delta,
+                                                user->state.interval));
+        }
     }
 
   return ret;
@@ -859,14 +914,14 @@ static int sensor_open(FAR struct file *filep)
         }
     }
 
-  if (upper->state.generation && lower->persist)
+  if (upper->generation && lower->persist)
     {
-      user->state.generation = upper->state.generation - 1;
+      sensor_set_user_generation(user, upper->generation - 1);
       user->bufferpos = upper->timing.head / TIMING_BUF_ESIZE - 1;
     }
   else
     {
-      user->state.generation = upper->state.generation;
+      sensor_set_user_generation(user, upper->generation);
       user->bufferpos = upper->timing.head / TIMING_BUF_ESIZE;
     }
 
@@ -1011,9 +1066,8 @@ static ssize_t sensor_read(FAR struct file *filep, FAR char *buffer,
         {
           /* Persistent device can get latest old data if not updated. */
 
-          ret = circbuf_peekat(&upper->buffer,
-                               (user->bufferpos - 1) * upper->state.esize,
-                               buffer, upper->state.esize);
+          ret = sensor_peek_data(upper, user->bufferpos - 1, buffer,
+                                 upper->state.esize);
         }
     }
   else
