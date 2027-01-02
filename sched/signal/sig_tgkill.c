@@ -72,30 +72,38 @@
 
 int nxsig_tgkill(pid_t pid, pid_t tid, int signo)
 {
-  /* If group members are supported then tgkill() differs from kill().
-   * kill(), in this case, must follow the POSIX rules for delivery of
-   * signals in the group environment.  Otherwise, kill(), like tgkill()
-   * will just deliver the signal to the thread ID it is requested to use.
-   */
-
 #if !defined(CONFIG_DISABLE_ALL_SIGNALS) && defined(CONFIG_SCHED_HAVE_PARENT)
   FAR struct tcb_s *rtcb = this_task();
 #endif
+  FAR struct tcb_s *stcb;
 #ifndef CONFIG_DISABLE_ALL_SIGNALS
   siginfo_t info;
-  int ret;
 #endif
+  int ret;
+
+  /* tgkill() is thread-directed: the signal goes to the thread tid,
+   * never to an arbitrary member of its task group.  Unless pid is
+   * the -1 sentinel used by tkill(), the thread must also belong to
+   * the task group pid, otherwise there is no such thread.
+   */
+
+  stcb = nxsched_get_tcb(tid);
+  if (stcb == NULL ||
+      (pid != (pid_t)-1 &&
+       (stcb->group == NULL || stcb->group->tg_pid != pid)))
+    {
+      ret = -ESRCH;
+      goto errout;
+    }
 
   if (signo == 0)
     {
-      FAR struct tcb_s *stcb = nxsched_get_tcb(tid);
-
-      nxsched_put_tcb(stcb);
-      return (stcb != NULL) ? 0 : -ESRCH;
+      ret = OK;
+      goto errout;
     }
 
 #ifdef CONFIG_DISABLE_ALL_SIGNALS
-  return -ENOSYS;
+  ret = -ENOSYS;
 #else
   /* Make sure that the signal is valid */
 
@@ -124,11 +132,12 @@ int nxsig_tgkill(pid_t pid, pid_t tid, int signo)
   info.si_status          = OK;
 #endif
 
-  ret = nxsig_dispatch(tid, &info, pid == (pid_t)-1, NULL, false);
+  ret = nxsig_tcbdispatch(stcb, &info, false, NULL, false);
+#endif
 
 errout:
+  nxsched_put_tcb(stcb);
   return ret;
-#endif
 }
 
 /****************************************************************************
