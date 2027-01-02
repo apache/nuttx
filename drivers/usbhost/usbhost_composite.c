@@ -811,10 +811,12 @@ int usbhost_composite(FAR struct usbhost_hubport_s *hport,
       member = &priv->members[i];
 
       /* Is there is a class implementation registered to support this
-       * device.
+       * device.  The exact variant is used deliberately: a wildcard
+       * fallback claiming every member interface would defeat the
+       * "is this member supported?" test below.
        */
 
-      reg = usbhost_findclass(&member->id);
+      reg = usbhost_findclass_exact(&member->id);
       if (reg == NULL)
         {
           uerr("ERROR: usbhost_findclass failed\n");

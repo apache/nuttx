@@ -1019,6 +1019,18 @@ static uint32_t psock_send_eventhandler(FAR struct net_driver_s *dev,
            */
 
           flags &= ~TCP_POLL;
+
+          /* Poll again while queued data still fits in the window.  A driver
+           * without the netdev upper half is polled at once from this
+           * handler, so only the upper half can be asked for another poll.
+           */
+
+          if ((dev->d_features & NETDEV_UPPERHALF) != 0 &&
+              !sq_empty(&conn->write_q) &&
+              TCP_SEQ_LT(seq + sndlen, snd_wnd_edge))
+            {
+              netdev_txnotify_defer(dev, TCP_POLL, true);
+            }
         }
     }
   else

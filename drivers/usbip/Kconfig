@@ -1,0 +1,177 @@
+############################################################################
+# drivers/usbip/Kconfig
+#
+# SPDX-License-Identifier: Apache-2.0
+#
+# Licensed to the Apache Software Foundation (ASF) under one or more
+# contributor license agreements.  See the NOTICE file distributed with
+# this work for additional information regarding copyright ownership.  The
+# ASF licenses this file to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance with the
+# License.  You may obtain a copy of the License at
+#
+#   http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+# WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  See the
+# License for the specific language governing permissions and limitations
+# under the License.
+#
+############################################################################
+
+config USBIP
+	bool
+	default n
+	---help---
+		Selected by USBIP_VHCI and USBIP_STUB to pull in the shared
+		USB/IP protocol codec.
+
+menu "USB/IP Support"
+
+config USBIP_VHCI
+	bool "USB/IP virtual host controller (client)"
+	default n
+	depends on USBHOST && NET && NET_TCP
+	select USBIP
+	select NET_SOCKOPTS
+	select USBHOST_HAVE_ASYNCH
+	select USBHOST_WAITER
+	---help---
+		Import USB devices exported by a remote USB/IP server and present
+		them to the NuttX USB host stack as if they were locally attached.
+		Ordinary class drivers such as USBHOST_CDCACM or USBHOST_MSC bind
+		to them without modification.
+
+		The driver connects to the server itself; see apps/system/usbip
+		for the tool that issues the /dev/usbip-vhci ioctls.
+
+if USBIP_VHCI
+
+config USBIP_VHCI_NPORTS
+	int "Number of virtual ports"
+	default 2
+	range 1 8
+	---help---
+		Each virtual port hosts one imported remote device over its own
+		TCP connection.
+
+config USBIP_VHCI_NXFERS
+	int "Preallocated transfers per port"
+	default 8
+	range 2 64
+	---help---
+		Number of in-flight transfer containers per port.  One is consumed
+		for the duration of every transfer.
+
+config USBIP_VHCI_DESCBUF
+	int "Descriptor buffer size"
+	default 512
+	range 256 4096
+	---help---
+		Size of the buffers returned by the DRVR_ALLOC method.  Enumeration
+		fails with -E2BIG if a device's configuration descriptor does not
+		fit, so do not reduce this below the largest descriptor you expect.
+
+config USBIP_VHCI_XFER_TIMEOUT
+	int "Transfer timeout (msec)"
+	default 5000
+	range 100 600000
+	---help---
+		How long a blocking transfer waits for USBIP_RET_SUBMIT before it
+		is cancelled and fails with -ETIMEDOUT.
+
+config USBIP_VHCI_CANCEL_TIMEOUT
+	int "Cancel timeout (msec)"
+	default 2000
+	range 100 600000
+	---help---
+		How long cancel() waits for the peer to answer USBIP_CMD_UNLINK.
+		A peer that does not answer in time is disconnected, so this
+		should stay well above the round trip time.
+
+config USBIP_VHCI_PRIO
+	int "Receive thread priority"
+	default 100
+
+config USBIP_VHCI_STACKSIZE
+	int "Receive thread stack size"
+	default 4096
+
+endif # USBIP_VHCI
+
+config USBIP_STUB
+	bool "USB/IP device exporter (server)"
+	default n
+	depends on USBHOST && NET && NET_TCP
+	select USBIP
+	select NET_SOCKOPTS
+	select NET_TCPBACKLOG if !NET_TCP_NO_STACK
+	---help---
+		Export locally attached USB devices to remote USB/IP clients.  A
+		wildcard host class driver claims any device that no specific
+		class driver wants, and a server thread started through
+		/dev/usbip-stub accepts the clients.  See apps/system/usbip.
+
+if USBIP_STUB
+
+config USBIP_STUB_NDEVS
+	int "Number of exportable device slots"
+	default 2
+	range 1 8
+
+config USBIP_STUB_NXFERS
+	int "Queued transfers per exported device"
+	default 32
+	range 2 256
+	---help---
+		Number of transfer containers per device.  One is consumed from
+		arrival of a USBIP_CMD_SUBMIT until its reply has been sent.
+
+config USBIP_STUB_XFERSIZE
+	int "Largest transfer passed to the host controller"
+	default 65536
+	range 512 1048576
+	---help---
+		A transfer longer than this is issued to the host controller in
+		chunks of this size, rounded down to whole packets.  Host
+		controller drivers limit the length of one transfer, and remote
+		clients may ask for much more in a single transfer.
+
+config USBIP_STUB_NWORKERS
+	int "Most transfer workers per exported device"
+	default 8
+	range 2 32
+	---help---
+		Worker threads executing transfers with the blocking usbhost
+		interface.  One serves the control endpoint, and one more is
+		started for each other endpoint the client uses, up to this
+		number.  A transfer that finds every worker busy waits, so this
+		must exceed the number of endpoints on which the client keeps a
+		transfer pending, such as the interrupt and bulk IN endpoints of
+		a serial adapter.
+
+config USBIP_STUB_BUFSIZE
+	int "Transfer buffer memory per exported device"
+	default 2097152
+	range 65536 16777216
+	---help---
+		Most bytes the queued transfers of one exported device may hold.
+		A transfer beyond it is refused with -EOVERFLOW, which bounds the
+		memory a client can make the server allocate.
+
+config USBIP_STUB_PRIO
+	int "Receive thread priority"
+	default 100
+
+config USBIP_STUB_WORKER_PRIO
+	int "Worker thread priority"
+	default 100
+
+config USBIP_STUB_STACKSIZE
+	int "Thread stack size"
+	default 4096
+
+endif # USBIP_STUB
+
+endmenu # USB/IP Support

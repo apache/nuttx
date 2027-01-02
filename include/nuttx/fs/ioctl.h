@@ -124,6 +124,7 @@
 #define _FUSEIOCBASE    (0x4e) /* FUSE modules ioctl commands */
 #define _RPTUNBASE      (0x50) /* Remote processor tunneling ioctl commands */
 #define _VIRTIOBASE     (0x51) /* VirtIO ioctl commands */
+#define _USBIPBASE      (0x52) /* USB/IP driver ioctl commands */
 #define _WLIOCBASE      (0x8b) /* Wireless modules ioctl network commands */
 #define _DMABUFBASE     (0x8d) /* DMA-Buf modules ioctl commands */
 
@@ -1332,6 +1333,16 @@
 #define _DMABUFIOCR(nr,t)     _IOR(_DMABUFBASE,nr,t)
 #define _DMABUFIOCW(nr,t)     _IOW(_DMABUFBASE,nr,t)
 #define _DMABUFIOCWR(nr,t)    _IOWR(_DMABUFBASE,nr,t)
+
+/* USB/IP driver ioctl definitions ******************************************/
+
+/* see nuttx/include/nuttx/usb/usbip.h */
+
+#define _USBIPIOC(nr)          _IO(_USBIPBASE,nr)
+#define _USBIPIOCD(nr,dir)      _IOC(dir,_USBIPBASE,nr,0)
+#define _USBIPIOCR(nr,t)        _IOR(_USBIPBASE,nr,t)
+#define _USBIPIOCW(nr,t)        _IOW(_USBIPBASE,nr,t)
+#define _USBIPIOCWR(nr,t)       _IOWR(_USBIPBASE,nr,t)
 
 /****************************************************************************
  * Public Type Definitions

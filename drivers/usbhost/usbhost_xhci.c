@@ -2256,6 +2256,39 @@ static int xhci_cmd_stopep(FAR struct usbhost_xhci_s *priv, uint8_t slot,
 }
 
 /****************************************************************************
+ * Name: xhci_ep_recover
+ *
+ * Description:
+ *   Bring a halted endpoint back into use after a STALL: reset it, and move
+ *   its dequeue pointer past the transfer that stalled.
+ *
+ ****************************************************************************/
+
+static void xhci_ep_recover(FAR struct usbhost_xhci_s *priv,
+                            FAR struct xhci_epinfo_s *epinfo)
+{
+  FAR struct xhci_ring_s *ring = &epinfo->td;
+  struct xhci_trb_s trb;
+
+  trb.d0 = 0;
+  trb.d1 = 0;
+  trb.d2 = XHCI_TRB_D2_TYPE_SET(XHCI_TRB_TYPE_RST_EP) |
+           XHCI_TRB_D2_SLOTID_SET(epinfo->slot) |
+           XHCI_TRB_D2_EP_SET(xhci_epno_get(epinfo));
+  xhci_command(priv, &trb, 100);
+
+  /* Bit 0 is the cycle state the controller is to expect there */
+
+  trb.d0 = htole64(up_addrenv_va_to_pa(&ring->ring[ring->i]) |
+                   (ring->ccs ? 1 : 0));
+  trb.d1 = 0;
+  trb.d2 = XHCI_TRB_D2_TYPE_SET(XHCI_TRB_TYPE_SET_TR_DEQ) |
+           XHCI_TRB_D2_SLOTID_SET(epinfo->slot) |
+           XHCI_TRB_D2_EP_SET(xhci_epno_get(epinfo));
+  xhci_command(priv, &trb, 100);
+}
+
+/****************************************************************************
  * Name: xhci_cmd_evalctx
  *
  * Description:
@@ -2554,7 +2587,9 @@ static int xhci_normal_setup(FAR struct xhci_rhport_s *rhport,
   pa   = up_addrenv_va_to_pa(buffer);
   left = buflen;
 
-  while (left > 0)
+  /* A zero-length transfer is one empty TRB */
+
+  do
     {
       chunk = XHCI_TD_LEN_MAX - (pa & (XHCI_TD_LEN_MAX - 1));
       if (chunk > left)
@@ -2589,6 +2624,7 @@ static int xhci_normal_setup(FAR struct xhci_rhport_s *rhport,
 
       xhci_add_trb(priv, &epinfo->td, &trb, 1);
     }
+  while (left > 0);
 
   /* Trigger transfer */
 
@@ -3311,7 +3347,7 @@ static FAR uint8_t *xhci_dma_prepare(FAR struct usbhost_xhci_s *priv,
    * controller can be pointed at as it stands.
    */
 
-  if (line == 0 && reachable)
+  if ((line == 0 && reachable) || buflen == 0)
     {
       return buffer;
     }
@@ -3431,6 +3467,13 @@ static void xhci_transfer_complete(FAR struct usbhost_xhci_s *priv,
 #ifdef CONFIG_USBHOST_ASYNCH
   bool                      asynch = false;
 #endif
+
+  /* An isochronous ring running empty is not the result of a transfer */
+
+  if (ret == XHCI_TRB_CC_RUR || ret == XHCI_TRB_CC_ROV)
+    {
+      return;
+    }
 
   /* Get EP associated with this transfer */
 
@@ -4155,6 +4198,17 @@ static uint8_t xhci_interval(uint8_t speed, uint8_t xfrtype,
     }
 
   if ((speed == USB_SPEED_LOW || speed == USB_SPEED_FULL) &&
+      xfrtype == USB_EP_ATTR_XFER_ISOC)
+    {
+      /* An exponent counted from one, in frames: 2^3 microframes each.
+       * The Interval field stops at 15.
+       */
+
+      exp = interval > 0 ? interval - 1 + 3 : 3;
+      return exp > 15 ? 15 : exp;
+    }
+
+  if ((speed == USB_SPEED_LOW || speed == USB_SPEED_FULL) &&
       xfrtype == USB_EP_ATTR_XFER_INT)
     {
       /* Frames.  Round down to a power of two, and keep it inside what the
@@ -4770,6 +4824,11 @@ static int xhci_ctrl_xfer(FAR struct usbhost_driver_s *drvr,
 
   nbytes = xhci_transfer_wait(priv, ep0info);
 
+  if (nbytes == -EPERM)
+    {
+      xhci_ep_recover(priv, ep0info);
+    }
+
   /* As for bulk: the copy back belongs in the caller's context */
 
   xhci_dma_finish(ep0info);
@@ -4872,7 +4931,7 @@ static ssize_t xhci_transfer(FAR struct usbhost_driver_s *drvr,
   ssize_t                    nbytes;
   int                        ret;
 
-  DEBUGASSERT(priv && rhport && epinfo && buffer && buflen > 0);
+  DEBUGASSERT(priv && rhport && epinfo && buffer);
 
   /* One transfer at a time on this endpoint, taken before the controller
    * lock and held across the wait.  See the note on epinfo->lock.
@@ -4947,6 +5006,11 @@ static ssize_t xhci_transfer(FAR struct usbhost_driver_s *drvr,
 
   nbytes = xhci_transfer_wait(priv, epinfo);
 
+  if (nbytes == -EPERM)
+    {
+      xhci_ep_recover(priv, epinfo);
+    }
+
   /* And bring back what it produced, here rather than in the completion,
    * because this is the context the caller's buffer belongs to.
    */
@@ -5010,7 +5074,7 @@ static int xhci_asynch(FAR struct usbhost_driver_s *drvr, usbhost_ep_t ep,
   FAR struct xhci_epinfo_s  *epinfo = (FAR struct xhci_epinfo_s *)ep;
   int                        ret;
 
-  DEBUGASSERT(priv && rhport && epinfo && buffer && buflen > 0);
+  DEBUGASSERT(priv && rhport && epinfo && buffer);
 
   /* We must have exclusive access to the xHCI hardware and data
    * structures.

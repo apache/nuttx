@@ -72,6 +72,7 @@ include thermal/Make.defs
 include timers/Make.defs
 include usbdev/Make.defs
 include usbhost/Make.defs
+include usbip/Make.defs
 include usbmisc/Make.defs
 include usbmonitor/Make.defs
 include vhost/Make.defs

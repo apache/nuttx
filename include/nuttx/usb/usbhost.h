@@ -728,7 +728,9 @@ struct usbhost_registry_s
    * that goes with a specific USB device.
    */
 
-  uint8_t nids;                        /* Number of IDs in the id[] array */
+  uint8_t nids;                        /* Number of IDs in the id[] array.
+                                        * Zero registers a lowest-priority
+                                        * "match anything" fallback entry. */
   FAR const struct usbhost_id_s *id;   /* An array of ID info. Actual dimension is nids */
 };
 
@@ -1105,6 +1107,25 @@ int usbhost_registerclass(FAR struct usbhost_registry_s *devclass);
 
 FAR const struct usbhost_registry_s *
   usbhost_findclass(FAR const struct usbhost_id_s *id);
+
+/****************************************************************************
+ * Name: usbhost_findclass_exact
+ *
+ * Description:
+ *   Like usbhost_findclass(), but never returns a wildcard (nids == 0)
+ *   fallback entry.  Used where the question is "is this specific device
+ *   ID supported?".
+ *
+ * Input Parameters:
+ *   id - Identifies the USB device class that has connect to the USB host.
+ *
+ * Returned Value:
+ *   A registry entry whose ID table matches the device ID, or NULL.
+ *
+ ****************************************************************************/
+
+FAR const struct usbhost_registry_s *
+  usbhost_findclass_exact(FAR const struct usbhost_id_s *id);
 
 #ifdef CONFIG_USBHOST_HUB
 /****************************************************************************

@@ -71,6 +71,7 @@
 #include <nuttx/drivers/optee.h>
 #include <nuttx/video/video_fake.h>
 #include <nuttx/usb/usbhost.h>
+#include <nuttx/usb/usbip.h>
 
 /****************************************************************************
  * Pre-processor Definitions
@@ -344,6 +345,14 @@ void drivers_initialize(void)
 
 #ifdef CONFIG_IVSHMEM
   ivshmem_register_drivers();
+#endif
+
+#ifdef CONFIG_USBIP_VHCI
+  usbip_vhci_initialize();
+#endif
+
+#ifdef CONFIG_USBIP_STUB
+  usbip_stub_initialize();
 #endif
 
 #if defined(CONFIG_PCI) && !defined(CONFIG_PCI_LATE_DRIVERS_REGISTER)
