@@ -73,7 +73,7 @@ static int pca9538_multiwritepin(FAR struct ioexpander_dev_s *dev,
 static int pca9538_multireadpin(FAR struct ioexpander_dev_s *dev,
              FAR const uint8_t *pins, FAR bool *values, int count);
 static int pca9538_multireadbuf(FAR struct ioexpander_dev_s *dev,
-             FAR uint8_t *pins, FAR bool *values, int count);
+             FAR const uint8_t *pins, FAR bool *values, int count);
 #endif
 #ifdef CONFIG_IOEXPANDER_INT_ENABLE
 static FAR void *pca9538_attach(FAR struct ioexpander_dev_s *dev,
@@ -480,16 +480,15 @@ static int pca9538_readbuf(FAR struct ioexpander_dev_s *dev, uint8_t pin,
  ****************************************************************************/
 
 static int pca9538_getmultibits(FAR struct pca9538_dev_s *pca, uint8_t addr,
-                                FAR uint8_t *pins, FAR bool *values,
+                                FAR const uint8_t *pins, FAR bool *values,
                                 int count)
 {
-  uint8_t buf[2];
+  uint8_t buf;
   int ret = OK;
   int i;
-  int index;
   int pin;
 
-  ret = pca9538_writeread(pca, &addr, 1, buf, 2);
+  ret = pca9538_writeread(pca, &addr, 1, &buf, 1);
   if (ret < 0)
     {
       return ret;
@@ -498,22 +497,20 @@ static int pca9538_getmultibits(FAR struct pca9538_dev_s *pca, uint8_t addr,
 #ifdef CONFIG_PCA9538_SHADOW_MODE
   /* Save the new register value in the shadow register */
 
-  pca->sreg[addr]   = buf[0];
-  pca->sreg[addr + 1] = buf[1];
+  pca->sreg[addr] = buf;
 #endif
 
   /* Read the requested bits */
 
   for (i = 0; i < count; i++)
     {
-      index = 0;
       pin   = pins[i];
       if (pin >= PCA9538_GPIO_NPINS)
         {
           return -ENXIO;
         }
 
-      values[i] = (buf[index] >> pin) & 1;
+      values[i] = (buf >> pin) & 1;
     }
 
   return OK;
@@ -542,10 +539,9 @@ static int pca9538_multiwritepin(FAR struct ioexpander_dev_s *dev,
 {
   FAR struct pca9538_dev_s *pca = (FAR struct pca9538_dev_s *)dev;
   uint8_t addr = PCA9538_REG_OUTPUT;
-  uint8_t buf[3];
+  uint8_t buf[2];
   int ret;
   int i;
-  int index;
   int pin;
 
   /* Get exclusive access to the PCA555 */
@@ -556,13 +552,10 @@ static int pca9538_multiwritepin(FAR struct ioexpander_dev_s *dev,
       return ret;
     }
 
-  /* Start by reading both registers, whatever the pins to change. We could
-   * attempt to read one port only if all pins were on the same port, but
-   * this would not save much.
-   */
+  /* Start by reading the register, whatever the pins to change */
 
 #ifndef CONFIG_PCA9538_SHADOW_MODE
-  ret = pca9538_writeread(pca, &addr, 1, &buf[1], 2);
+  ret = pca9538_writeread(pca, &addr, 1, &buf[1], 1);
   if (ret < 0)
     {
       nxmutex_unlock(&pca->lock);
@@ -572,14 +565,12 @@ static int pca9538_multiwritepin(FAR struct ioexpander_dev_s *dev,
   /* In Shadow-Mode we "read" the pin status from the shadow registers */
 
   buf[1] = pca->sreg[addr];
-  buf[2] = pca->sreg[addr + 1];
 #endif
 
   /* Apply the user defined changes */
 
   for (i = 0; i < count; i++)
     {
-      index = 1;
       pin = pins[i];
       if (pin >= PCA9538_GPIO_NPINS)
         {
@@ -589,11 +580,11 @@ static int pca9538_multiwritepin(FAR struct ioexpander_dev_s *dev,
 
       if (values[i])
         {
-          buf[index] |= (1 << pin);
+          buf[1] |= (1 << pin);
         }
       else
         {
-          buf[index] &= ~(1 << pin);
+          buf[1] &= ~(1 << pin);
         }
     }
 
@@ -604,9 +595,8 @@ static int pca9538_multiwritepin(FAR struct ioexpander_dev_s *dev,
   /* Save the new register values in the shadow register */
 
   pca->sreg[addr] = buf[1];
-  pca->sreg[addr + 1] = buf[2];
 #endif
-  ret = pca9538_write(pca, buf, 3);
+  ret = pca9538_write(pca, buf, 2);
 
   nxmutex_unlock(&pca->lock);
   return ret;
@@ -668,7 +658,7 @@ static int pca9538_multireadpin(FAR struct ioexpander_dev_s *dev,
  ****************************************************************************/
 
 static int pca9538_multireadbuf(FAR struct ioexpander_dev_s *dev,
-                                FAR uint8_t *pins, FAR bool *values,
+                                FAR const uint8_t *pins, FAR bool *values,
                                 int count)
 {
   FAR struct pca9538_dev_s *pca = (FAR struct pca9538_dev_s *)dev;
@@ -725,7 +715,7 @@ static FAR void *pca9538_attach(FAR struct ioexpander_dev_s *dev,
   ret = nxmutex_lock(&pca->lock);
   if (ret < 0)
     {
-      return ret;
+      return NULL;
     }
 
   /* Find and available in entry in the callback table */
@@ -775,7 +765,7 @@ static int pca9538_detach(FAR struct ioexpander_dev_s *dev, FAR void *handle)
 
   DEBUGASSERT(pca != NULL && cb != NULL);
   DEBUGASSERT((uintptr_t)cb >= (uintptr_t)&pca->cb[0] &&
-    (uintptr_t)cb <= (uintptr_t)&pca->cb[CONFIG_TCA64XX_INT_NCALLBACKS - 1]);
+    (uintptr_t)cb <= (uintptr_t)&pca->cb[CONFIG_PCA9538_INT_NCALLBACKS - 1]);
 
   UNUSED(pca);
 
@@ -798,25 +788,24 @@ static void pca9538_irqworker(void *arg)
 {
   FAR struct pca9538_dev_s *pca = (FAR struct pca9538_dev_s *)arg;
   uint8_t addr = PCA9538_REG_INPUT;
-  uint8_t buf[2];
+  uint8_t buf;
   ioe_pinset_t pinset;
   int ret;
   int i;
 
   /* Read inputs */
 
-  ret = pca9538_writeread(pca, &addr, 1, buf, 2);
+  ret = pca9538_writeread(pca, &addr, 1, &buf, 1);
   if (ret == OK)
     {
 #ifdef CONFIG_PCA9538_SHADOW_MODE
       /* Don't forget to update the shadow registers at this point */
 
-      pca->sreg[addr]   = buf[0];
-      pca->sreg[addr + 1] = buf[1];
+      pca->sreg[addr] = buf;
 #endif
-      /* Create a 16-bit pinset */
+      /* Create an 8-bit pinset */
 
-      pinset = ((unsigned int)buf[0] << 8) | buf[1];
+      pinset = buf;
 
       /* Perform pin interrupt callbacks */
 
@@ -831,6 +820,7 @@ static void pca9538_irqworker(void *arg)
               /* Did any of the requested pin interrupts occur? */
 
               ioe_pinset_t match = pinset & pca->cb[i].pinset;
+
               if (match != 0)
                 {
                   /* Yes.. perform the callback */

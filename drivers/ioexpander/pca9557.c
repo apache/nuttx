@@ -66,7 +66,7 @@ static int pca9557_readbuf(FAR struct ioexpander_dev_s *dev, uint8_t pin,
                            FAR bool *value);
 #ifdef CONFIG_IOEXPANDER_MULTIPIN
 static int pca9557_getmultibits(FAR struct pca9557_dev_s *pca, uint8_t reg,
-                                FAR uint8_t *pins, FAR bool *values,
+                                FAR const uint8_t *pins, FAR bool *values,
                                 int count);
 static int pca9557_multiwritepin(FAR struct ioexpander_dev_s *dev,
                                  FAR const uint8_t *pins,
@@ -75,7 +75,7 @@ static int pca9557_multireadpin(FAR struct ioexpander_dev_s *dev,
                                 FAR const uint8_t *pins,
                                 FAR bool *values, int count);
 static int pca9557_multireadbuf(FAR struct ioexpander_dev_s *dev,
-                                FAR uint8_t *pins, FAR bool *values,
+                                FAR const uint8_t *pins, FAR bool *values,
                                 int count);
 #endif
 
@@ -422,7 +422,7 @@ static int pca9557_readbuf(FAR struct ioexpander_dev_s *dev, uint8_t pin,
  ****************************************************************************/
 
 static int pca9557_getmultibits(FAR struct pca9557_dev_s *pca, uint8_t reg,
-                                FAR uint8_t *pins, FAR bool *values,
+                                FAR const uint8_t *pins, FAR bool *values,
                                 int count)
 {
   uint8_t val;
@@ -599,7 +599,7 @@ static int pca9557_multireadpin(FAR struct ioexpander_dev_s *dev,
  ****************************************************************************/
 
 static int pca9557_multireadbuf(FAR struct ioexpander_dev_s *dev,
-                                FAR uint8_t *pins, FAR bool *values,
+                                FAR const uint8_t *pins, FAR bool *values,
                                 int count)
 {
   return pca9557_getmultibits((FAR struct pca9557_dev_s *)dev,

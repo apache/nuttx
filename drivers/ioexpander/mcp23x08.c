@@ -80,7 +80,7 @@ static int mcp23x08_multiwritepin(FAR struct ioexpander_dev_s *dev,
 static int mcp23x08_multireadpin(FAR struct ioexpander_dev_s *dev,
              FAR const uint8_t *pins, FAR bool *values, int count);
 static int mcp23x08_multireadbuf(FAR struct ioexpander_dev_s *dev,
-             FAR uint8_t *pins, FAR bool *values, int count);
+             FAR const uint8_t *pins, FAR bool *values, int count);
 #endif
 #ifdef CONFIG_IOEXPANDER_INT_ENABLE
 static FAR void *mcp23x08_attach(FAR struct ioexpander_dev_s *dev,
@@ -500,17 +500,16 @@ static int mcp23x08_readbuf(FAR struct ioexpander_dev_s *dev, uint8_t pin,
 
 static int mcp23x08_getmultibits(FAR struct mcp23x08_dev_s *priv,
                                  uint8_t addr,
-                                 FAR uint8_t *pins,
+                                 FAR const uint8_t *pins,
                                  FAR bool *values,
                                  int count)
 {
-  uint8_t buf[2];
+  uint8_t buf;
   int ret = OK;
   int i;
-  int index;
   int pin;
 
-  ret = mcp23x08_writeread(priv, &addr, 1, buf, 2);
+  ret = mcp23x08_writeread(priv, &addr, 1, &buf, 1);
   if (ret < 0)
     {
       return ret;
@@ -519,27 +518,20 @@ static int mcp23x08_getmultibits(FAR struct mcp23x08_dev_s *priv,
 #ifdef CONFIG_MCP23X08_SHADOW_MODE
   /* Save the new register value in the shadow register */
 
-  priv->sreg[addr]     = buf[0];
-  priv->sreg[addr + 1] = buf[1];
+  priv->sreg[addr] = buf;
 #endif
 
   /* Read the requested bits */
 
   for (i = 0; i < count; i++)
     {
-      index = 0;
       pin   = pins[i];
-      if (pin > 15)
+      if (pin > 7)
         {
           return -ENXIO;
         }
-      else if (pin > 7)
-        {
-          index = 1;
-          pin  -= 8;
-        }
 
-      values[i] = (buf[index] >> pin) & 1;
+      values[i] = (buf >> pin) & 1;
     }
 
   return OK;
@@ -567,11 +559,10 @@ static int mcp23x08_multiwritepin(FAR struct ioexpander_dev_s *dev,
                                   FAR const bool *values, int count)
 {
   FAR struct mcp23x08_dev_s *priv = (FAR struct mcp23x08_dev_s *)dev;
-  uint8_t addr = MCP23X08_GPIOA;
-  uint8_t buf[3];
+  uint8_t addr = MCP23X08_GPIO;
+  uint8_t buf[2];
   int ret;
   int i;
-  int index;
   int pin;
 
   /* Get exclusive access to the MCP23X08 */
@@ -582,13 +573,10 @@ static int mcp23x08_multiwritepin(FAR struct ioexpander_dev_s *dev,
       return ret;
     }
 
-  /* Start by reading both registers, whatever the pins to change. We could
-   * attempt to read one port only if all pins were on the same port, but
-   * this would not save much.
-   */
+  /* Start by reading the register, whatever the pins to change */
 
 #ifndef CONFIG_MCP23X08_SHADOW_MODE
-  ret = mcp23x08_writeread(priv, &addr, 1, &buf[1], 2);
+  ret = mcp23x08_writeread(priv, &addr, 1, &buf[1], 1);
   if (ret < 0)
     {
       nxmutex_unlock(&priv->lock);
@@ -598,33 +586,26 @@ static int mcp23x08_multiwritepin(FAR struct ioexpander_dev_s *dev,
   /* In Shadow-Mode we "read" the pin status from the shadow registers */
 
   buf[1] = priv->sreg[addr];
-  buf[2] = priv->sreg[addr + 1];
 #endif
 
   /* Apply the user defined changes */
 
   for (i = 0; i < count; i++)
     {
-      index = 1;
       pin = pins[i];
-      if (pin > 15)
+      if (pin > 7)
         {
           nxmutex_unlock(&priv->lock);
           return -ENXIO;
         }
-      else if (pin > 7)
-        {
-          index = 2;
-          pin  -= 8;
-        }
 
       if (values[i])
         {
-          buf[index] |= (1 << pin);
+          buf[1] |= (1 << pin);
         }
       else
         {
-          buf[index] &= ~(1 << pin);
+          buf[1] &= ~(1 << pin);
         }
     }
 
@@ -634,10 +615,9 @@ static int mcp23x08_multiwritepin(FAR struct ioexpander_dev_s *dev,
 #ifdef CONFIG_MCP23X08_SHADOW_MODE
   /* Save the new register values in the shadow register */
 
-  priv->sreg[addr]     = buf[1];
-  priv->sreg[addr + 1] = buf[2];
+  priv->sreg[addr] = buf[1];
 #endif
-  ret = mcp23x08_write(priv, buf, 3);
+  ret = mcp23x08_write(priv, buf, 2);
 
   nxmutex_unlock(&priv->lock);
   return ret;
@@ -877,6 +857,7 @@ static void mcp23x08_irqworker(void *arg)
               /* Did any of the requested pin interrupts occur? */
 
               ioe_pinset_t match = pinset & priv->cb[i].pinset;
+
               if (match != 0)
                 {
                   /* Yes.. perform the callback */
