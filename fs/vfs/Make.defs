@@ -81,6 +81,11 @@ ifeq ($(CONFIG_FS_PROFILER),y)
 CSRCS += fs_profile.c
 endif
 
+# Support for pathcache
+ifeq ($(CONFIG_FS_PATHCACHE),y)
+CSRCS += fs_pathcache.c
+endif
+
 # Include vfs build support
 
 DEPPATH += --dep-path vfs

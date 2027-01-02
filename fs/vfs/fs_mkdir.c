@@ -114,11 +114,29 @@ int mkdir(const char *pathname, mode_t mode)
 
       if (inode->u.i_mops->mkdir)
         {
+#ifdef CONFIG_FS_PATHCACHE
+          if (INODE_IS_PATHCACHE(inode))
+            {
+              pathcache_remove(pathname, PATHCACHE_PARENT);
+            }
+#endif
+
           ret = inode->u.i_mops->mkdir(inode, desc.relpath, mode);
           if (ret < 0)
             {
               goto errout_with_inode;
             }
+
+#ifdef CONFIG_FS_PATHCACHE
+          if (INODE_IS_PATHCACHE(inode))
+            {
+              /* A concurrent reader may have re-cached the parent listing
+               * while the mkdir was in flight; invalidate it again.
+               */
+
+              pathcache_remove(pathname, PATHCACHE_PARENT);
+            }
+#endif
         }
       else
         {

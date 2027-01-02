@@ -179,7 +179,6 @@ int nx_umount2(FAR const char *target, unsigned int flags)
    */
 
   inode_lock();
-
   ret = inode_checkpathperm(mountpt_inode, W_OK | X_OK, INODE_CHECK_LOCKED);
   if (ret < 0)
     {
@@ -233,6 +232,15 @@ int nx_umount2(FAR const char *target, unsigned int flags)
       mountpt_inode->u.i_mops->syncfs(mountpt_inode);
     }
 
+#ifdef CONFIG_FS_PATHCACHE
+  if (INODE_IS_PATHCACHE(mountpt_inode))
+    {
+      /* Invalidate all pathcache entries belonging to this mountpoint */
+
+      pathcache_umount(mountpt_inode);
+    }
+#endif
+
   ret = mountpt_inode->u.i_mops->unbind(mountpt_inode->i_private,
                                        &blkdrvr_inode, flags);
   if (ret < 0)
@@ -261,7 +269,8 @@ int nx_umount2(FAR const char *target, unsigned int flags)
    * pseudo-file inode.
    */
 
-  mountpt_inode->i_flags  &= ~(FSNODEFLAG_TYPE_MASK | FSNODEFLAG_NOEXEC);
+  mountpt_inode->i_flags  &= ~(FSNODEFLAG_TYPE_MASK | FSNODEFLAG_NOEXEC |
+                               FSNODEFLAG_PATHCACHE);
   mountpt_inode->i_private = NULL;
   mountpt_inode->u.i_mops  = NULL;
 

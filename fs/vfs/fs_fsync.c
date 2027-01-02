@@ -35,8 +35,10 @@
 #include <nuttx/cancelpt.h>
 #include <nuttx/fs/fs.h>
 #include <nuttx/fs/ioctl.h>
+#include <nuttx/lib/lib.h>
 
 #include "inode/inode.h"
+#include "vfs.h"
 
 /****************************************************************************
  * Public Functions
@@ -70,9 +72,47 @@ int file_fsync(FAR struct file *filep)
         {
           if (inode->u.i_mops && inode->u.i_mops->sync)
             {
-              /* Yes, then tell the mountpoint to sync this file */
+              /* Sync may make a cached snapshot stale.  Drop the file's
+               * cache entry before entering the file system, and again
+               * after, so a concurrent reader cannot leave a stale
+               * snapshot behind.
+               */
 
-              return inode->u.i_mops->sync(filep);
+#ifdef CONFIG_FS_PATHCACHE
+              FAR char *path = NULL;
+
+              if (INODE_IS_PATHCACHE(inode))
+                {
+                  path = lib_get_tempbuffer(PATH_MAX);
+                  if (path != NULL &&
+                      file_fcntl(filep, F_GETPATH, path) < 0)
+                    {
+                      lib_put_tempbuffer(path);
+                      path = NULL;
+                    }
+                }
+
+              if (path != NULL)
+                {
+                  pathcache_remove(path, PATHCACHE_SELF);
+                }
+#endif
+
+              ret = inode->u.i_mops->sync(filep);
+
+#ifdef CONFIG_FS_PATHCACHE
+              if (path != NULL)
+                {
+                  if (ret >= 0)
+                    {
+                      pathcache_remove(path, PATHCACHE_SELF);
+                    }
+
+                  lib_put_tempbuffer(path);
+                }
+#endif
+
+              return ret;
             }
         }
       else

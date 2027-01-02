@@ -545,6 +545,12 @@ int nx_mount(FAR const char *source, FAR const char *target,
   /* We have it, now populate it with driver specific information. */
 
   INODE_SET_MOUNTPT(mountpt_inode);
+#ifdef CONFIG_FS_PATHCACHE
+  if (mountflags & MS_PATHCACHE)
+    {
+      INODE_ENABLE_PATHCACHE(mountpt_inode);
+    }
+#endif
 
   /* Remember MS_NOEXEC: stat() then reports no execute permission for
    * the files of this mount.

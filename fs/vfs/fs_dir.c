@@ -38,6 +38,7 @@
 
 #include "inode/inode.h"
 #include "fs_heap.h"
+#include "vfs.h"
 
 /****************************************************************************
  * Private Types
@@ -95,6 +96,52 @@ static DEFINE_PER_CPU_BMP(struct inode, g_dir_inode) =
  ****************************************************************************/
 
 /****************************************************************************
+ * Name: open_pathcache
+ *
+ * Description:
+ *   Open a directory of a mountpoint that caches by path.  The cache key is
+ *   the canonical absolute path, so resolve it here; other mountpoints do
+ *   not need it.
+ *
+ ****************************************************************************/
+
+#if !defined(CONFIG_DISABLE_MOUNTPOINT) && defined(CONFIG_FS_PATHCACHE)
+static int open_pathcache(FAR struct inode *inode, FAR const char *relpath,
+                          FAR struct fs_dirent_s **dir)
+{
+  FAR char *path;
+  FAR char *abspath;
+  int ret;
+
+  path = lib_get_pathbuffer();
+  if (path == NULL)
+    {
+      return -ENOMEM;
+    }
+
+  abspath = lib_get_pathbuffer();
+  if (abspath == NULL)
+    {
+      lib_put_pathbuffer(path);
+      return -ENOMEM;
+    }
+
+  ret = inode_getpath(inode, path, PATH_MAX);
+  if (ret >= 0)
+    {
+      strlcat(path, relpath, PATH_MAX);
+      strlcat(path, "/", PATH_MAX);
+      ret = lib_realpath(path, abspath, true) < 0 ? -ENOENT :
+            pathcache_opendir(inode, relpath, dir, abspath);
+    }
+
+  lib_put_pathbuffer(abspath);
+  lib_put_pathbuffer(path);
+  return ret;
+}
+#endif
+
+/****************************************************************************
  * Name: open_mountpoint
  *
  * Description:
@@ -128,7 +175,25 @@ static int open_mountpoint(FAR struct inode *inode, FAR const char *relpath,
       return -ENOSYS;
     }
 
-  ret = inode->u.i_mops->opendir(inode, relpath, dir);
+#ifdef CONFIG_FS_PATHCACHE
+  if (INODE_IS_PATHCACHE(inode))
+    {
+      ret = open_pathcache(inode, relpath, dir);
+    }
+  else
+#endif
+    {
+      ret = inode->u.i_mops->opendir(inode, relpath, dir);
+      if (ret >= 0)
+        {
+          /* Not all filesystems zero their dirent (littlefs uses malloc),
+           * so initialize fd_pathcache explicitly.
+           */
+
+          (*dir)->fd_pathcache = false;
+        }
+    }
+
   if (ret >= 0)
     {
       (*dir)->fd_root = inode;
@@ -155,6 +220,14 @@ static int open_mountpoint(FAR struct inode *inode, FAR const char *relpath,
 static void close_mountpoint(FAR struct inode *inode,
                              FAR struct fs_dirent_s *dir)
 {
+#ifdef CONFIG_FS_PATHCACHE
+  if (dir->fd_pathcache)
+    {
+      pathcache_closedir(inode, dir);
+      return;
+    }
+#endif
+
   if (inode->u.i_mops != NULL && inode->u.i_mops->closedir != NULL)
     {
       inode->u.i_mops->closedir(inode, dir);
@@ -322,6 +395,14 @@ static off_t seek_mountptdir(FAR struct file *filep, off_t offset)
 
   if (offset < filep->f_pos)
     {
+      #ifdef CONFIG_FS_PATHCACHE
+      if (dir->fd_pathcache)
+        {
+          pathcache_rewinddir(inode, dir);
+          pos = 0;
+        }
+      else
+#endif
       if (inode->u.i_mops->rewinddir != NULL)
         {
           int ret = inode->u.i_mops->rewinddir(inode, dir);
@@ -351,7 +432,17 @@ static off_t seek_mountptdir(FAR struct file *filep, off_t offset)
     {
       int ret;
 
-      ret = inode->u.i_mops->readdir(inode, dir, &entry);
+      #ifdef CONFIG_FS_PATHCACHE
+      if (dir->fd_pathcache)
+        {
+          ret = pathcache_readdir(inode, dir, &entry);
+        }
+      else
+#endif
+        {
+          ret = inode->u.i_mops->readdir(inode, dir, &entry);
+        }
+
       if (ret < 0)
         {
           if (ret == -ENOENT)
@@ -570,7 +661,16 @@ static ssize_t dir_read(FAR struct file *filep, FAR char *buffer,
 #ifndef CONFIG_DISABLE_MOUNTPOINT
   if (INODE_IS_MOUNTPT(inode))
     {
-      ret = inode->u.i_mops->readdir(inode, dir, entry);
+#ifdef CONFIG_FS_PATHCACHE
+      if (dir->fd_pathcache)
+        {
+          ret = pathcache_readdir(inode, dir, entry);
+        }
+      else
+#endif
+        {
+          ret = inode->u.i_mops->readdir(inode, dir, entry);
+        }
     }
   else
 #endif

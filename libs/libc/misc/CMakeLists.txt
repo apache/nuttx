@@ -53,7 +53,8 @@ list(
   lib_getnprocs.c
   lib_getstacksize.c
   lib_mntent.c
-  lib_can_isotp.c)
+  lib_can_isotp.c
+  lib_lrucache.c)
 
 if(CONFIG_HAVE_CXXINITIALIZE)
   list(APPEND SRCS lib_cxx_initialize.c)

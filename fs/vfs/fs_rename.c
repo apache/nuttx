@@ -570,6 +570,16 @@ static int mountptrename(FAR const char *oldpath, FAR struct inode *oldinode,
    * step if it can.
    */
 
+#ifdef CONFIG_FS_PATHCACHE
+  if (INODE_IS_PATHCACHE(oldinode))
+    {
+      pathcache_remove(oldpath, PATHCACHE_SUBTREE | PATHCACHE_SELF |
+                                PATHCACHE_PARENT);
+      pathcache_remove(newpath, PATHCACHE_SUBTREE | PATHCACHE_SELF |
+                                PATHCACHE_PARENT);
+    }
+#endif
+
   ret = oldinode->u.i_mops->rename(oldinode, oldrelpath, newrelpath);
   if (ret < 0 && newexists)
     {
@@ -582,10 +592,24 @@ static int mountptrename(FAR const char *oldpath, FAR struct inode *oldinode,
       if (newisdir && oldinode->u.i_mops->rmdir)
         {
           ret2 = oldinode->u.i_mops->rmdir(oldinode, newrelpath);
+#ifdef CONFIG_FS_PATHCACHE
+          if (ret2 >= 0 && INODE_IS_PATHCACHE(oldinode))
+            {
+              pathcache_remove(newpath, PATHCACHE_SUBTREE | PATHCACHE_SELF |
+                                        PATHCACHE_PARENT);
+            }
+#endif
         }
       else if (!newisdir && oldinode->u.i_mops->unlink)
         {
           ret2 = oldinode->u.i_mops->unlink(oldinode, newrelpath);
+#ifdef CONFIG_FS_PATHCACHE
+          if (ret2 >= 0 && INODE_IS_PATHCACHE(oldinode))
+            {
+              pathcache_remove(newpath, PATHCACHE_SELF | PATHCACHE_PARENT);
+            }
+#endif
+
 #ifdef CONFIG_FS_NOTIFY
           if (ret2 >= 0)
             {
@@ -614,6 +638,21 @@ static int mountptrename(FAR const char *oldpath, FAR struct inode *oldinode,
     {
       fs_cwd_renamed(oldpath, newpath);
     }
+
+#ifdef CONFIG_FS_PATHCACHE
+  if (ret >= 0 && INODE_IS_PATHCACHE(oldinode))
+    {
+      /* Rename changes the cache key of the moved entry and the contents
+       * of both parent directories: invalidate the entry and its subtree
+       * plus both parents.
+       */
+
+      pathcache_remove(oldpath, PATHCACHE_SUBTREE | PATHCACHE_SELF |
+                                PATHCACHE_PARENT);
+      pathcache_remove(newpath, PATHCACHE_SUBTREE | PATHCACHE_SELF |
+                                PATHCACHE_PARENT);
+    }
+#endif
 
 errout_with_newinode:
   inode_release(newinode);

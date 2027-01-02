@@ -119,11 +119,33 @@ int rmdir(FAR const char *pathname)
 
       if (inode->u.i_mops->rmdir)
         {
+#ifdef CONFIG_FS_PATHCACHE
+          if (INODE_IS_PATHCACHE(inode))
+            {
+              pathcache_remove(pathname, PATHCACHE_SUBTREE |
+                                         PATHCACHE_SELF |
+                                         PATHCACHE_PARENT);
+            }
+#endif
+
           ret = inode->u.i_mops->rmdir(inode, desc.relpath);
           if (ret < 0)
             {
               goto errout_with_inode;
             }
+
+#ifdef CONFIG_FS_PATHCACHE
+          if (INODE_IS_PATHCACHE(inode))
+            {
+              /* A concurrent reader may have re-cached the directory while
+               * the rmdir was in flight; invalidate it again.
+               */
+
+              pathcache_remove(pathname, PATHCACHE_SUBTREE |
+                                         PATHCACHE_SELF |
+                                         PATHCACHE_PARENT);
+            }
+#endif
         }
       else
         {
