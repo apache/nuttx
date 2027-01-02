@@ -2557,6 +2557,79 @@ static int fat_putsfdirentry(FAR struct fat_mountpt_s *fs,
 }
 
 /****************************************************************************
+ * Name: fat_freelfnentries
+ *
+ * Description: Free the long file name directory entries of a file, if there
+ *   are any, but not its short file name directory entry.
+ *
+ * NOTE: As a side effect, this function returns with the sector containing
+ *   the short file name directory entry in the cache.
+ *
+ ****************************************************************************/
+
+static int fat_freelfnentries(FAR struct fat_mountpt_s *fs,
+                              FAR const struct fat_dirseq_s *seq)
+{
+#ifdef CONFIG_FAT_LFN
+  struct fs_fatdir_s dir;
+  uint16_t diroffset;
+  off_t startsector;
+  int ret;
+
+  /* Set it to the cluster containing the "last" LFN entry (that appears
+   * first on the media).
+   */
+
+  dir.fd_currcluster = seq->ds_lfncluster;
+  dir.fd_currsector  = seq->ds_lfnsector;
+  dir.fd_index       = seq->ds_lfnoffset / DIR_SIZE;
+
+  /* Remember that ds_lfnoffset is the offset in the sector and not the
+   * cluster.
+   */
+
+  startsector        = dir.fd_currcluster == 0 ? fs->fs_rootbase :
+                       fat_cluster2sector(fs, dir.fd_currcluster);
+  dir.fd_index      += (dir.fd_currsector - startsector) * DIRSEC_NDIRS(fs);
+
+  for (; ; )
+    {
+      /* Read the directory sector into the sector cache */
+
+      ret = fat_fscacheread(fs, dir.fd_currsector);
+      if (ret < 0)
+        {
+          return ret;
+        }
+
+      /* Stop at the short file name entry */
+
+      diroffset = (dir.fd_index & DIRSEC_NDXMASK(fs)) * DIR_SIZE;
+      if (dir.fd_currsector == seq->ds_sector &&
+          diroffset == seq->ds_offset)
+        {
+          return OK;
+        }
+
+      /* Mark the long file name entry as deleted */
+
+      fs->fs_buffer[diroffset + DIR_NAME] = DIR0_EMPTY;
+      fs->fs_dirty                        = true;
+
+      /* There are more entries to go.. Try the next directory entry */
+
+      ret = fat_nextdirentry(fs, &dir);
+      if (ret < 0)
+        {
+          return ret;
+        }
+    }
+#else
+  return fat_fscacheread(fs, seq->ds_sector);
+#endif
+}
+
+/****************************************************************************
  * Public Functions
  ****************************************************************************/
 
@@ -2907,96 +2980,30 @@ int fat_allocatedirentry(FAR struct fat_mountpt_s *fs,
 
 int fat_freedirentry(FAR struct fat_mountpt_s *fs, struct fat_dirseq_s *seq)
 {
-#ifdef CONFIG_FAT_LFN
-  struct fs_fatdir_s dir;
-  FAR uint8_t *direntry;
-  uint16_t diroffset;
-  off_t startsector;
   int ret;
-
-  /* Set it to the cluster containing the "last" LFN entry (that appears
-   * first on the media).
-   */
-
-  dir.fd_currcluster = seq->ds_lfncluster;
-  dir.fd_currsector  = seq->ds_lfnsector;
-  dir.fd_index       = seq->ds_lfnoffset / DIR_SIZE;
-
-  /* Remember that ds_lfnoffset is the offset in the sector and not the
-   * cluster.
-   */
-
-  startsector        = dir.fd_currcluster == 0 ? fs->fs_rootbase :
-                       fat_cluster2sector(fs, dir.fd_currcluster);
-  dir.fd_index      += (dir.fd_currsector - startsector) * DIRSEC_NDIRS(fs);
 
   /* Free all of the directory entries used for the sequence of long file
-   * name and for the single short file name entry.
+   * name.  This leaves the short file name entry in the sector cache.
    */
 
-  for (; ; )
+  ret = fat_freelfnentries(fs, seq);
+  if (ret < 0)
     {
-      /* Read the directory sector into the sector cache */
-
-      ret = fat_fscacheread(fs, dir.fd_currsector);
-      if (ret < 0)
-        {
-          return ret;
-        }
-
-      /* Get a pointer to the directory entry */
-
-      diroffset = (dir.fd_index & DIRSEC_NDXMASK(fs)) * DIR_SIZE;
-      direntry  = &fs->fs_buffer[diroffset];
-
-      /* Then mark the entry as deleted */
-
-      direntry[DIR_NAME] = DIR0_EMPTY;
-      fs->fs_dirty       = true;
-
-      /* Did we just free the single short file name entry? */
-
-      if (dir.fd_currsector == seq->ds_sector &&
-          diroffset == seq->ds_offset)
-        {
-          /* Yes.. then we are finished. flush anything remaining in the
-           * cache and return, probably successfully.
-           */
-
-          return fat_fscacheflush(fs);
-        }
-
-      /* There are more entries to go.. Try the next directory entry */
-
-      ret = fat_nextdirentry(fs, &dir);
-      if (ret < 0)
-        {
-          return ret;
-        }
+      return ret;
     }
 
-#else
-  FAR uint8_t *direntry;
-  int ret;
+  /* Then mark the single short file name entry as deleted */
 
-  /* Free the single short file name entry.
-   *
-   * Make sure that the sector containing the directory entry is in the
-   * cache.
-   */
+  fs->fs_buffer[seq->ds_offset + DIR_NAME] = DIR0_EMPTY;
+  fs->fs_dirty                             = true;
 
-  ret = fat_fscacheread(fs, seq->ds_sector);
-  if (ret == OK)
-    {
-      /* Then mark the entry as deleted */
+#ifdef CONFIG_FAT_LFN
+  /* Flush anything remaining in the cache */
 
-      direntry           = &fs->fs_buffer[seq->ds_offset];
-      direntry[DIR_NAME] = DIR0_EMPTY;
-      fs->fs_dirty       = true;
-    }
+  ret = fat_fscacheflush(fs);
+#endif
 
   return ret;
-#endif
 }
 
 /****************************************************************************
@@ -3086,6 +3093,52 @@ int fat_dirnamewrite(FAR struct fat_mountpt_s *fs,
    */
 
 #endif
+
+  return fat_putsfname(fs, dirinfo);
+}
+
+/****************************************************************************
+ * Name: fat_dirnamereplace
+ *
+ * Description:
+ *   Replace the name of an existing directory entry with a short file name
+ *   that already refers to this entry, for example "readme.txt" with
+ *   "README.TXT".  The short file name entry is changed in place, so this
+ *   does not need a free directory entry and the file is never without one.
+ *   This function is called only from fat_rename.
+ *
+ * Input Parameters:
+ *   fs      - The mounted file system
+ *   dirinfo - The new name, as found by fat_finddirentry()
+ *   seq     - The directory entries of the old name
+ *
+ ****************************************************************************/
+
+int fat_dirnamereplace(FAR struct fat_mountpt_s *fs,
+                       FAR struct fat_dirinfo_s *dirinfo,
+                       FAR const struct fat_dirseq_s *seq)
+{
+  int ret;
+
+#ifdef CONFIG_FAT_LFN
+  /* If the old name was the short file name alias, then only the search for
+   * the new name may have found the long file name entries.
+   */
+
+  if (dirinfo->fd_seq.ds_lfnsector != dirinfo->fd_seq.ds_sector ||
+      dirinfo->fd_seq.ds_lfnoffset != dirinfo->fd_seq.ds_offset)
+    {
+      seq = &dirinfo->fd_seq;
+    }
+#endif
+
+  /* Free the old long file name, it would hide the short file name */
+
+  ret = fat_freelfnentries(fs, seq);
+  if (ret < 0)
+    {
+      return ret;
+    }
 
   return fat_putsfname(fs, dirinfo);
 }

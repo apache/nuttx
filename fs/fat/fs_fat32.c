@@ -4157,15 +4157,34 @@ static int fat_rename(FAR struct inode *mountpt, FAR const char *oldrelpath,
 
   ret = fat_finddirentry(fs, &dirinfo, newrelpath);
 
-  /* A new name that differs only in case finds the entry of the old name.
-   * That entry is about to be replaced, so the new name is still free.
+  /* Both names may refer to the same directory entry, because short file
+   * names are not case sensitive, for example "readme.txt" and "README.TXT".
+   * This must not fail:  the VFS would unlink newrelpath and try again, but
+   * that is the file to rename.
    */
 
   if (ret == OK && !dirinfo.fd_root &&
       dirinfo.fd_seq.ds_sector == dirseq.ds_sector &&
       dirinfo.fd_seq.ds_offset == dirseq.ds_offset)
     {
-      ret = -ENOENT;
+#ifdef CONFIG_FAT_LFN
+      /* A name that needs long file name entries was found by exactly that
+       * name, so there is nothing to change.
+       */
+
+      if (dirinfo.fd_name[0] == '\0')
+        {
+          goto errout_with_lock;
+        }
+#endif
+
+      ret = fat_dirnamereplace(fs, &dirinfo, &dirseq);
+      if (ret == OK)
+        {
+          ret = fat_updatefsinfo(fs);
+        }
+
+      goto errout_with_lock;
     }
 
   /* What we expect is -ENOENT mean that the full directory path was
