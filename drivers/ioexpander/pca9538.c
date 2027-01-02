@@ -831,6 +831,7 @@ static void pca9538_irqworker(void *arg)
               /* Did any of the requested pin interrupts occur? */
 
               ioe_pinset_t match = pinset & pca->cb[i].pinset;
+
               if (match != 0)
                 {
                   /* Yes.. perform the callback */
