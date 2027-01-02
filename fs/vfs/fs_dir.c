@@ -750,6 +750,7 @@ int dir_allocate(FAR struct file *filep, FAR const char *relpath)
   if (ret < 0)
     {
       dir->fd_path = NULL;
+      ret = -ENOMEM;
       goto errout;
     }
 
