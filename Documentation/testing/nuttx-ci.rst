@@ -39,6 +39,8 @@ When a PR is opened, the following CI actions take place:
 * Linting is performed using `Super-Linter
   <https://github.com/super-linter/super-linter/pkgs/container/super-linter>`_
 * Build tests are performed based on which files were modified
+* Optionally, the build matrix is also run in the contributor's fork and
+  mirrored to the pull request as an informational check (see `Fork CI`_)
 * Some CI runtime tests are performed on simulators/emulators through
   :doc:`/testing/ntfc`.
 * Memory footprint of a set of representative targets is tracked using
@@ -244,6 +246,114 @@ resulting ``nuttx.bin``, ``nuttx.elf``, ``nuttx.hex``, etc., binaries. You
 should be able to download the artifact, flash the NuttX image(s) to your target
 device and test them that way if you'd like to avoid building all of the images
 yourself!
+
+Fork CI
+=======
+
+NuttX CI is build-heavy and the ASF GitHub Actions capacity is shared and
+limited. A contributor can therefore run the build matrix in their own fork,
+on their own Actions allowance, and the result is mirrored to the upstream
+pull request as the informational ``Build (fork)`` check. ``nuttx-apps`` does
+the same with the ``Apps build (fork)`` check.
+
+.. warning::
+
+   The fork check is informational. It is never a required status check and
+   never replaces upstream CI. A contributor controls the workflow in their
+   fork, so a green fork check is a hint for the reviewer, not a proof.
+   Merging is gated by upstream CI and, when enabled, the merge queue.
+
+How it works
+------------
+
+1. A push to a branch of a contributor's fork runs ``fork-build.yml`` in
+   that fork. It checks out the fork branch and the counterpart repository
+   (``apache/nuttx-apps`` ``master``, or the ref selected at dispatch), pulls
+   the public CI image and runs the selected ``tools/ci/testlist`` categories
+   with ``tools/ci/cibuild.sh``.
+2. The upstream ``Fork CI signal`` workflow receives the pull request event.
+3. The upstream ``Fork CI status`` workflow runs the ASF
+   ``apache/infrastructure-actions/fork-ci`` action. It matches the fork run
+   by workflow file, fork repository, branch and head SHA, then writes the
+   ``Build (fork)`` check on the pull request. It never checks out or executes
+   fork code.
+
+The bridge is serialized and also runs on a schedule, so a missed signal or a
+run started later is picked up within one sweep.
+
+Build selection
+---------------
+
+Upstream CI selects categories from the pull request labels. Fork CI selects
+them from the files changed against the base branch using
+``.github/scripts/select_builds.py``, the same script the Arch workflow uses:
+
+* architecture and board directories select their own categories, for
+  example ``arch/arm/src/stm32f4`` selects the STM32F4 categories;
+* core paths (``sched/``, ``libs/``, ``drivers/``, ``include/`` ...) select
+  every category;
+* documentation-only changes select nothing.
+
+If the change cannot be compared, the fork builds everything: a larger matrix
+is safe, a smaller one may not be.
+
+Fork CI runs the Linux matrix only. macOS (ten times the included minutes),
+msys2 and MSVC stay on upstream CI. A category that hits its timeout is split
+in ``tools/ci/testlist`` rather than raising the limit.
+
+Contributor steps
+-----------------
+
+1. Enable Actions in your fork: **Settings -> Actions -> General**.
+2. Sync your fork's ``master`` with upstream, then rebase or merge it into
+   your branch. The fork workflow must exist on the pushed branch.
+3. Push the branch to your fork. The ``Fork Build`` workflow starts.
+4. Open ``Build (fork)`` on the pull request to see the run. If it reports no
+   run, check the branch and path filters.
+5. To test a cross-repository pair, dispatch ``Fork Build`` on the pull
+   request branch and set ``apps-repository``/``apps-ref`` (in ``nuttx``) or
+   ``nuttx-repository``/``nuttx-ref`` (in ``nuttx-apps``) to the other branch.
+   Fork CI does not apply ``Depends-On`` automatically: upstream CI remains
+   authoritative for dependencies.
+6. Dispatch with ``boards`` for a list of categories or ``full`` for the
+   whole Linux matrix. ``max-parallel`` bounds the number of concurrent jobs.
+
+Upstream gating
+---------------
+
+A maintainer can reduce upstream work only after reviewing the fork result:
+
+* ``CI: fork`` keeps a core upstream matrix (``sim-01`` to ``sim-03``) when
+  the fork check is successful.
+* ``CI: full`` restores the full matrix.
+* Setting the repository variable ``NUTTX_FORK_CI_REDUCE`` to ``true`` makes
+  that reduction the default for external pull requests, once the merge queue
+  validates ``master``.
+
+Reduction never applies to same-repository branches, release branches, or
+pull requests without a successful fork check. The fork check is still never
+a required check.
+
+Merge queue
+-----------
+
+The Build workflow also runs on ``merge_group``. Enable the merge queue in
+the GitHub repository settings (ask ASF Infrastructure); ``.asf.yaml`` cannot
+configure it, and required checks for the queue are configured there too. The
+queue runs the full matrix on the merged result, so a pull request can use
+fork CI for early feedback without weakening the merge gate.
+
+Maintenance
+-----------
+
+* ``fork-ci`` is pinned to a reviewed commit in ``fork-ci-status.yml``.
+  Update the pin and the version comment together.
+* Rollback is removing ``fork-ci-signal.yml`` and ``fork-ci-status.yml``.
+  The fork workflow can stay as an opt-in convenience.
+* Metrics: ASF Actions minutes per week (ask ASF Infrastructure for the
+  baseline; never publish estimates), share of external pull requests with a
+  fork check, and the fork/upstream disagreement rate. The ``Fork CI metrics``
+  workflow records the last two every week.
 
 Bluetooth Integration Tests
 ===========================

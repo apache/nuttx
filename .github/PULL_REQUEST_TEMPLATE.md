@@ -16,6 +16,11 @@
 *This section should provide a detailed description of what you did
 to verify your changes work and do not break existing code.*
 
+*Tip: before pushing, you can run the build matrix in your fork. Push your
+branch to your fork and open the informational `Build (fork)` check on the
+pull request; see [Fork CI](https://nuttx.apache.org/docs/latest/testing/nuttx-ci.html#fork-ci).
+It speeds up review but does not replace upstream CI.*
+
 *Please provide information about your host machine, the board(s) you
 tested your changes on, and how you tested. Logs should be included.*
 

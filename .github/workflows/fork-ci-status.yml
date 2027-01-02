@@ -1,0 +1,50 @@
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#      http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+name: Fork CI status
+
+# Mirrors the fork "Fork Build" workflow as the informational
+# "Build (fork)" check. It never gates a merge: contributors control
+# their fork workflows. The upstream merge queue is the trusted gate.
+on:
+  # API metadata only: no checkout, artifacts, caches or PR code execution.
+  workflow_run:  # zizmor: ignore[dangerous-triggers]
+    workflows: [Fork CI signal]
+    types: [completed]
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  checks: write
+  pull-requests: read
+
+# One group for signals and sweeps: concurrent runs can create duplicate
+# checks or overwrite a newer result with an older observation.
+concurrency:
+  group: fork-ci-status
+  cancel-in-progress: false
+
+jobs:
+  bridge:
+    if: github.repository == 'apache/nuttx'
+    runs-on: ubuntu-slim
+    timeout-minutes: 10
+    steps:
+      - uses: apache/infrastructure-actions/fork-ci@05004b32a492c4c39567cd8aea55ed9c27388d19  # fork-ci/v1.0.5
+        with:
+          workflow: fork-build.yml
+          check-name: Build (fork)
+          base-branches: master
+          guide-url: https://nuttx.apache.org/docs/latest/testing/nuttx-ci.html#fork-ci
+          sweep-minutes: '15'
