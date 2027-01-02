@@ -187,7 +187,8 @@ static int nxsig_queue_action(FAR struct tcb_s *stcb,
         {
           /* Populate the new signal queue element */
 
-          sigq->action.sighandler = sigact->act.sa_u._sa_sigaction;
+          sigq->action._sa_sigaction = sigact->act.sa_u._sa_sigaction;
+          sigq->flags = (uint8_t)sigact->act.sa_flags;
           sigq->mask = sigact->act.sa_mask;
           if ((sigact->act.sa_flags & SA_NODEFER) == 0)
             {

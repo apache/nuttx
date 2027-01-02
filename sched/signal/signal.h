@@ -108,12 +108,14 @@ struct sigq_s
   FAR struct sigq_s *flink;      /* Forward link */
   union
   {
-    void (*sighandler)(int signo, siginfo_t *info, void *context);
+    _sa_handler_t   _sa_handler;
+    _sa_sigaction_t _sa_sigaction;
   } action;                      /* Signal action */
   sigset_t  mask;                /* Additional signals to mask while the
                                   * the signal-catching function executes */
   FAR const void *source;        /* The POSIX timer of the signal, or NULL */
   siginfo_t info;                /* Signal information */
+  uint8_t   flags;               /* Signal action flags */
   uint8_t   type;                /* (Used to manage allocations) */
 #ifdef CONFIG_SIG_DEFAULT
   bool      defaction;           /* The default action, not a handler */

@@ -41,6 +41,30 @@
 #include "timer/timer.h"
 
 /****************************************************************************
+ * Private Functions
+ ****************************************************************************/
+
+/****************************************************************************
+ * Name: nxsig_call_handler
+ *
+ * Description:
+ *   Invoke the queued signal action with the prototype matching SA_SIGINFO.
+ *
+ ****************************************************************************/
+
+static void nxsig_call_handler(FAR sigq_t *sigq)
+{
+  if ((sigq->flags & SA_SIGINFO) != 0)
+    {
+      (*sigq->action._sa_sigaction)(sigq->info.si_signo, &sigq->info, NULL);
+    }
+  else
+    {
+      (*sigq->action._sa_handler)(sigq->info.si_signo);
+    }
+}
+
+/****************************************************************************
  * Public Functions
  ****************************************************************************/
 
@@ -153,8 +177,7 @@ void nxsig_deliver(FAR struct tcb_s *stcb)
           /* Leave the critical section before calling the handler */
 
           leave_critical_section(flags);
-          (*sigq->action.sighandler)(sigq->info.si_signo, &sigq->info,
-                                     NULL);
+          nxsig_call_handler(sigq);
         }
       else
 #endif
@@ -175,7 +198,7 @@ void nxsig_deliver(FAR struct tcb_s *stcb)
           /* Leave the critical section before calling the handler */
 
           leave_critical_section(flags);
-          up_signal_dispatch(sigq->action.sighandler, sigq->info.si_signo,
+          up_signal_dispatch(sigq->action._sa_sigaction, sigq->info.si_signo,
                              &info, NULL);
         }
       else
@@ -184,8 +207,7 @@ void nxsig_deliver(FAR struct tcb_s *stcb)
           /* The kernel thread signal handler is much simpler. */
 
           leave_critical_section(flags);
-          (*sigq->action.sighandler)(sigq->info.si_signo, &sigq->info,
-                                     NULL);
+          nxsig_call_handler(sigq);
         }
 
       /* Indicate that a signal has been delivered */
