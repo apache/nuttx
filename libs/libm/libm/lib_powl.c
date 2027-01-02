@@ -40,13 +40,30 @@
 #ifdef CONFIG_HAVE_LONG_DOUBLE
 long double powl(long double b, long double e)
 {
+  long double n;
+
+  if (e == 0.0)
+    {
+      return 1.0;
+    }
+
   if (b > 0.0)
     {
       return expl(e * logl(b));
     }
-  else if (b < 0.0 && e == (int)e)
+
+  if (b < 0.0)
     {
-      if ((int)e % 2 == 0)
+      /* A negative base needs an integer exponent */
+
+      if (modfl(e, &n) != 0.0)
+        {
+          return NAN_L;
+        }
+
+      /* The sign depends on whether the exponent is odd */
+
+      if (modfl(e / 2.0, &n) == 0.0)
         {
           return expl(e * logl(fabsl(b)));
         }
@@ -56,6 +73,11 @@ long double powl(long double b, long double e)
         }
     }
 
-  return 0.0;
+  if (b == 0.0)
+    {
+      return e < 0.0 ? INFINITY_L : 0.0;
+    }
+
+  return b;  /* NaN */
 }
 #endif

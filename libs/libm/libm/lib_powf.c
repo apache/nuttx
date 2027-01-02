@@ -36,13 +36,30 @@
 
 float powf(float b, float e)
 {
+  float n;
+
+  if (e == 0.0f)
+    {
+      return 1.0f;
+    }
+
   if (b > 0.0f)
     {
       return expf(e * logf(b));
     }
-  else if (b < 0.0f && e == (int)e)
+
+  if (b < 0.0f)
     {
-      if ((int)e % 2 == 0)
+      /* A negative base needs an integer exponent */
+
+      if (modff(e, &n) != 0.0f)
+        {
+          return NAN_F;
+        }
+
+      /* The sign depends on whether the exponent is odd */
+
+      if (modff(e / 2.0f, &n) == 0.0f)
         {
           return expf(e * logf(fabsf(b)));
         }
@@ -52,5 +69,10 @@ float powf(float b, float e)
         }
     }
 
-  return 0.0f;
+  if (b == 0.0f)
+    {
+      return e < 0.0f ? INFINITY_F : 0.0f;
+    }
+
+  return b;  /* NaN */
 }

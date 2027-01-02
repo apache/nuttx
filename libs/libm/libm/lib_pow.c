@@ -40,13 +40,30 @@
 #ifdef CONFIG_HAVE_DOUBLE
 double pow(double b, double e)
 {
+  double n;
+
+  if (e == 0.0)
+    {
+      return 1.0;
+    }
+
   if (b > 0.0)
     {
       return exp(e * log(b));
     }
-  else if (b < 0.0 && e == (int)e)
+
+  if (b < 0.0)
     {
-      if ((int)e % 2 == 0)
+      /* A negative base needs an integer exponent */
+
+      if (modf(e, &n) != 0.0)
+        {
+          return NAN;
+        }
+
+      /* The sign depends on whether the exponent is odd */
+
+      if (modf(e / 2.0, &n) == 0.0)
         {
           return exp(e * log(fabs(b)));
         }
@@ -56,6 +73,11 @@ double pow(double b, double e)
         }
     }
 
-  return 0.0;
+  if (b == 0.0)
+    {
+      return e < 0.0 ? INFINITY : 0.0;
+    }
+
+  return b;  /* NaN */
 }
 #endif
