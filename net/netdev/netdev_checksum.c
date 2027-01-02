@@ -160,6 +160,15 @@ int netdev_checksum_start(FAR struct net_driver_s *dev)
       FAR struct ipv4_hdr_s *ipv4 =
         (FAR struct ipv4_hdr_s *)(IOB_DATA(dev->d_iob));
 
+      /* A fragment carries only part of the L4 payload, and only the first
+       * one has the L4 header, so the hardware cannot checksum it.
+       */
+
+      if ((ipv4->ipoffset[0] & 0x3f) != 0 || ipv4->ipoffset[1] != 0)
+        {
+          return -EINVAL;
+        }
+
       if ((ipv4->proto == IP_PROTO_UDP) || (ipv4->proto == IP_PROTO_TCP))
         {
           start = hardware_chksum_start(dev->d_iob,

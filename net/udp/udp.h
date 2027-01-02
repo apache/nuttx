@@ -1048,17 +1048,21 @@ void udp_sendbuffer_notify(FAR struct udp_conn_s *conn);
  * Name: udpip_hdrsize
  *
  * Description:
- *   Get the total size of L3 and L4 UDP header
+ *   Get the total size of the L3 and L4 UDP headers.  If addr is non-NULL,
+ *   use it instead of the connection's current remote address to select
+ *   IPv4 for an IPv4-mapped IPv6 destination.
  *
  * Input Parameters:
- *   conn     The connection structure associated with the socket
+ *   conn - The connection structure associated with the socket
+ *   addr - Optional destination address
  *
  * Returned Value:
- *   the total size of L3 and L4 TCP header
+ *   The total size of the L3 and L4 UDP headers.
  *
  ****************************************************************************/
 
-uint16_t udpip_hdrsize(FAR struct udp_conn_s *conn);
+uint16_t udpip_hdrsize(FAR struct udp_conn_s *conn,
+                       FAR const struct sockaddr *addr);
 
 #ifdef __cplusplus
 }

@@ -68,7 +68,6 @@
  *
  ****************************************************************************/
 
-#ifdef CONFIG_NET_UDP_CHECKSUMS
 static uint16_t sixlowpan_udp_chksum(FAR const struct ipv6udp_hdr_s *ipv6udp,
                                      FAR const uint8_t *buf, uint16_t buflen)
 {
@@ -109,7 +108,6 @@ static uint16_t sixlowpan_udp_chksum(FAR const struct ipv6udp_hdr_s *ipv6udp,
   sum = chksum(sum, buf, buflen);
   return (sum == 0) ? 0xffff : HTONS(sum);
 }
-#endif
 
 /****************************************************************************
  * Public Functions
@@ -282,13 +280,11 @@ ssize_t psock_6lowpan_udp_sendto(FAR struct socket *psock,
   ipv6udp.udp.udplen      = HTONS(iplen);
   ipv6udp.udp.udpchksum   = 0;
 
-#ifdef CONFIG_NET_UDP_CHECKSUMS
   ipv6udp.udp.udpchksum   = ~sixlowpan_udp_chksum(&ipv6udp, buf, buflen);
   if (ipv6udp.udp.udpchksum == 0)
     {
       ipv6udp.udp.udpchksum = 0xffff;
     }
-#endif /* CONFIG_NET_UDP_CHECKSUMS */
 
   ninfo("Outgoing UDP packet length: %d\n", iplen + IPv6_HDRLEN);
 

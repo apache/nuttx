@@ -213,7 +213,7 @@ static int udp_input(FAR struct net_driver_s *dev, unsigned int iplen)
 #endif
   unsigned int udpiplen;
   unsigned int udpdatalen = dev->d_len - iplen;
-#ifdef CONFIG_NET_UDP_CHECKSUMS
+#if defined(CONFIG_NET_UDP_CHECKSUMS) || defined(CONFIG_NET_IPv6)
   uint16_t chksum = 0;
 #endif
   int ret = OK;
@@ -297,29 +297,33 @@ static int udp_input(FAR struct net_driver_s *dev, unsigned int iplen)
 
   dev->d_len    -= udpiplen;
 
-#ifdef CONFIG_NET_UDP_CHECKSUMS
+#if defined(CONFIG_NET_UDP_CHECKSUMS) || defined(CONFIG_NET_IPv6)
+  /* CONFIG_NET_UDP_CHECKSUMS only gates IPv4.  IPv6 is always verified and
+   * gets no zero-checksum exemption: RFC 8200 forbids a zero UDP checksum.
+   */
+
   if ((dev->d_features & NETDEV_RX_CSUM) == 0)
     {
-      chksum = udp->udpchksum;
-    }
-
-  if (chksum != 0)
-    {
-#ifdef CONFIG_NET_IPv6
 #ifdef CONFIG_NET_IPv4
-      if (IFF_IS_IPv6(dev->d_flags))
+#ifdef CONFIG_NET_IPv6
+      if (IFF_IS_IPv4(dev->d_flags))
 #endif
         {
-          chksum = ~udp_ipv6_chksum(dev);
+#ifdef CONFIG_NET_UDP_CHECKSUMS
+          if (udp->udpchksum != 0)
+            {
+              chksum = ~udp_ipv4_chksum(dev);
+            }
+#endif
         }
-#endif /* CONFIG_NET_IPv6 */
+#endif /* CONFIG_NET_IPv4 */
 
-#ifdef CONFIG_NET_IPv4
 #ifdef CONFIG_NET_IPv6
+#ifdef CONFIG_NET_IPv4
       else
 #endif
         {
-          chksum = ~udp_ipv4_chksum(dev);
+          chksum = udp->udpchksum == 0 ? 0xffff : ~udp_ipv6_chksum(dev);
         }
 #endif /* CONFIG_NET_IPv6 */
     }
