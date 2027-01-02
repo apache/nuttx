@@ -3217,6 +3217,16 @@ config ESPRESSIF_WIFI_CONNECT_TIMEOUT
 	---help---
 		Max waiting time of connecting to AP.
 
+config ESPRESSIF_WIFI_NETDEV_PRIORITY
+	int "Wi-Fi netdev RX thread priority"
+	range 1 255
+	default 100
+	---help---
+		Priority of the upper-half netdev RX thread (netdev-wlanN) that
+		passes received packets to the network stack. Raise it when user
+		tasks above priority 100 preempt packet draining, while keeping
+		it at or below the vendor Wi-Fi driver task priority.
+
 config ESPRESSIF_WIFI_SCAN_RESULT_SIZE
 	int "Scan result buffer"
 	default 4096
