@@ -725,6 +725,7 @@ static ssize_t scd30_read(FAR struct file *filep, FAR char *buffer,
 
   if (!priv->started)
     {
+      nxmutex_unlock(&priv->devlock);
       return -ENODATA;
     }
 

@@ -524,7 +524,7 @@ static int amg88xx_ioctl(FAR struct file *filep, int cmd,
               (uint8_t)AMG88XX_AVEAGE_MODE_CMD_1);
         if (ret < 0)
           {
-            return ret;
+            break;
           }
 
         ret = amg88xx_i2c_write_addr(
@@ -533,7 +533,7 @@ static int amg88xx_ioctl(FAR struct file *filep, int cmd,
               (uint8_t)AMG88XX_AVEAGE_MODE_CMD_2);
         if (ret < 0)
           {
-            return ret;
+            break;
           }
 
         ret = amg88xx_i2c_write_addr(
@@ -542,7 +542,7 @@ static int amg88xx_ioctl(FAR struct file *filep, int cmd,
               (uint8_t)AMG88XX_AVEAGE_MODE_CMD_3);
         if (ret < 0)
           {
-            return ret;
+            break;
           }
 
         regval = (bool)arg                                    ?
@@ -556,7 +556,7 @@ static int amg88xx_ioctl(FAR struct file *filep, int cmd,
 
         if (ret < 0)
           {
-            return ret;
+            break;
           }
 
         ret = amg88xx_i2c_write_addr(
