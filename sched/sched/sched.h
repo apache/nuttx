@@ -314,24 +314,16 @@ int  nxsched_reprioritize(FAR struct tcb_s *tcb, int sched_priority);
      nxsched_set_priority(tcb,sched_priority)
 #endif
 
-/* Support for tickless operation */
-
-#ifdef CONFIG_SCHED_TICKLESS
-void nxsched_reassess_timer(void);
-void nxsched_timer_start(clock_t now, clock_t delay);
-#else
-#  define nxsched_reassess_timer()
-#  define nxsched_timer_start(now, delay)
-#endif
-
 /* Scheduler policy support */
 
 #if CONFIG_RR_INTERVAL > 0
-clock_t nxsched_process_roundrobin(FAR struct tcb_s *tcb, clock_t ticks,
-                                   bool noswitches);
+void nxsched_process_roundrobin(FAR struct tcb_s *tcb, clock_t ticks,
+                                bool noswitches);
+void nxsched_start_roundrobin(FAR struct tcb_s *tcb);
+void nxsched_stop_roundrobin(FAR struct tcb_s *tcb);
 #  ifdef CONFIG_SCHED_TICKLESS
-void nxsched_suspend_roundrobin(FAR struct tcb_s *tcb);
-void nxsched_resume_roundrobin(FAR struct tcb_s *tcb);
+void nxsched_suspend_roundrobin(FAR struct tcb_s *tcb, clock_t now);
+void nxsched_resume_roundrobin(FAR struct tcb_s *tcb, clock_t now);
 #  endif
 #endif
 
@@ -343,10 +335,10 @@ int  nxsched_initialize_sporadic(FAR struct tcb_s *tcb);
 int  nxsched_start_sporadic(FAR struct tcb_s *tcb);
 int  nxsched_stop_sporadic(FAR struct tcb_s *tcb);
 int  nxsched_reset_sporadic(FAR struct tcb_s *tcb);
-int  nxsched_resume_sporadic(FAR struct tcb_s *tcb);
-int  nxsched_suspend_sporadic(FAR struct tcb_s *tcb);
-clock_t nxsched_process_sporadic(FAR struct tcb_s *tcb, clock_t ticks,
-                                 bool noswitches);
+void nxsched_resume_sporadic(FAR struct tcb_s *tcb, clock_t now);
+void nxsched_suspend_sporadic(FAR struct tcb_s *tcb, clock_t now);
+void nxsched_process_sporadic(FAR struct tcb_s *tcb, clock_t ticks,
+                              bool noswitches);
 void nxsched_sporadic_lowpriority(FAR struct tcb_s *tcb);
 #endif
 

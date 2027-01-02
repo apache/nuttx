@@ -59,6 +59,11 @@
 
 void nxsched_switch_context(FAR struct tcb_s *from, FAR struct tcb_s *to)
 {
+#if defined(CONFIG_SCHED_SPORADIC) || \
+    (defined(CONFIG_SCHED_TICKLESS) && CONFIG_RR_INTERVAL > 0)
+  clock_t now = clock_systime_ticks();
+#endif
+
   nxsched_checkstackoverflow(from);
 
 #if CONFIG_RR_INTERVAL > 0 && defined(CONFIG_SCHED_TICKLESS)
@@ -68,7 +73,7 @@ void nxsched_switch_context(FAR struct tcb_s *from, FAR struct tcb_s *to)
 
   if (nxsched_get_policy(from) == TCB_FLAG_SCHED_RR)
     {
-      nxsched_suspend_roundrobin(from);
+      nxsched_suspend_roundrobin(from, now);
     }
 #endif
 
@@ -79,14 +84,16 @@ void nxsched_switch_context(FAR struct tcb_s *from, FAR struct tcb_s *to)
 #ifdef CONFIG_SCHED_SPORADIC
   /* Perform sporadic schedule operations */
 
-  if (nxsched_get_policy(from) == TCB_FLAG_SCHED_SPORADIC)
+  if (nxsched_get_policy(from) == TCB_FLAG_SCHED_SPORADIC &&
+      from->sporadic != NULL)
     {
-      DEBUGVERIFY(nxsched_suspend_sporadic(from));
+      nxsched_suspend_sporadic(from, now);
     }
 
-  if (nxsched_get_policy(to) == TCB_FLAG_SCHED_SPORADIC)
+  if (nxsched_get_policy(to) == TCB_FLAG_SCHED_SPORADIC &&
+      to->sporadic != NULL)
     {
-      DEBUGVERIFY(nxsched_resume_sporadic(to));
+      nxsched_resume_sporadic(to, now);
     }
 #endif
 
@@ -97,7 +104,7 @@ void nxsched_switch_context(FAR struct tcb_s *from, FAR struct tcb_s *to)
 
   if (nxsched_get_policy(to) == TCB_FLAG_SCHED_RR)
     {
-      nxsched_resume_roundrobin(to);
+      nxsched_resume_roundrobin(to, now);
     }
 #endif
 
