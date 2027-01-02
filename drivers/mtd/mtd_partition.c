@@ -488,6 +488,41 @@ static int part_ioctl(FAR struct mtd_dev_s *dev, int cmd, unsigned long arg)
         }
         break;
 
+      case MTDIOC_PROTECT:
+      case MTDIOC_UNPROTECT:
+        {
+          /* Shift the range by the partition offset; a NULL arg means
+           * the whole partition.
+           */
+
+          FAR struct mtd_protect_s *prot =
+            (FAR struct mtd_protect_s *)arg;
+          struct mtd_protect_s tmp;
+
+          if (prot == NULL)
+            {
+              prot = &tmp;
+              prot->startblock = 0;
+              prot->nblocks    = priv->geo.neraseblocks *
+                                 priv->blkpererase;
+              prot->mode       = MTD_PROT_RECOVERABLE;
+            }
+
+          if (part_blockcheck(priv, prot->startblock + prot->nblocks - 1))
+            {
+              prot->startblock += priv->firstblock;
+              ret = priv->parent->ioctl(priv->parent, cmd,
+                                        (unsigned long)prot);
+            }
+          else
+            {
+              ferr("ERROR: [Un]protect beyond the end of "
+                   "the partition\n");
+              ret = -ENXIO;
+            }
+        }
+        break;
+
       default:
         {
           /* Pass any unhandled ioctl() calls to the underlying driver */
