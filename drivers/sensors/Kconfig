@@ -968,6 +968,61 @@ config SENSORS_IIS3DWB10IS_STACKSIZE
 
 endif # SENSORS_IIS3DWB10IS
 
+config SENSORS_MMC5983MA
+	bool "MEMSIC MMC5983MA 3-axis magnetometer"
+	default n
+	select SPI
+	---help---
+		Enable the uORB driver for the MEMSIC MMC5983MA 3-axis AMR
+		magnetometer with SPI interface: +/-8 G, 18 bits, up to 1000 Hz.
+		Publishes the sensor_mag topic. A kernel thread reads each
+		sample when the sensor raises its interrupt. If the board has
+		no interrupt line the thread polls, at one sample per system
+		tick at most.
+
+if SENSORS_MMC5983MA
+
+config SENSORS_MMC5983MA_SPI_FREQUENCY
+	int "SPI frequency (Hz)"
+	default 4000000
+	range 100000 10000000
+	---help---
+		Each sample takes 10 bytes on the bus: 80 kbit/s at 1000 Hz.
+
+config SENSORS_MMC5983MA_INTERVAL
+	int "Default sampling interval (us)"
+	default 10000
+	range 1000 1000000
+	---help---
+		Interval used until a reader of the topic sets one: 10000 us is
+		100 Hz and 1000 us is 1000 Hz. It is rounded like the intervals
+		that readers ask for.
+
+config SENSORS_MMC5983MA_ORB_BUFSIZE
+	int "uORB buffer size (samples)"
+	default 256
+	range 2 65535
+	---help---
+		Number of samples the uORB topic can hold, 32 bytes each with
+		float data. It must cover the longest time a reader can take
+		to come back to the topic: 256 samples is about a quarter of a
+		second at 1000 Hz.
+
+config SENSORS_MMC5983MA_PRIORITY
+	int "Worker thread priority"
+	default 200
+	range 1 255
+	---help---
+		The sensor has no FIFO: at 1000 Hz a sample is lost if the
+		thread does not read it within 1 ms. Keep the priority above
+		the readers of the topic and above other busy threads.
+
+config SENSORS_MMC5983MA_STACKSIZE
+	int "Worker thread stack size"
+	default 2048
+
+endif # SENSORS_MMC5983MA
+
 config SENSORS_ISL29023
 	bool "Renesas ISL29023 ALS sensor"
 	default n
