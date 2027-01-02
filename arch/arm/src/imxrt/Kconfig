@@ -3128,20 +3128,32 @@ config IMXRT_LPI2C_DYNTIMEO_STARTSTOP
 	default 1000
 	depends on IMXRT_LPI2C_DYNTIMEO
 
-config IMXRT_LPI2C_TIMEOSEC
-	int "Timeout seconds"
-	default 0
-	depends on IMXRT_LPI2C
+if IMXRT_LPI2C && !IMXRT_LPI2C_DYNTIMEO
 
-config IMXRT_LPI2C_TIMEOMS
-	int "Timeout Milliseconds"
-	default 500
-	depends on IMXRT_LPI2C && !IMXRT_LPI2C_DYNTIMEO
+config IMXRT_LPI2C_TIMEO_IN_TICKS
+	bool "Specify the timeout in ticks"
+	default y
+	---help---
+		Disable this option to specify the timeout in seconds and
+		milliseconds instead of system timer ticks.
 
 config IMXRT_LPI2C_TIMEOTICKS
 	int "Timeout for Done and Stop (ticks)"
 	default 500
-	depends on IMXRT_LPI2C && !IMXRT_LPI2C_DYNTIMEO
+	depends on IMXRT_LPI2C_TIMEO_IN_TICKS
+
+if !IMXRT_LPI2C_TIMEO_IN_TICKS
+
+config IMXRT_LPI2C_TIMEOSEC
+	int "Timeout seconds"
+	default 0
+
+config IMXRT_LPI2C_TIMEOMS
+	int "Timeout milliseconds"
+	default 500
+
+endif # !IMXRT_LPI2C_TIMEO_IN_TICKS
+endif # IMXRT_LPI2C && !IMXRT_LPI2C_DYNTIMEO
 
 endmenu # LPI2C Configuration
 
