@@ -25,10 +25,15 @@
  ****************************************************************************/
 
 #include <sys/param.h>
+#include <errno.h>
+#include <stdbool.h>
+#include <string.h>
 #include <nuttx/kmalloc.h>
 #include <arpa/inet.h>
 #include <nuttx/net/net.h>
 #include <nuttx/fs/fs.h>
+#include <nuttx/sched.h>
+#include <nuttx/semaphore.h>
 
 #include "client.h"
 
@@ -140,6 +145,74 @@ out:
 }
 
 /****************************************************************************
+ * Name: socket_9p_xfer
+ *
+ * Description:
+ *   Move all the bytes of an iovec array over the socket.  A signal
+ *   (-EINTR) or a short transfer does not end it: a 9P stream that stopped
+ *   in the middle of a message would be out of step for every later
+ *   request.
+ *
+ ****************************************************************************/
+
+static int socket_9p_xfer(FAR struct socket *psock, FAR struct iovec *iov,
+                          size_t count, bool send)
+{
+  struct msghdr msg;
+  ssize_t ret;
+
+  while (count > 0)
+    {
+      if (iov->iov_len == 0)
+        {
+          iov++;
+          count--;
+          continue;
+        }
+
+      memset(&msg, 0, sizeof(msg));
+      msg.msg_iov    = iov;
+      msg.msg_iovlen = count;
+
+      ret = send ? psock_sendmsg(psock, &msg, 0) :
+                   psock_recvmsg(psock, &msg, MSG_WAITALL);
+      if (ret == -EINTR || ret == -EAGAIN)
+        {
+          continue;
+        }
+
+      if (ret < 0)
+        {
+          return ret;
+        }
+
+      if (ret == 0)
+        {
+          return -ECONNRESET;
+        }
+
+      while (ret > 0 && count > 0)
+        {
+          if (ret >= iov->iov_len)
+            {
+              ret -= iov->iov_len;
+              iov->iov_len = 0;
+              iov++;
+              count--;
+            }
+          else
+            {
+              iov->iov_base = (FAR char *)iov->iov_base + ret;
+              iov->iov_len -= ret;
+              ret = 0;
+            }
+        }
+    }
+
+  return OK;
+}
+
+/****************************************************************************
  * Name: socket_9p_request
  ****************************************************************************/
 
@@ -148,71 +221,92 @@ static int socket_9p_request(FAR struct v9fs_transport_s *transport,
 {
   FAR struct socket_9p_priv_s *priv =
                               (FAR struct socket_9p_priv_s *)transport;
-  struct msghdr msg;
-  FAR char *ptr;
+  FAR char *header = payload->riov[0].iov_base;
+  size_t size = payload->riov[0].iov_len;
+  FAR struct tcb_s *tcb;
+  uint32_t flags;
+  size_t index;
   size_t len;
   int ret;
 
-  memset(&msg, 0, sizeof(struct msghdr));
-  msg.msg_iov = payload->wiov;
-  msg.msg_iovlen = payload->wcount;
+  /* The request and its reply go over the socket whole, or the stream is
+   * out of step for every later request of every process.  So no signal
+   * and no cancellation ends a wait of the transfer (a cancellation acts
+   * when the system call returns), as with virtio-9p.
+   */
 
-  nxmutex_lock(&priv->lock);
-  ret = psock_sendmsg(&priv->psock, &msg, 0);
+  NXSEM_SET_UNINTERRUPTIBLE(tcb, flags);
+  ret = nxmutex_lock(&priv->lock);
+  if (ret < 0)
+    {
+      goto errout;
+    }
+
+  ret = socket_9p_xfer(&priv->psock, payload->wiov, payload->wcount, true);
   if (ret < 0)
     {
       goto out;
     }
 
-  ptr = payload->riov[0].iov_base;
-  ret = psock_recvfrom(&priv->psock, ptr, V9FS_HEADER_OFFSET,
-                       MSG_WAITALL, NULL, NULL);
+  /* The header gives the size of the reply.  riov[0] is set up for the
+   * header, then for the rest of its buffer; its iov_base is put back at
+   * the end for v9fs_transport_done(), which reads the header there.
+   */
+
+  payload->riov[0].iov_len = V9FS_HEADER_OFFSET;
+  ret = socket_9p_xfer(&priv->psock, payload->riov, 1, false);
   if (ret < 0)
     {
       goto out;
     }
 
-  len = v9fs_parse_size(ptr);
-  len -= ret;
+  len = v9fs_parse_size(header);
+  len = len > V9FS_HEADER_OFFSET ? len - V9FS_HEADER_OFFSET : 0;
 
-  if (len > 0)
+  /* The rest of the reply goes after the header, into the buffers of the
+   * payload
+   */
+
+  payload->riov[0].iov_base = header + V9FS_HEADER_OFFSET;
+  payload->riov[0].iov_len  = size - V9FS_HEADER_OFFSET;
+  for (index = 0; index < payload->rcount; index++)
     {
-      /* There is still data left to process */
-
-      int index;
-
-      /* Skip the header */
-
-      payload->riov[0].iov_base += V9FS_HEADER_OFFSET;
-      payload->riov[0].iov_len -= V9FS_HEADER_OFFSET;
-
-      for (index = 0; index < payload->rcount; index++)
-        {
-          payload->riov[index].iov_len =
-            MIN(len, payload->riov[index].iov_len);
-          len -= payload->riov[index].iov_len;
-        }
-
-      msg.msg_iov = payload->riov;
-      msg.msg_iovlen = payload->rcount;
-
-      ret = psock_recvmsg(&priv->psock, &msg, MSG_WAITALL);
-      if (ret < 0)
-        {
-          goto out;
-        }
-
-      /* Restore the header */
-
-      payload->riov[0].iov_base -= V9FS_HEADER_OFFSET;
-      payload->riov[0].iov_len += V9FS_HEADER_OFFSET;
+      payload->riov[index].iov_len = MIN(len, payload->riov[index].iov_len);
+      len -= payload->riov[index].iov_len;
     }
 
-  ret = 0;
+  ret = socket_9p_xfer(&priv->psock, payload->riov, payload->rcount, false);
+
+  /* A reply longer than the buffers: read the rest and drop it, so that
+   * the next reply starts at a message boundary
+   */
+
+  if (ret >= 0 && len > 0)
+    {
+      struct iovec iov;
+      char drop[64];
+
+      while (ret >= 0 && len > 0)
+        {
+          iov.iov_base = drop;
+          iov.iov_len  = MIN(len, sizeof(drop));
+          len -= iov.iov_len;
+          ret = socket_9p_xfer(&priv->psock, &iov, 1, false);
+        }
+
+      if (ret >= 0)
+        {
+          ret = -EIO;
+        }
+    }
 
 out:
+  payload->riov[0].iov_base = header;
   nxmutex_unlock(&priv->lock);
-  v9fs_transport_done(payload, ret);
+
+errout:
+  NXSEM_RESTORE_UNINTERRUPTIBLE(tcb, flags);
+  v9fs_transport_done(payload, ret < 0 ? ret : 0);
   return 0;
 }
 
