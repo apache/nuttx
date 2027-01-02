@@ -2094,6 +2094,15 @@ static inline int fat_getlfname(FAR struct fat_mountpt_s *fs,
 
       offset = (rawseq - 1) * LDIR_MAXLFNCHARS;
 
+      /* If the "last" entry does not fit into the destination buffer, the
+       * name is cut off at NAME_MAX.
+       */
+
+      if ((seqno & LDIR0_LAST) != 0)
+        {
+          entry->d_name[NAME_MAX] = '\0';
+        }
+
       /* Will any of this file name fit into the destination buffer? */
 
       if (offset < NAME_MAX)
