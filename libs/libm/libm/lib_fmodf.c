@@ -36,9 +36,35 @@
 
 float fmodf(float x, float div)
 {
-  float n0;
+  float ax = fabsf(x);
+  float ay = fabsf(div);
+  float t;
+  int e;
 
-  modff(x / div, &n0);
+  if (isnan(x) || isnan(div) || isinf(x) || div == 0.0F)
+    {
+      return (x * div) / (x * div);
+    }
 
-  return x - n0 * div;
+  if (ax < ay)
+    {
+      return x;
+    }
+
+  /* Long division like in remquof(): every subtraction is exact, while
+   * x / div is rounded and may even exceed the next integer.
+   */
+
+  e = ilogbf(ax) - ilogbf(ay);
+  for (t = scalbnf(ay, e); e >= 0; e--)
+    {
+      if (ax >= t)
+        {
+          ax -= t;
+        }
+
+      t *= 0.5F;
+    }
+
+  return copysignf(ax, x);
 }

@@ -40,10 +40,36 @@
 #ifdef CONFIG_HAVE_LONG_DOUBLE
 long double fmodl(long double x, long double div)
 {
-  long double n0;
+  long double ax = fabsl(x);
+  long double ay = fabsl(div);
+  long double t;
+  int e;
 
-  modfl(x / div, &n0);
+  if (isnan(x) || isnan(div) || isinf(x) || div == 0.0L)
+    {
+      return (x * div) / (x * div);
+    }
 
-  return x - n0 * div;
+  if (ax < ay)
+    {
+      return x;
+    }
+
+  /* Long division like in remquol(): every subtraction is exact, while
+   * x / div is rounded and may even exceed the next integer.
+   */
+
+  e = ilogbl(ax) - ilogbl(ay);
+  for (t = scalbnl(ay, e); e >= 0; e--)
+    {
+      if (ax >= t)
+        {
+          ax -= t;
+        }
+
+      t *= 0.5L;
+    }
+
+  return copysignl(ax, x);
 }
 #endif
