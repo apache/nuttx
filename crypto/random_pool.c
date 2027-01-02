@@ -44,8 +44,12 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
-#define ROTL_32(x,n) (((x) << (n)) | ((x) >> (32 - (n))))
-#define ROTR_32(x,n) (((x) >> (n)) | ((x) << (32 - (n))))
+/* The operands must be cast to uint32_t: shifting a signed value left
+ * until bits are lost is undefined behavior.
+ */
+
+#define ROTL_32(x,n) (((uint32_t)(x) << (n)) | ((uint32_t)(x) >> (32 - (n))))
+#define ROTR_32(x,n) (((uint32_t)(x) >> (n)) | ((uint32_t)(x) << (32 - (n))))
 
 /****************************************************************************
  * Private Function Prototypes
@@ -259,8 +263,8 @@ static void initentropy(FAR blake2s_state *S)
 static void rng_reseed(void)
 {
   blake2s_param P =
-    {
-    };
+  {
+  };
 
   /* Reset output node counter. */
 
