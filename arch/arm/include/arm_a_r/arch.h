@@ -64,6 +64,25 @@ static inline_function int up_cpu_index(void)
 }
 #endif /* CONFIG_ARCH_HAVE_MULTICPU */
 
+/****************************************************************************
+ * Public Function Prototypes
+ ****************************************************************************/
+
+/****************************************************************************
+ * Name: up_phys_to_cpu / up_cpu_to_phys
+ *
+ * Description:
+ *   Convert between the hardware CPU number and the logical CPU number.
+ *   The reset path calls up_phys_to_cpu() before sp is valid, so it should
+ *   not use the stack.
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_ARCH_CPUID_MAPPING
+int up_phys_to_cpu(int phys);
+int up_cpu_to_phys(int cpu);
+#endif
+
 #endif /* __ASSEMBLY__ */
 
 #endif /* __ARCH_ARM_INCLUDE_ARMV_A_R_ARCH_H */

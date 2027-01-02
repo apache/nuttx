@@ -36,51 +36,29 @@
  ****************************************************************************/
 
 /****************************************************************************
- * Name: up_this_cpu
+ * Name: up_phys_to_cpu
  *
  * Description:
- *   Return the logical core number. Default implementation is 1:1 mapping,
- *   i.e. physical=logical.
+ *   Convert a hart id to the logical CPU number.  The default subtracts
+ *   ARCH_RV_HARTID_BASE; a chip may override it.
  *
  ****************************************************************************/
 
-int up_this_cpu(void)
+int weak_function up_phys_to_cpu(int hart)
 {
-  return riscv_hartid_to_cpuid(up_cpu_index());
-}
-
-/****************************************************************************
- * Name: riscv_hartid_to_cpuid
- *
- * Description:
- *   Convert physical core number to logical core number. Default
- *   implementation is 1:1 mapping, i.e. physical=logical.
- *
- ****************************************************************************/
-
-int weak_function riscv_hartid_to_cpuid(int hart)
-{
-#ifdef CONFIG_SMP
   return hart - CONFIG_ARCH_RV_HARTID_BASE;
-#else
-  return 0;
-#endif
 }
 
 /****************************************************************************
- * Name: riscv_cpuid_to_hartid
+ * Name: up_cpu_to_phys
  *
  * Description:
- *   Convert logical core number to physical core number. Default
- *   implementation is 1:1 mapping, i.e. physical=logical.
+ *   Convert a logical CPU number to the hart id.  The default adds
+ *   ARCH_RV_HARTID_BASE; a chip may override it.
  *
  ****************************************************************************/
 
-int weak_function riscv_cpuid_to_hartid(int cpu)
+int weak_function up_cpu_to_phys(int cpu)
 {
-#ifdef CONFIG_SMP
   return cpu + CONFIG_ARCH_RV_HARTID_BASE;
-#else
-  return up_cpu_index();
-#endif
 }

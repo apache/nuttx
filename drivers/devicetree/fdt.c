@@ -406,7 +406,7 @@ bool fdt_device_on_this_cpu(FAR const void *fdt, int node)
       return true;
     }
 
-  return fdt32_to_cpu(*prop) == up_this_cpu();
+  return fdt32_to_cpu(*prop) == up_cpu_index();
 }
 
 FAR const char *fdt_get_node_label(FAR const void *fdt, int node)

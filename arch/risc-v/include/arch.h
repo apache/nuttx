@@ -205,6 +205,23 @@ extern "C"
 {
 #endif
 
+#ifndef __ASSEMBLY__
+
+/****************************************************************************
+ * Name: up_phys_to_cpu / up_cpu_to_phys
+ *
+ * Description:
+ *   Convert between the hart id and the logical CPU number.
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_ARCH_CPUID_MAPPING
+int up_phys_to_cpu(int hart);
+int up_cpu_to_phys(int cpu);
+#endif
+
+#endif /* __ASSEMBLY__ */
+
 #ifdef __cplusplus
 }
 #endif

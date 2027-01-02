@@ -65,7 +65,7 @@ CMN_CSRCS += riscv_cpuindex.c
 endif
 endif
 
-ifeq ($(CONFIG_ARCH_RV_CPUID_MAP),y)
+ifeq ($(CONFIG_ARCH_CPUID_MAPPING),y)
 CMN_CSRCS += riscv_cpuidmap.c
 endif
 

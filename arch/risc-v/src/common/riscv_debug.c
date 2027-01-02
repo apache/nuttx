@@ -215,7 +215,7 @@ static int riscv_debug_probe_icount(int slot);
 static struct riscv_debug_s *riscv_debug_state(void)
 {
 #ifdef CONFIG_SMP
-  int cpu = riscv_hartid_to_cpuid(up_cpu_index());
+  int cpu = up_phys_to_cpu(up_cpu_index());
 #else
   int cpu = 0;
 #endif

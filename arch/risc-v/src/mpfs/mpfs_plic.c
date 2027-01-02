@@ -259,12 +259,12 @@ void mpfs_plic_disable_irq(int extirq)
        * currently enabled for the target, the completion is ignored.
        */
 
-      claim_address = mpfs_plic_get_claimbase(riscv_cpuid_to_hartid(i));
+      claim_address = mpfs_plic_get_claimbase(up_cpu_to_phys(i));
       putreg32(extirq, claim_address);
 
       /* Clear enable bit for the irq for every hart */
 
-      iebase = mpfs_plic_get_iebase(riscv_cpuid_to_hartid(i));
+      iebase = mpfs_plic_get_iebase(up_cpu_to_phys(i));
       modifyreg32(iebase + (4 * (extirq / 32)), 1 << (extirq % 32), 0);
     }
 
@@ -333,7 +333,7 @@ void mpfs_plic_clear_and_enable_irq(int extirq)
     {
       /* Set enable bit for the irq */
 
-      iebase = mpfs_plic_get_iebase(riscv_cpuid_to_hartid(i));
+      iebase = mpfs_plic_get_iebase(up_cpu_to_phys(i));
       modifyreg32(iebase + (4 * (extirq / 32)), 0, 1 << (extirq % 32));
     }
 

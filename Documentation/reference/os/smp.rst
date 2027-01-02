@@ -42,11 +42,11 @@ Two distinct counts follow from that, and mixing them up is a common source
 of bugs:
 
 ``CONFIG_NCPUS``
-  The number of physical cores the image supports.  Used for anything that
-  exists once per core in hardware or during bring-up: per-CPU data
-  (``DEFINE_PER_CPU``), idle and interrupt stacks, secondary CPU startup,
-  per-core heap partitioning and cross-CPU call queues.  Under BMP this is
-  greater than one even though each core schedules alone.
+  The number of logical CPUs the image supports.  Used for anything that
+  exists once per logical CPU: per-CPU data (``DEFINE_PER_CPU``), idle and
+  interrupt stacks, secondary CPU startup, per-core heap partitioning,
+  IOB pools and cross-CPU call queues.  Under BMP this is greater than one
+  even though each core schedules alone.
 
 ``CPU_SETSIZE`` (``sys/types.h``)
   The number of *schedulable* cores, that is how many cores this OS instance
@@ -65,12 +65,18 @@ of bugs:
 
 .. c:function:: int up_cpu_index(void)
 
-  Return an index in the range of 0 through (CONFIG_NCPUS-1)
-  that corresponds to the currently executing CPU.
+  Return the hardware number of the currently executing CPU.
+  Use it only for hardware access; use this_cpu() to index
+  per-CPU kernel data.
 
-  :return: An integer index in the range of 0 through
-    (CONFIG_NCPUS-1) that corresponds to the
-    currently executing CPU.
+  :return: The hardware number of the currently executing CPU.
+
+.. c:function:: int up_phys_to_cpu(int phys)
+                int up_cpu_to_phys(int cpu)
+
+  Convert between the hardware number returned by up_cpu_index() and
+  the logical number returned by this_cpu(). The two are equal without
+  CONFIG_ARCH_CPUID_MAPPING; with it the architecture supplies them.
 
 .. c:function:: int up_cpu_start(int cpu)
 

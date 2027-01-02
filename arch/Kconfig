@@ -137,7 +137,6 @@ config ARCH_RISCV
 	select ARCH_HAVE_THREAD_LOCAL
 	select ARCH_HAVE_POWEROFF
 	select ARCH_HAVE_LAZYFPU if ARCH_HAVE_FPU
-	select ARCH_HAVE_CPUID_MAPPING if ARCH_HAVE_MULTICPU
 	---help---
 		RISC-V 32 and 64-bit RV32 / RV64 architectures.
 
@@ -564,11 +563,6 @@ config ARCH_HAVE_MULTICPU
 	bool
 	default n
 
-config ARCH_HAVE_CPUID_MAPPING
-	bool
-	default n
-	depends on ARCH_HAVE_MULTICPU
-
 config ARCH_HAVE_VFORK
 	bool
 	default n
@@ -859,6 +853,22 @@ config ARCH_SCHED_GETCPU_USER_ACCESS
 	depends on BUILD_FLAT
 	---help---
 		Enable userspace sched_getcpu access.
+
+config ARCH_CPUID_MAPPING
+	bool "Map hardware CPU number to logical CPU number"
+	default n
+	depends on ARCH_HAVE_MULTICPU
+	depends on !UP
+	---help---
+		Enable this when the hardware CPU numbers used by this OS
+		instance are not 0..NCPUS-1, e.g. non-contiguous cores.
+		Per-CPU data, the idle stacks and the scheduler all index by a
+		dense logical number, so they would collide.
+
+		When enabled, the architecture supplies up_phys_to_cpu() and
+		up_cpu_to_phys(), which convert between the hardware CPU number
+		returned by up_cpu_index() and the logical CPU number returned by
+		this_cpu().
 
 config ARCH_PERF_EVENTS
 	bool "Configure hardware performance counting"

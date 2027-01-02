@@ -271,6 +271,14 @@ __el1_boot:
   mrc   CP15_MPIDR(r0)      /* Get cpuindex */
   mov   r0, r0, lsr #MPIDR_CPUID_SHIFT
   and   r0, r0, #0x7
+#ifdef CONFIG_ARCH_CPUID_MAPPING
+  /* lr held the return address into here and is dead from this point on,
+   * so the bl is safe.  sp is not necessarily valid yet, which is why
+   * up_phys_to_cpu() is assembly and uses no stack.
+   */
+
+  bl    up_phys_to_cpu
+#endif
   cmp   r0, #1
   beq   __cpu1_boot
 

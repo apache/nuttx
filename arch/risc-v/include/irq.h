@@ -824,21 +824,6 @@ noinstrument_function static inline int up_cpu_index(void)
 #endif /* CONFIG_ARCH_HAVE_MULTICPU */
 
 /****************************************************************************
- * Name: up_this_cpu
- *
- * Description:
- *   Return the logical core number. Default implementation is 1:1 mapping,
- *   i.e. physical=logical.
- *
- ****************************************************************************/
-
-#ifdef CONFIG_ARCH_RV_CPUID_MAP
-int up_this_cpu(void);
-#else
-#define up_this_cpu() up_cpu_index()
-#endif /* CONFIG_ARCH_RV_CPUID_MAP */
-
-/****************************************************************************
  * Inline Functions
  ****************************************************************************/
 

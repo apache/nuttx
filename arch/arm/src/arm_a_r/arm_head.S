@@ -265,6 +265,9 @@ __start:
 	mrc		CP15_MPIDR(r0)
 	mov		r0, r0, lsr #MPIDR_CPUID_SHIFT
 	and		r0, r0, #0x7
+#ifdef CONFIG_ARCH_CPUID_MAPPING
+	bl		up_phys_to_cpu
+#endif
 	cmp		r0, #0
 	beq		__cpu0_start
 

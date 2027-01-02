@@ -52,16 +52,22 @@
 #endif /* CONFIG_ARCH_HAVE_MULTICPU */
 
 /****************************************************************************
- * Name: up_this_cpu
+ * Name: up_phys_to_cpu / up_cpu_to_phys
  *
  * Description:
- *   Return the logical core number. Default implementation is 1:1 mapping,
- *   i.e. physical=logical.
+ *   Convert between the physical core number returned by up_cpu_index()
+ *   and the logical CPU number returned by this_cpu().  With
+ *   CONFIG_ARCH_CPUID_MAPPING, the architecture defines or prototypes
+ *   them, so they may be inline or not.
  *
  ****************************************************************************/
 
-#ifndef CONFIG_ARCH_HAVE_CPUID_MAPPING
-#  define up_this_cpu() up_cpu_index()
+#ifdef CONFIG_UP
+#  define up_phys_to_cpu(phys)  (0)
+#  define up_cpu_to_phys(cpu)   up_cpu_index()
+#elif !defined(CONFIG_ARCH_CPUID_MAPPING)
+#  define up_phys_to_cpu(phys)  (phys)
+#  define up_cpu_to_phys(cpu)   (cpu)
 #endif
 
 /* These are macros to access the current CPU and the current task on a CPU.
@@ -69,7 +75,7 @@
  */
 
 #ifndef CONFIG_UP
-#  define this_cpu()                   up_this_cpu()
+#  define this_cpu()                   up_phys_to_cpu(up_cpu_index())
 #else
 #  define this_cpu()                   (0)
 #endif
