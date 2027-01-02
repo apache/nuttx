@@ -82,8 +82,7 @@ static int     touch_ioctl(FAR struct file *filep, int cmd,
 static int     touch_poll(FAR struct file *filep, FAR struct pollfd_s *fds,
                           bool setup);
 
-static void    touch_event_notify(FAR struct touch_upperhalf_s *upper,
-                                  FAR struct touch_openpriv_s  *openpriv,
+static void    touch_event_notify(FAR struct touch_openpriv_s  *openpriv,
                                   FAR struct touch_sample_s *sample);
 
 /****************************************************************************
@@ -377,35 +376,11 @@ errout:
  * Name: touch_event_notify
  ****************************************************************************/
 
-static void touch_event_notify(FAR struct touch_upperhalf_s *upper,
-                               FAR struct touch_openpriv_s  *openpriv,
+static void touch_event_notify(FAR struct touch_openpriv_s  *openpriv,
                                FAR struct touch_sample_s *sample)
 {
-  FAR struct touch_lowerhalf_s *lower = upper->lower;
-  FAR struct touch_point_s *point = sample->point;
   irqstate_t flags;
   int n;
-
-  for (n = 0; lower->flags && n < sample->npoints; n++)
-    {
-      if (lower->flags & TOUCH_FLAG_SWAPXY)
-        {
-          int16_t p = point[n].x;
-
-          point[n].x = point[n].y;
-          point[n].y = p;
-        }
-
-      if (lower->flags & TOUCH_FLAG_MIRRORX)
-        {
-          point[n].x = upper->lower->xres - point[n].x;
-        }
-
-      if (lower->flags & TOUCH_FLAG_MIRRORY)
-        {
-          point[n].y = upper->lower->yres - point[n].y;
-        }
-    }
 
   flags = spin_lock_irqsave_nopreempt(&openpriv->lock);
   circbuf_overwrite(&openpriv->circbuf, sample,
@@ -432,21 +407,45 @@ static void touch_event_notify(FAR struct touch_upperhalf_s *upper,
 void touch_event(FAR void *priv, FAR struct touch_sample_s *sample)
 {
   FAR struct touch_upperhalf_s *upper = priv;
+  FAR struct touch_lowerhalf_s *lower = upper->lower;
+  FAR struct touch_point_s *point = sample->point;
   FAR struct touch_openpriv_s  *openpriv;
   irqstate_t flags;
+  int n;
+
+  for (n = 0; lower->flags && n < sample->npoints; n++)
+    {
+      if (lower->flags & TOUCH_FLAG_SWAPXY)
+        {
+          int16_t p = point[n].x;
+
+          point[n].x = point[n].y;
+          point[n].y = p;
+        }
+
+      if (lower->flags & TOUCH_FLAG_MIRRORX)
+        {
+          point[n].x = lower->xres - point[n].x;
+        }
+
+      if (lower->flags & TOUCH_FLAG_MIRRORY)
+        {
+          point[n].y = lower->yres - point[n].y;
+        }
+    }
 
   flags = spin_lock_irqsave_nopreempt(&upper->lock);
 
   if (upper->grab)
     {
-      touch_event_notify(upper, upper->grab, sample);
+      touch_event_notify(upper->grab, sample);
     }
   else
     {
       list_for_every_entry(&upper->head, openpriv,
                            struct touch_openpriv_s, node)
         {
-          touch_event_notify(upper, openpriv, sample);
+          touch_event_notify(openpriv, sample);
         }
     }
 
