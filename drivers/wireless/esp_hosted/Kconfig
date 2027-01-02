@@ -130,6 +130,25 @@ config WL_ESP_HOSTED_OTA
 		device is closed.  The co-processor needs a memory layout with two
 		images.  Reading the device returns the version that is running.
 
+config WL_ESP_HOSTED_SDIO_PRESTARTED
+	bool
+	depends on WL_ESP_HOSTED_SDIO
+	---help---
+		The board released reset and waited before routing SDIO.
+		Skip the redundant reset on the first probe only.
+
+config WL_ESP_HOSTED_C6_AUTO
+	bool "Experimental C6 SDIO firmware detection"
+	default n
+	depends on EXPERIMENTAL && WL_ESP_HOSTED_SDIO
+	depends on !WL_ESP_HOSTED_BT && !WL_ESP_HOSTED_OTA
+	---help---
+		Only for an ESP32-C6. Accept a tagged 3.x boot or confirm
+		the untagged C6 profile with a firmware version query
+		before using 1.4.1 RPCs.
+		Other versions are rejected. This option does not update
+		firmware.
+
 config WL_ESP_HOSTED_RPC_BUFSIZE
 	int "Largest command response"
 	default 4096

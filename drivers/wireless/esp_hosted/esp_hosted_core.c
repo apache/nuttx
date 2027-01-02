@@ -63,6 +63,64 @@ FAR struct esph_dev_s *g_esph_dev;
  * Private Functions
  ****************************************************************************/
 
+#ifdef CONFIG_WL_ESP_HOSTED_C6_AUTO
+/****************************************************************************
+ * Name: esph_c6_profile
+ *
+ * A missing version alone does not identify legacy firmware.
+ ****************************************************************************/
+
+static enum esph_profile_e esph_c6_profile(FAR const uint8_t *p,
+                                           size_t n, uint32_t version)
+{
+  bool chip = false;
+  bool tagged = false;
+  size_t i;
+
+  if (n < 2 || p[0] != ESPH_EVENT_BOOT || p[1] != n - 2)
+    {
+      return ESPH_REJECTED;
+    }
+
+  if (n == 14 && p[2] == 0x12 && p[3] == 1 && p[4] == 13 &&
+      p[5] == 0x11 && p[6] == 1 && p[7] == 13 && p[8] == 0x13 &&
+      p[9] == 1 && p[11] == 0x14 && p[12] == 1)
+    {
+      return ESPH_PROBING;
+    }
+
+  for (i = 2; i < n; i += 2 + p[i + 1])
+    {
+      if (n - i < 2 || p[i + 1] > n - i - 2)
+        {
+          return ESPH_REJECTED;
+        }
+
+      if (p[i] == 0x12)
+        {
+          if (chip || p[i + 1] != 1 || p[i + 2] != 13)
+            {
+              return ESPH_REJECTED;
+            }
+
+          chip = true;
+        }
+      else if (p[i] == 0x17)
+        {
+          if (tagged || p[i + 1] != 4 || version >> 24 ||
+              ESPH_VERSION_MAJOR(version) != 3)
+            {
+              return ESPH_REJECTED;
+            }
+
+          tagged = true;
+        }
+    }
+
+  return chip && tagged ? ESPH_NATIVE : ESPH_REJECTED;
+}
+#endif
+
 /****************************************************************************
  * Name: esph_boot_event
  *
@@ -76,7 +134,40 @@ static void esph_boot_event(FAR struct esph_dev_s *dev,
 {
   struct esph_boot_s boot;
 
-  if (esph_boot_parse(payload, len, &boot) < 0)
+  int rc = esph_boot_parse(payload, len, &boot);
+#ifdef CONFIG_WL_ESP_HOSTED_C6_AUTO
+  enum esph_profile_e profile = rc < 0 ? ESPH_REJECTED :
+    esph_c6_profile(payload, len, boot.version);
+
+  /* A live interface cannot change its transport dialect. */
+
+  nxmutex_lock(&dev->rpc_ctx_lock);
+  if ((dev->profile != ESPH_UNSET &&
+       (dev->profile != ESPH_NATIVE || profile != ESPH_NATIVE)) ||
+      (dev->netdev != NULL && dev->profile == ESPH_UNSET &&
+       profile != ESPH_PROBING))
+    {
+      profile = ESPH_REJECTED;
+    }
+
+  dev->profile = profile;
+  nxmutex_unlock(&dev->rpc_ctx_lock);
+  if (profile == ESPH_REJECTED)
+    {
+      wlerr("ERROR: co-processor boot event not supported\n");
+      esph_rpc_cancel(dev);
+      esph_netdev_stop(dev);
+      nxsem_post(&dev->boot_sem);
+      return;
+    }
+
+  if (profile == ESPH_PROBING)
+    {
+      boot.sdio_stream = true;
+    }
+#endif
+
+  if (rc < 0)
     {
       dev->stats.rxbad++;
       return;
@@ -134,6 +225,15 @@ static void esph_serial_rx(FAR struct esph_dev_s *dev,
     }
   else
     {
+#ifdef CONFIG_WL_ESP_HOSTED_C6_AUTO
+      if (dev->profile == ESPH_PROBING &&
+          (event || dev->rpcrx.len != ESPH_TLV_HDR_SIZE + msglen))
+        {
+          esph_reasm_reset(&dev->rpcrx);
+          return;
+        }
+#endif
+
       esph_rpc_rx(dev, msg, msglen);
     }
 
@@ -267,6 +367,13 @@ bool esph_core_txpending(FAR struct esph_dev_s *dev)
     }
 #endif
 
+#ifdef CONFIG_WL_ESP_HOSTED_C6_AUTO
+  if (dev->profile == ESPH_REJECTED || dev->profile == ESPH_UNSET)
+    {
+      return false;
+    }
+#endif
+
   return dev->rpctxlen > 0 || esph_netdev_txpending(dev);
 }
 
@@ -288,7 +395,30 @@ int esph_core_txnext(FAR struct esph_dev_s *dev)
   /* The commands go first, and Ethernet last: it may have a lot to send */
 
   nxmutex_lock(&dev->rpctx_lock);
+#ifdef CONFIG_WL_ESP_HOSTED_C6_AUTO
+  if (dev->profile == ESPH_REJECTED || dev->profile == ESPH_UNSET)
+    {
+      nxmutex_unlock(&dev->rpctx_lock);
+      return 0;
+    }
+
+  if (dev->caps_pending && dev->rpctxlen > 0)
+    {
+      static const uint8_t caps[] =
+      {
+        0x22, 15, 0x44, 1, 0, 0x45, 1, 13, 0x46, 1, 0,
+        0x47, 1, 0, 0x48, 1, 0
+      };
+
+      dev->caps_pending = false;
+      hdr.if_type = ESPH_IF_PRIV;
+      hdr.len = sizeof(caps);
+      memcpy(payload, caps, sizeof(caps));
+    }
+  else if (dev->rpctxlen > 0)
+#else
   if (dev->rpctxlen > 0)
+#endif
     {
       hdr.if_type = ESPH_IF_SERIAL;
       hdr.len     = dev->rpctxlen;
@@ -316,6 +446,19 @@ int esph_core_txnext(FAR struct esph_dev_s *dev)
         }
     }
 
+#ifdef CONFIG_WL_ESP_HOSTED_C6_AUTO
+  if (dev->profile == ESPH_PROBING || dev->profile == ESPH_LEGACY)
+    {
+      int len;
+
+      hdr.seq = dev->seq++;
+      len = esph_hdr_build(dev->txbuf, &hdr);
+      dev->txbuf[6] = 0;
+      dev->txbuf[7] = 0;
+      return len;
+    }
+#endif
+
   hdr.seq = ++dev->seq;
   return esph_hdr_build(dev->txbuf, &hdr);
 }
@@ -332,6 +475,39 @@ void esph_core_rx(FAR struct esph_dev_s *dev,
                   FAR const struct esph_hdr_s *hdr,
                   FAR const uint8_t *payload)
 {
+#ifdef CONFIG_WL_ESP_HOSTED_C6_AUTO
+  if (hdr->if_type != ESPH_IF_PRIV &&
+      (dev->profile == ESPH_UNSET || dev->profile == ESPH_REJECTED))
+    {
+      return;
+    }
+
+  /* Only a boot event can select or invalidate the firmware profile. */
+
+  if (hdr->if_type == ESPH_IF_PRIV && hdr->pkt_type == ESPH_PKT_EVENT &&
+      (hdr->len == 0 || payload[0] != ESPH_EVENT_BOOT))
+    {
+      dev->stats.rxbad++;
+      return;
+    }
+
+  if (hdr->if_type == ESPH_IF_PRIV && hdr->pkt_type == ESPH_PKT_EVENT &&
+      (hdr->flags || hdr->if_num || (hdr->checksum &&
+       esph_c6_profile(payload, hdr->len, 0) == ESPH_PROBING)))
+    {
+      esph_boot_event(dev, payload, 0);
+      return;
+    }
+
+  if (dev->profile == ESPH_PROBING &&
+      hdr->if_type != ESPH_IF_PRIV &&
+      (hdr->if_type != ESPH_IF_SERIAL || hdr->checksum ||
+       hdr->if_num || hdr->flags))
+    {
+      return;
+    }
+#endif
+
   switch (hdr->if_type)
     {
       case ESPH_IF_SERIAL:
@@ -393,6 +569,13 @@ int esph_core_restart(FAR struct esph_dev_s *dev)
       wlerr("ERROR: no boot event from the co-processor: %d\n", ret);
       return -ENODEV;
     }
+
+#ifdef CONFIG_WL_ESP_HOSTED_C6_AUTO
+  if (dev->profile == ESPH_REJECTED)
+    {
+      return -EPROTONOSUPPORT;
+    }
+#endif
 
   wlinfo("co-processor firmware %u.%u.%u\n",
          (unsigned int)ESPH_VERSION_MAJOR(dev->boot.version),

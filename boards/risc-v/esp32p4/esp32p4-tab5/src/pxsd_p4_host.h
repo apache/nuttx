@@ -116,6 +116,17 @@ struct pxsd_p4_desc_s
   uint32_t pad[12];
 };
 
+#ifdef CONFIG_ESP32P4_TAB5_HOSTED
+/* Shared host admission is serialized by the platform mutex. */
+
+enum pxsd_owner_e
+{
+  PXSD_OWNER_NONE,
+  PXSD_OWNER_SD,
+  PXSD_OWNER_C6
+};
+
+#endif
 struct pxsd_p4_host_s
 {
   struct pxsd_p4_platform_s ops;
@@ -142,6 +153,11 @@ struct pxsd_p4_host_s
   unsigned state;
   unsigned last_cmd;
   unsigned failed_state;
+#ifdef CONFIG_ESP32P4_TAB5_HOSTED
+  enum pxsd_owner_e owner;
+  bool shared_live;
+  uint32_t shared_profile[7];
+#endif
 };
 
 /* Initializes real SDHOST controller and SD card in 1bit / 400kHz mode.
@@ -166,6 +182,12 @@ int pxsd_p4_read_dma(void *host, uint32_t lba, unsigned sectors,
                      void *dma_buf);
 
 int pxsd_p4_dma_invalidate(void *host, void *ptr, size_t bytes);
+#ifdef CONFIG_ESP32P4_TAB5_HOSTED
+int pxsd_p4_claim(struct pxsd_p4_host_s *h, enum pxsd_owner_e owner);
+int pxsd_p4_retire(struct pxsd_p4_host_s *h, enum pxsd_owner_e owner);
+int pxsd_p4_share_enable(struct pxsd_p4_host_s *h);
+int pxsd_p4_share_width(struct pxsd_p4_host_s *h, unsigned width);
+#endif
 int pxsd_p4_lock(void *host);
 void pxsd_p4_unlock(void *host);
 void *pxsd_p4_dma_alloc(void *host, size_t align, size_t bytes);
@@ -185,4 +207,14 @@ unsigned pxsd_csd_speed_khz(uint32_t csd_hi);
 int tab5_sdio_register(struct pxsd_p4_host_s *host,
                        struct pxsd_transport_s *bus);
 
+#ifdef CONFIG_ESP32P4_TAB5_HOSTED
+int pxsd_p4_c6_rate(struct pxsd_p4_host_s *h, bool fast);
+int pxsd_p4_slot1_prepare_locked(struct pxsd_p4_host_s *h);
+int pxsd_p4_slot1_width(struct pxsd_p4_host_s *h, unsigned width);
+int pxsd_p4_slot1_command(struct pxsd_p4_host_s *h, unsigned op,
+                                 uint32_t arg, unsigned bits, bool crc,
+                                 bool write, void *buf, size_t n,
+                                 uint32_t *response, unsigned timeout_ms);
+
+#endif
 #endif /* __BOARDS_RISCV_ESP32P4_ESP32P4_TAB5_SRC_PXSD_P4_HOST_H */

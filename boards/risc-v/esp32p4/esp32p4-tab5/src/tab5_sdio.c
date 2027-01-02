@@ -646,7 +646,16 @@ static int sdio_send(struct sdio_dev_s *dev, uint32_t cmd, uint32_t arg)
       if (rc == 0)
         {
           rc = sdio_xfer(op, arg);
+#ifdef CONFIG_ESP32P4_TAB5_HOSTED
+          int retired = pxsd_p4_retire(g_host, PXSD_OWNER_SD);
+
+          if (rc == 0)
+            {
+              rc = retired;
+            }
+#else
           pxsd_p4_unlock(g_host);
+#endif
         }
     }
   else

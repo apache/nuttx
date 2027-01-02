@@ -527,18 +527,21 @@ static int esph_sdio_reset(FAR struct sdio_dev_s *sdio)
  *
  ****************************************************************************/
 
-static int esph_sdio_probe(FAR struct esph_dev_s *dev)
+static int esph_sdio_probe(FAR struct esph_dev_s *dev, bool cold)
 {
   FAR struct sdio_dev_s *sdio = dev->sdio;
   int ret;
 
-  SDIO_WIDEBUS(sdio, false);
-  SDIO_CLOCK(sdio, CLOCK_IDMODE);
-
-  ret = esph_sdio_reset(sdio);
-  if (ret < 0)
+  if (!cold)
     {
-      return ret;
+      SDIO_WIDEBUS(sdio, false);
+      SDIO_CLOCK(sdio, CLOCK_IDMODE);
+
+      ret = esph_sdio_reset(sdio);
+      if (ret < 0)
+        {
+          return ret;
+        }
     }
 
   ret = sdio_probe(sdio);
@@ -602,23 +605,49 @@ static int esph_sdio_probe(FAR struct esph_dev_s *dev)
  *
  ****************************************************************************/
 
-static int esph_sdio_open(FAR struct esph_dev_s *dev)
+static int esph_sdio_open(FAR struct esph_dev_s *dev, bool cold)
 {
   FAR const struct esp_hosted_lower_s *lower = dev->lower;
   clock_t start;
   int ret;
 
   lower->interrupt(lower, NULL, NULL);
-  lower->reset(lower, true);
-  nxsched_usleep(RESET_PULSE_MS * 1000);
-  lower->reset(lower, false);
-  nxsched_usleep(RESET_SETTLE_MS * 1000);
+  if (!cold)
+    {
+#ifdef CONFIG_WL_ESP_HOSTED_C6_AUTO
+      esph_c6_reset(dev);
+#endif
+      lower->reset(lower, true);
+      nxsched_usleep(RESET_PULSE_MS * 1000);
+      lower->reset(lower, false);
+      nxsched_usleep(RESET_SETTLE_MS * 1000);
+#ifdef CONFIG_WL_ESP_HOSTED_SDIO_PRESTARTED
+      /* The board reset restored the initial bus state. Let sdio_probe()
+       * query the OCR first, as it does at power-up. Keep the normal
+       * reset sequence for a retry after a partial probe.
+       */
+
+      cold = true;
+#endif
+    }
 
   start = clock_systime_ticks();
-  while ((ret = esph_sdio_probe(dev)) < 0)
+  while ((ret = esph_sdio_probe(dev, cold)) < 0)
     {
+      /* A partial probe may have selected the card. Use normal recovery
+       * on retry, even when the first probe followed a hardware reset.
+       */
+
+      cold = false;
       if (clock_systime_ticks() - start > MSEC2TICK(PROBE_TIMEOUT_MS))
         {
+#ifdef CONFIG_WL_ESP_HOSTED_C6_AUTO
+          if (dev->netdev != NULL && dev->profile == ESPH_UNSET)
+            {
+              return ret;
+            }
+#endif
+
           wlerr("ERROR: no SDIO card: %d\n", ret);
           return ret;
         }
@@ -645,6 +674,15 @@ static int esph_sdio_thread(int argc, FAR char *argv[])
 {
   FAR struct esph_dev_s *dev =
     (FAR struct esph_dev_s *)((uintptr_t)strtoul(argv[1], NULL, 16));
+#ifdef CONFIG_WL_ESP_HOSTED_SDIO_PRESTARTED
+  bool cold = true;
+#else
+  bool cold = false;
+#endif
+#ifdef CONFIG_WL_ESP_HOSTED_C6_AUTO
+  clock_t opened = 0;
+  bool reported = false;
+#endif
 
   for (; ; )
     {
@@ -653,7 +691,25 @@ static int esph_sdio_thread(int argc, FAR char *argv[])
       if (dev->restart)
         {
           dev->restart = false;
-          dev->running = esph_sdio_open(dev) >= 0;
+#ifdef CONFIG_WL_ESP_HOSTED_C6_AUTO
+          if (dev->profile == ESPH_REJECTED)
+            {
+              dev->running = false;
+              continue;
+            }
+
+          if (dev->netdev != NULL && !reported)
+            {
+              wlerr("ERROR: restarting companion, retrying until ready\n");
+              reported = true;
+            }
+#endif
+
+          dev->running = esph_sdio_open(dev, cold) >= 0;
+          cold = false;
+#ifdef CONFIG_WL_ESP_HOSTED_C6_AUTO
+          opened = clock_systime_ticks();
+#endif
 
           /* The interface stays without link until it comes back */
 
@@ -668,6 +724,23 @@ static int esph_sdio_thread(int argc, FAR char *argv[])
           continue;
         }
 
+#ifdef CONFIG_WL_ESP_HOSTED_C6_AUTO
+      if (dev->profile == ESPH_LEGACY || dev->profile == ESPH_NATIVE)
+        {
+          reported = false;
+        }
+
+      /* SDIO may respond even when the legacy boot event is lost. */
+
+      if (dev->netdev != NULL && dev->profile == ESPH_UNSET &&
+          clock_systime_ticks() - opened > MSEC2TICK(PROBE_TIMEOUT_MS))
+        {
+          dev->running = false;
+          dev->restart = true;
+          continue;
+        }
+#endif
+
       if (esph_sdio_service(dev) < 0)
         {
           /* A lost frame is a matter of the upper layers.  But if nothing
@@ -679,7 +752,9 @@ static int esph_sdio_thread(int argc, FAR char *argv[])
                             CMD52_IOABORT | CCCR_ABORT);
           if (++dev->errors >= MAX_ERRORS)
             {
+#ifndef CONFIG_WL_ESP_HOSTED_C6_AUTO
               wlerr("ERROR: the co-processor does not answer\n");
+#endif
               dev->stats.reopens++;
               dev->running = false;
               dev->restart = true;
