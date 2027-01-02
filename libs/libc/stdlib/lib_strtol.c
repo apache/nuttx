@@ -86,7 +86,7 @@ long strtol(FAR const char *nptr, FAR char **endptr, int base)
         {
           retval = (sign == '-') ? LONG_MIN : LONG_MAX;
         }
-      else if (sign == '-' && retval > 0)
+      else if (sign == '-' && retval >= 0)
         {
           set_errno(ERANGE);
           retval = LONG_MIN;
