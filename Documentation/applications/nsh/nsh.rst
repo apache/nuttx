@@ -251,7 +251,9 @@ Built-In Variables
 ======  ====================================================
 ``$?`` 	The exit status of the last simple command. |br|
         On backgrounded commands, this variable holds only |br|
-        the result of spawning the background command.
+        the result of spawning the background command. |br|
+        If a signal ended a program, this is 128 and the |br|
+        number of the signal, for example 130 after Ctrl-C.
 ``$!`` 	The PID of the last command started in the |br|
         background.
 ``$0`` 	In a script, the path of the script.

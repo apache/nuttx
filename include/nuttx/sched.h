@@ -430,7 +430,7 @@ struct child_status_s
 #ifdef CONFIG_SCHED_PROCESS_GROUPS
   pid_t   ch_pgid;                  /* Child process group ID at exit          */
 #endif
-  int     ch_status;                /* Child exit status                       */
+  int     ch_status;                /* Child wait() status                     */
 #ifdef CONFIG_SCHED_USER_IDENTITY
   uid_t   ch_uid;                   /* Child real user ID at exit              */
 #endif
@@ -533,6 +533,7 @@ struct task_group_s
   pid_t tg_pid;                     /* The ID of the task within the group      */
   pid_t tg_ppid;                    /* This is the ID of the parent thread      */
   uint16_t tg_flags;                /* See GROUP_FLAG_* definitions             */
+  uint16_t tg_endstatus;            /* wait() status, if GROUP_FLAG_EXITING     */
   atomic_t tg_refs;                 /* Group lifetime reference count           */
 #ifdef CONFIG_SCHED_CAPABILITIES
   uint8_t tg_caps;                  /* See PR_CAP_* definitions                 */
@@ -571,7 +572,6 @@ struct task_group_s
 
 #ifdef HAVE_GROUP_MEMBERS
   sq_queue_t tg_members;            /* List of members for task             */
-  uint8_t tg_endstatus;             /* Status of the thread that ends it    */
 #  if CONFIG_SCHED_CRITMONITOR_MAXTIME_THREAD >= 0
   clock_t tg_run_time;              /* Run time of the members that left    */
 #  endif
@@ -602,7 +602,7 @@ struct task_group_s
 #endif
   /* Group exit status ******************************************************/
 
-  int tg_exitcode;                        /* Exit code (status) for group   */
+  int tg_exitcode;                        /* wait() status for group        */
 #endif /* CONFIG_SCHED_HAVE_PARENT */
 
 #if defined(CONFIG_SCHED_WAITPID) && !defined(CONFIG_SCHED_HAVE_PARENT)

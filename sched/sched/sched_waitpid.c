@@ -179,9 +179,13 @@ pid_t nxsched_waitpid_usage(pid_t pid, FAR int *stat_loc, int options,
         {
           *stat_loc = WAIT_CONTINUED;
         }
+      else if (info.si_code == CLD_KILLED)
+        {
+          *stat_loc = WAIT_SIGNALED(info.si_status);
+        }
       else
         {
-          *stat_loc = info.si_status << 8;
+          *stat_loc = WAIT_EXITED(info.si_status);
         }
     }
 

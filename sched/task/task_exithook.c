@@ -348,12 +348,9 @@ static inline void nxtask_sigchild(pid_t ppid, FAR struct tcb_s *ctcb,
       nxtask_exitusage(pgrp, ctcb);
       nxtask_groupexit(pgrp, chgrp->tg_pid);
 
-      /* Create the siginfo structure.  We don't actually know the cause.
-       * That is a bug. Let's just say that the child task just exited
-       * for now.
-       */
-
-      /* Zero the whole siginfo first: sigaction-queued signals carry a
+      /* Create the siginfo structure.
+       *
+       * Zero the whole siginfo first: sigaction-queued signals carry a
        * si_user field that only the sigaction queue path assigns, so a
        * stack-garbage si_user here would be memcpy'd into the pending
        * entry and handed back to a wait() consumer.
@@ -361,7 +358,7 @@ static inline void nxtask_sigchild(pid_t ppid, FAR struct tcb_s *ctcb,
 
       memset(&info, 0, sizeof(siginfo_t));
       info.si_signo           = SIGCHLD;
-      info.si_code            = CLD_EXITED;
+      info.si_code            = WAIT_SICODE(pgrp->tg_exitcode);
       info.si_errno           = OK;
       info.si_value.sival_ptr = NULL;
       info.si_pid             = chgrp->tg_pid;
@@ -370,7 +367,7 @@ static inline void nxtask_sigchild(pid_t ppid, FAR struct tcb_s *ctcb,
 #else
       info.si_uid             = 0;
 #endif
-      info.si_status          = pgrp->tg_exitcode;
+      info.si_status          = WAIT_SISTATUS(pgrp->tg_exitcode);
 
       /* Send the signal to one thread in the group */
 
@@ -417,12 +414,9 @@ static inline void nxtask_sigchild(FAR struct tcb_s *ptcb,
 
 #endif /* CONFIG_SCHED_CHILD_STATUS */
 
-      /* Create the siginfo structure.  We don't actually know the cause.
-       * That is a bug. Let's just say that the child task just exited
-       * for now.
-       */
-
-      /* Zero the whole siginfo first: sigaction-queued signals carry a
+      /* Create the siginfo structure.
+       *
+       * Zero the whole siginfo first: sigaction-queued signals carry a
        * si_user field that only the sigaction queue path assigns, so a
        * stack-garbage si_user here would be memcpy'd into the pending
        * entry and handed back to a wait() consumer.
@@ -430,7 +424,7 @@ static inline void nxtask_sigchild(FAR struct tcb_s *ptcb,
 
       memset(&info, 0, sizeof(siginfo_t));
       info.si_signo           = SIGCHLD;
-      info.si_code            = CLD_EXITED;
+      info.si_code            = WAIT_SICODE(status);
       info.si_errno           = OK;
       info.si_value.sival_ptr = NULL;
       info.si_pid             = ctcb->group->tg_pid;
@@ -439,7 +433,7 @@ static inline void nxtask_sigchild(FAR struct tcb_s *ptcb,
 #else
       info.si_uid             = 0;
 #endif
-      info.si_status          = status;
+      info.si_status          = WAIT_SISTATUS(status);
 
       /* Send the signal.  We need to use this internal interface so that we
        * can provide the correct si_code value with the signal.
@@ -542,7 +536,7 @@ static inline void nxtask_exitwakeup(FAR struct tcb_s *tcb, int status)
 
           if (group->tg_statloc != NULL)
             {
-              *group->tg_statloc = status << 8;
+              *group->tg_statloc = status;
             }
         }
 
@@ -647,16 +641,19 @@ void nxtask_exithook(FAR struct tcb_s *tcb, int status, tstate_t exit_state)
 
   flags = enter_critical_section();
 
-#ifdef HAVE_GROUP_MEMBERS
-  /* If a thread ends the whole task group, its status is the exit status,
-   * also for the threads that it cancels.
+  /* From here on, status is the wait() status.  If a thread ends the whole
+   * task group, its status is the one of the group, also for the threads
+   * that it cancels.
    */
 
   if ((tcb->group->tg_flags & GROUP_FLAG_EXITING) != 0)
     {
       status = tcb->group->tg_endstatus;
     }
-#endif
+  else
+    {
+      status = WAIT_EXITED(status);
+    }
 
   /* Under certain conditions, nxtask_exithook() can be called multiple
    * times.  A bit in the TCB was set the first time this function was

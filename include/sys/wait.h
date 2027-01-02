@@ -40,28 +40,32 @@
  * Encoded is as follows as 2 bytes of _info(MS) then two bytes of code (LS).
  * Code:
  *   0 - Child has exited, info is the exit code.
+ *   1-0x7e - The signal with this number ended the child, info is 0.
  *   0x7f - Child has stopped, info is the signal that stopped it.
  *   0xffff (all of the 2 bytes) - Child has continued.
- *   Other values - Not implemented
  */
 
 #define WEXITSTATUS(s)  (((s) >> 8) & 0xff) /* Return exit status */
 #define WIFEXITED(s)    (((s) & 0xff) == 0) /* True: Child exited normally */
 
 #define WIFCONTINUED(s) ((s) == 0xffff)     /* True: Child has been continued */
-#define WIFSIGNALED(s)  (0)                 /* True: Child exited due to uncaught signal */
+
+/* True: Child exited due to uncaught signal */
+
+#define WIFSIGNALED(s)  (((s) & 0x7f) != 0 && ((s) & 0x7f) != 0x7f)
 
 /* True: Child is currently stopped */
 
 #define WIFSTOPPED(s)   (((s) & 0xff) == 0x7f)
 
 #define WSTOPSIG(s)     (((s) >> 8) & 0xff) /* Return signal number that caused process to stop */
-#define WTERMSIG(s)     (((s) >> 8) & 0x7f) /* Return signal number that caused process to terminate */
-#define WCOREDUMP(s)    (((s) >> 8) & 0x80) /* True: Child has produced a core dump */
+#define WTERMSIG(s)     ((s) & 0x7f)        /* Return signal number that caused process to terminate */
+#define WCOREDUMP(s)    ((s) & 0x80)        /* True: Child has produced a core dump */
 
 /* Make a status value in the encoding above (not POSIX, as on other
- * systems): the status of a child that exited with r (s is 0), and the
- * status of a child that the signal s stopped.
+ * systems): the status of a child that exited with r (s is 0) or that the
+ * signal s ended (r is 0), and the status of a child that the signal s
+ * stopped.
  */
 
 #define W_EXITCODE(r, s) (((r) << 8) | (s))

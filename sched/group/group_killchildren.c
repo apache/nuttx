@@ -233,8 +233,8 @@ again:
  *
  * Input Parameters:
  *   tcb    - TCB of the task to be retained.
- *   status - The exit status of the group.  The first thread that ends the
- *            group gives it (see nxtask_exithook()).
+ *   status - The wait() status of the group.  The first thread that ends
+ *            the group gives it (see nxtask_exithook()).
  *
  * Returned Value:
  *   None
