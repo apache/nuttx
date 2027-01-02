@@ -343,6 +343,7 @@ void sim_uartuninit(void);
 /* sim_hostuart.c ***********************************************************/
 
 void host_uart_start(void);
+void host_uart_restore(void);
 int  host_uart_open(const char *pathname);
 int  host_uart_openpty(const char *name);
 void host_uart_close(int fd);

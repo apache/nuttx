@@ -64,6 +64,9 @@ struct host_uart_speed_s
  ****************************************************************************/
 
 static struct termios g_cooked;
+static bool g_istty;
+static int g_stdin_flags = -1;
+static int g_stdout_flags = -1;
 
 /* The baud rates of the host */
 
@@ -165,14 +168,38 @@ static void setrawmode(int fd)
 }
 
 /****************************************************************************
+ * Name: restoreblocking
+ ****************************************************************************/
+
+static void restoreblocking(int fd, int saved)
+{
+  int flags;
+
+  /* Only undo O_NONBLOCK if we set it.  Keep other flag changes. */
+
+  if (saved >= 0 && (saved & O_NONBLOCK) == 0)
+    {
+      flags = fcntl(fd, F_GETFL);
+      if (flags >= 0 && (flags & O_NONBLOCK) != 0)
+        {
+          fcntl(fd, F_SETFL, flags & ~O_NONBLOCK);
+        }
+    }
+}
+
+/****************************************************************************
  * Name: restoremode
  ****************************************************************************/
 
 static void restoremode(void)
 {
-  /* Restore the original terminal mode */
+  if (g_istty)
+    {
+      tcsetattr(STDIN_FILENO, TCSANOW, &g_cooked);
+    }
 
-  host_uninterruptible(tcsetattr, 0, TCSANOW, &g_cooked);
+  restoreblocking(STDIN_FILENO, g_stdin_flags);
+  restoreblocking(STDOUT_FILENO, g_stdout_flags);
 }
 
 /****************************************************************************
@@ -181,13 +208,12 @@ static void restoremode(void)
 
 static void restoremode_on_sigterm(int signo)
 {
-  /* SA_RESETHAND has restored the default action.  Re-raise the signal so
-   * the parent still observes termination by SIGTERM.
-   */
+  /* Keep the handler's signal mask, including SIGTTOU, during cleanup. */
 
-  tcsetattr(STDIN_FILENO, TCSANOW, &g_cooked);
-  /* Use the host pthread APIs.  raise() can resolve to NuttX libc
-   * and deliver a NuttX signal instead of terminating the simulator.
+  restoremode();
+
+  /* SA_RESETHAND restored the default action.  Re-raise SIGTERM using
+   * the host pthread APIs since raise() can resolve to NuttX libc.
    */
 
   pthread_kill(pthread_self(), signo);
@@ -198,6 +224,15 @@ static void restoremode_on_sigterm(int signo)
  ****************************************************************************/
 
 /****************************************************************************
+ * Name: host_uart_restore
+ ****************************************************************************/
+
+void host_uart_restore(void)
+{
+  host_uninterruptible(restoremode);
+}
+
+/****************************************************************************
  * Name: host_uart_start
  ****************************************************************************/
 
@@ -206,25 +241,33 @@ void host_uart_start(void)
   struct sigaction act;
   int nonblock = 1;
 
-  if (host_uninterruptible(tcgetattr, STDIN_FILENO, &g_cooked) == 0)
+  /* stdin and stdout can share an open file description.  Save both
+   * sets of flags before making either descriptor nonblocking.
+   */
+
+  g_stdin_flags  = host_uninterruptible(fcntl, STDIN_FILENO, F_GETFL);
+  g_stdout_flags = host_uninterruptible(fcntl, STDOUT_FILENO, F_GETFL);
+  g_istty = host_uninterruptible(tcgetattr, STDIN_FILENO, &g_cooked) == 0;
+
+  /* Keep inherited signal handling if it is already set.  Block
+   * SIGTTOU during restoration in case the simulator is in the
+   * background.
+   */
+
+  if (sigaction(SIGTERM, NULL, &act) == 0 && act.sa_handler == SIG_DFL)
     {
-      /* Keep inherited signal handling if it is already set.  Block
-       * SIGTTOU during restoration in case the simulator is in the
-       * background.
-       */
+      memset(&act, 0, sizeof(act));
+      act.sa_handler = restoremode_on_sigterm;
+      act.sa_flags = SA_RESETHAND;
+      sigemptyset(&act.sa_mask);
+      sigaddset(&act.sa_mask, SIGTTOU);
+      sigaddset(&act.sa_mask, SIGTERM);
+      sigaction(SIGTERM, &act, NULL);
+    }
 
-      if (sigaction(SIGTERM, NULL, &act) == 0 && act.sa_handler == SIG_DFL)
-        {
-          memset(&act, 0, sizeof(act));
-          act.sa_handler = restoremode_on_sigterm;
-          act.sa_flags = SA_RESETHAND;
-          sigemptyset(&act.sa_mask);
-          sigaddset(&act.sa_mask, SIGTTOU);
-          sigaddset(&act.sa_mask, SIGTERM);
-          sigaction(SIGTERM, &act, NULL);
-        }
-
-      host_uninterruptible(atexit, restoremode);
+  host_uninterruptible(atexit, host_uart_restore);
+  if (g_istty)
+    {
       host_uninterruptible(setrawmode, STDIN_FILENO);
     }
 
