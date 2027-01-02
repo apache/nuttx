@@ -266,11 +266,10 @@ static void nxsig_discard_pending(FAR struct task_group_s *group, int signo)
  * POSIX Compatibility:
  * - If CONFIG_SIG_DEFAULT is not defined, then there are no default actions
  *   so the special value SIG_DFL is treated like SIG_IGN.
- * - All sa_flags in struct sigaction of act input are ignored (all
- *   treated like SA_SIGINFO). The one exception is if
- *   CONFIG_SCHED_CHILD_STATUS is defined; then SA_NOCLDWAIT is supported but
- *   only for SIGCHLD.  SIGCHLD set to SIG_IGN has the same effect if
- *   CONFIG_SIG_DEFAULT is defined.
+ * - SA_SIGINFO in sa_flags selects whether the 3-argument sa_sigaction
+ *   or 1-argument sa_handler prototype is invoked.  SA_NODEFER and
+ *   (when CONFIG_SCHED_CHILD_STATUS is defined, for SIGCHLD) SA_NOCLDWAIT
+ *   are also supported.
  *
  ****************************************************************************/
 
@@ -282,6 +281,7 @@ int nxsig_action(int signo, FAR const struct sigaction *act,
   FAR sigactq_t *sigact;
   _sa_handler_t handler;
   irqstate_t flags;
+  int sa_flags;
 
   /* Since sigactions can only be installed from the running thread of
    * execution, no special precautions should be necessary.
@@ -330,7 +330,7 @@ int nxsig_action(int signo, FAR const struct sigaction *act,
           /* Return SIG_DFL if the default signal is attached */
 
           oact->sa_handler = SIG_DFL;
-          oact->sa_flags   = SA_SIGINFO;
+          oact->sa_flags   = 0;
           sigemptyset(&oact->sa_mask);
         }
       else
@@ -382,7 +382,8 @@ int nxsig_action(int signo, FAR const struct sigaction *act,
       return OK;
     }
 
-  handler = act->sa_handler;
+  handler  = act->sa_handler;
+  sa_flags = act->sa_flags;
 
 #ifdef CONFIG_FDPIC
   /* Resolve the handler here, the innermost common code, so it happens
@@ -407,6 +408,7 @@ int nxsig_action(int signo, FAR const struct sigaction *act,
       /* nxsig_default() may returned SIG_IGN */
 
       handler = nxsig_default(rtcb, signo, true);
+      sa_flags &= ~SA_SIGINFO;
     }
   else
     {
@@ -463,7 +465,7 @@ int nxsig_action(int signo, FAR const struct sigaction *act,
 
               sigact->act.sa_handler = handler;
               sigact->act.sa_mask    = mask;
-              sigact->act.sa_flags   = act->sa_flags;
+              sigact->act.sa_flags   = sa_flags;
               sigact->act.sa_user    = act->sa_user;
               spin_unlock_irqrestore(&group->tg_lock, flags);
               break;
@@ -492,7 +494,7 @@ int nxsig_action(int signo, FAR const struct sigaction *act,
           newact->signo          = (uint8_t)signo;
           newact->act.sa_handler = handler;
           newact->act.sa_mask    = mask;
-          newact->act.sa_flags   = act->sa_flags;
+          newact->act.sa_flags   = sa_flags;
           newact->act.sa_user    = act->sa_user;
         }
 

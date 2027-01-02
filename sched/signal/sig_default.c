@@ -453,7 +453,6 @@ static void nxsig_setup_default_action(FAR struct task_group_s *group,
 
       memset(&sa, 0, sizeof(sa));
       sa.sa_handler = info->action;
-      sa.sa_flags   = SA_SIGINFO;
       nxsig_action(info->signo, &sa, NULL, true);
 
       /* Indicate that the default signal handler has been attached */
