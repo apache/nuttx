@@ -37,6 +37,10 @@ ifeq ($(CONFIG_FS_BLOCK_DRIVER),y)
 CSRCS += ftl.c
 endif
 
+ifeq ($(CONFIG_MTD_BBM),y)
+CSRCS += mtd_bbm.c
+endif
+
 ifeq ($(CONFIG_MTD_CONFIG_NVS),y)
 CSRCS += mtd_config_nvs.c
 else ifeq ($(CONFIG_MTD_CONFIG),y)

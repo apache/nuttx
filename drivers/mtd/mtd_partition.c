@@ -116,7 +116,7 @@ static ssize_t part_write(FAR struct mtd_dev_s *dev, off_t offset,
 #endif
 static int     part_ioctl(FAR struct mtd_dev_s *dev, int cmd,
                   unsigned long arg);
-#ifdef CONFIG_FTL_BBM
+#ifdef CONFIG_MTD_BBM
 static int     part_isbad(FAR struct mtd_dev_s *dev, off_t block);
 static int     part_markbad(FAR struct mtd_dev_s *dev, off_t block);
 #endif
@@ -508,7 +508,7 @@ static int part_ioctl(FAR struct mtd_dev_s *dev, int cmd, unsigned long arg)
  *
  ****************************************************************************/
 
-#ifdef CONFIG_FTL_BBM
+#ifdef CONFIG_MTD_BBM
 static int part_isbad(FAR struct mtd_dev_s *dev, off_t block)
 {
   FAR struct mtd_partition_s *priv = (FAR struct mtd_partition_s *)dev;
@@ -863,7 +863,7 @@ FAR struct mtd_dev_s *mtd_partition(FAR struct mtd_dev_s *mtd,
   part->child.bwrite  = part_bwrite;
   part->child.read    = mtd->read ? part_read : NULL;
   part->child.ioctl   = part_ioctl;
-#ifdef CONFIG_FTL_BBM
+#ifdef CONFIG_MTD_BBM
   part->child.isbad   = mtd->isbad ? part_isbad : NULL;
   part->child.markbad = mtd->markbad ? part_markbad : NULL;
 #endif

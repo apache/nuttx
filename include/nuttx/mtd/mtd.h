@@ -155,7 +155,7 @@
 #endif
 #define MTD_IOCTL(d,c,a)   ((d)->ioctl   ? (d)->ioctl(d,c,a)    : (-ENOSYS))
 
-#ifdef CONFIG_FTL_BBM
+#ifdef CONFIG_MTD_BBM
 #  define MTD_ISBAD(d,b)   ((d)->isbad   ? (d)->isbad(d,b)      : (OK))
 #  define MTD_MARKBAD(d,b) ((d)->markbad ? (d)->markbad(d,b)    : (OK))
 #else
@@ -294,7 +294,7 @@ struct mtd_dev_s
 
   /* Check/Mark bad block for the specified block number */
 
-#ifdef CONFIG_FTL_BBM
+#ifdef CONFIG_MTD_BBM
   CODE int (*isbad)(FAR struct mtd_dev_s *dev, off_t block);
   CODE int (*markbad)(FAR struct mtd_dev_s *dev, off_t block);
 #endif
@@ -380,6 +380,60 @@ int mtd_setpartitionname(FAR struct mtd_dev_s *mtd, FAR const char *name);
 #if defined(CONFIG_MTD_WRBUFFER) || defined(CONFIG_MTD_READAHEAD)
 FAR struct mtd_dev_s *mtd_rwb_initialize(FAR struct mtd_dev_s *mtd);
 #endif
+
+#ifdef CONFIG_MTD_BBM
+
+/****************************************************************************
+ * Name: mtd_bbm_initialize
+ *
+ * Description:
+ *   Create an MTD device instance that adds transparent bad block
+ *   management to another MTD driver.  The returned device can be used
+ *   wherever an MTD device is expected: callers keep using the standard
+ *   MTD_BREAD/MTD_BWRITE/MTD_ERASE macros and bad blocks are handled
+ *   underneath, the exposed address space containing good blocks only.
+ *
+ *   A device that cannot report bad blocks (no isbad method, as on NOR
+ *   flash) needs no translation, so 'mtd' itself is handed back and this
+ *   layer stays out of the data path entirely.
+ *
+ * Input Parameters:
+ *   mtd - The MTD device to add bad block management to
+ *
+ * Returned Value:
+ *   An MTD device on success, NULL on failure.  The result is not
+ *   necessarily a new instance, see above.
+ *
+ ****************************************************************************/
+
+FAR struct mtd_dev_s *mtd_bbm_initialize(FAR struct mtd_dev_s *mtd);
+
+/****************************************************************************
+ * Name: mtd_bbm_uninitialize
+ *
+ * Description:
+ *   Release the resources held by a device returned from
+ *   mtd_bbm_initialize().  Passing a device that this layer did not create
+ *   is harmless.
+ *
+ * Input Parameters:
+ *   mtd - The MTD device returned by mtd_bbm_initialize()
+ *
+ ****************************************************************************/
+
+void mtd_bbm_uninitialize(FAR struct mtd_dev_s *mtd);
+
+#else
+
+/* Without the bad block management layer the device is used as it is, which
+ * is the same thing the layer does for flash that reports no bad blocks.
+ * Consumers can therefore call these unconditionally.
+ */
+
+#  define mtd_bbm_initialize(m)   (m)
+#  define mtd_bbm_uninitialize(m)
+
+#endif /* CONFIG_MTD_BBM */
 
 /****************************************************************************
  * Name: ftl_initialize_by_path

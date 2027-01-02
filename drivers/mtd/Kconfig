@@ -61,6 +61,29 @@ config MTD_PARTITION
 		managing the sub-region of flash beginning at 'offset' (in blocks)
 		and of size 'nblocks' on the device specified by 'mtd'.
 
+config MTD_BBM
+	bool
+	default n
+	---help---
+		Bad block management for MTD devices that expose bad blocks via
+		the isbad/markbad methods, such as raw NAND.  Adds those methods
+		to struct mtd_dev_s and builds the mtd_bbm wrapper, which gives
+		FTL and the MTD streams a logical-to-physical block mapping with
+		bad block detection and recovery.
+
+		Selected by the drivers and file systems that need it.  Devices
+		without an isbad method (e.g. NOR flash) pass through the wrapper
+		untouched.
+
+config MTD_BBM_USLEEP
+	int "BBM usleep between block moves"
+	default 0
+	depends on MTD_BBM
+	---help---
+		Add a usleep delay between block move operations to avoid
+		watchdog timeout during large data migrations. Set to 0
+		to disable.
+
 config FTL_WRITEBUFFER
 	bool "Enable write buffering in the FTL layer"
 	default n
@@ -70,15 +93,6 @@ config FTL_READAHEAD
 	bool "Enable read-ahead buffering in the FTL layer"
 	default n
 	depends on DRVR_READAHEAD
-
-config FTL_BBM
-	bool
-	default n
-	---help---
-		Enable logical to physical erase-block mapping in the FTL layer for
-		MTD devices that expose bad blocks via the MTD isbad/markbad methods.
-
-		This is needed for devices that require software bad block management.
 
 config MTD_SECT512
 	bool "512B sector conversion"
@@ -261,7 +275,7 @@ menuconfig MTD_NAND
 	bool "MTD NAND support"
 	depends on ALLOW_BSD_COMPONENTS
 	default n
-	select FTL_BBM
+	select MTD_BBM
 	---help---
 		Enable support for NAND FLASH devices.
 
@@ -441,7 +455,7 @@ endif # RAMMTD
 config FILEMTD
 	bool "File-based MTD driver"
 	default n
-	select FTL_BBM
+	select MTD_BBM
 	---help---
 		Build support for a File-based MTD driver.
 
@@ -1565,7 +1579,7 @@ config MTD_GD5F
 	bool "SPI-based GD5F nand FLASH"
 	default n
 	select SPI
-	select FTL_BBM
+	select MTD_BBM
 
 if MTD_GD5F
 
@@ -1605,6 +1619,7 @@ config MTD_DHARA
 	bool "MTD Nandflash use dhara map"
 	depends on FS_BLOCK_DRIVER
 	default n
+	select MTD_BBM
 
 if MTD_DHARA
 
