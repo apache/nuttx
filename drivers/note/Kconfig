@@ -171,8 +171,11 @@ endif # DRIVERS_NOTERAM
 
 config DRIVERS_NOTE_STRIP_FORMAT
 	bool "Strip sched_note_printf format string"
+	depends on ARCH_ARM || ARCH_ARM64 || ARCH_RISCV || ARCH_SIM || ARCH_X86_64
 	---help---
-		Strip sched_note_printf format string.
+		Strip sched_note_printf format string.  The build of these
+		architectures runs tools/mknotetype.py, which fills the types of
+		the printf arguments after the link.
 
 config DRIVERS_NOTELOWEROUT
 	bool "Note lower output"
