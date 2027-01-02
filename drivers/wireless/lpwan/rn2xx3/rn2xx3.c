@@ -241,6 +241,34 @@ static int radio_flush(FAR struct rn2xx3_dev_s *priv)
 }
 
 /****************************************************************************
+ * Name: read_exact
+ *
+ * Description:
+ *   Read a complete field even when the UART splits it across reads.
+ *
+ ****************************************************************************/
+
+static int read_exact(FAR struct rn2xx3_dev_s *priv, FAR char *buf,
+                      size_t nbytes)
+{
+  ssize_t ret;
+
+  while (nbytes > 0)
+    {
+      ret = file_read(&priv->uart, buf, nbytes);
+      if (ret <= 0)
+        {
+          return ret < 0 ? ret : -EIO;
+        }
+
+      buf += ret;
+      nbytes -= ret;
+    }
+
+  return 0;
+}
+
+/****************************************************************************
  * Name: read_line
  *
  * Description:
@@ -1371,7 +1399,8 @@ static ssize_t rn2xx3_read(FAR struct file *filep, FAR char *buffer,
   FAR struct rn2xx3_dev_s *priv = inode->i_private;
   ssize_t ret = 0;
   ssize_t received = 0;
-  char response[30];
+  size_t offset = 0;
+  char response[10];
   char hex_byte[3] =
   {
     0, 0 /* Extra space for null terminator */
@@ -1424,39 +1453,35 @@ static ssize_t rn2xx3_read(FAR struct file *filep, FAR char *buffer,
       goto early_ret;
     }
 
-  /* Begin slowly parsing the response to check if we either received data or
-   * had an error (timeout)
-   * 9 is the size of 'radio_rx ' or 'radio_err'.
-   */
-
-  for (uint8_t i = 0; i < 10; )
+  ret = read_exact(priv, response, sizeof(response));
+  if (ret < 0)
     {
-      ret = file_read(&priv->uart, &response[i], 10 - i);
-      if (ret < 0)
-        {
-          goto early_ret;
-        }
-
-      i += ret;
+      goto early_ret;
     }
-
-  response[10] = '\0';
 
   /* Check for either error or received message */
 
-  if (strstr(response, "radio_err") != NULL)
+  if (memcmp(response, "radio_err", 9) == 0)
     {
       ret = -EAGAIN; /* Timeout */
       wlerr("Timeout during receive\n");
       goto early_ret;
     }
-  else if (strstr(response, "radio_rx ") == NULL)
+  else if (memcmp(response, "radio_rx ", 9) != 0)
     {
       /* Unknown error, we didn't expect this output */
 
       wlerr("Unknown error during receive\n");
       ret = -EIO;
       goto early_ret;
+    }
+
+  /* A single separator leaves the first hex digit in the header. */
+
+  if (response[9] != ' ')
+    {
+      hex_byte[0] = response[9];
+      offset = 1;
     }
 
   /* Here we've received some actual data, and that data is what's currently
@@ -1470,8 +1495,8 @@ parse_packet:
 
   while (received < buflen)
     {
-      ret = file_read(&priv->uart, &hex_byte, 2);
-      if (ret < 2)
+      ret = read_exact(priv, hex_byte + offset, 2 - offset);
+      if (ret < 0)
         {
           goto early_ret;
         }
@@ -1484,6 +1509,7 @@ parse_packet:
       /* Convert ASCII hex byte into real bytes to store in the buffer */
 
       buffer[received] = strtoul(hex_byte, NULL, 16);
+      offset = 0;
       received++;
     }
 
