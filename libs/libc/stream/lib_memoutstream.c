@@ -50,6 +50,11 @@ static ssize_t memoutstream_puts(FAR struct lib_outstream_s *self,
    * created so it is okay to write past the end of the buflen by one.
    */
 
+  if (self->nput < 0 || (size_t)self->nput >= stream->buflen)
+    {
+      return 0;
+    }
+
   ncopy = stream->buflen - self->nput >= len ?
           len : stream->buflen - self->nput;
   if (ncopy > 0)
@@ -102,6 +107,13 @@ void lib_memoutstream(FAR struct lib_memoutstream_s *outstream,
   outstream->common.flush = lib_noflush;
   outstream->common.nput  = 0;          /* Will be buffer index */
   outstream->buffer       = bufstart;   /* Start of buffer */
-  outstream->buflen       = buflen - 1; /* Save space for null terminator */
-  outstream->buffer[0]    = '\0';       /* Start with an empty string */
+  if (buflen > 0 && bufstart != NULL)
+    {
+      outstream->buflen    = buflen - 1; /* Save space for null terminator */
+      outstream->buffer[0] = '\0';       /* Start with an empty string */
+    }
+  else
+    {
+      outstream->buflen    = 0;
+    }
 }

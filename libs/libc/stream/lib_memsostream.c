@@ -49,7 +49,7 @@ static void memsostream_putc(FAR struct lib_sostream_s *self, int ch)
    * created so it is okay to write past the end of the buflen by one.
    */
 
-  if (stream->offset < stream->buflen)
+  if (stream->offset >= 0 && (size_t)stream->offset < stream->buflen)
     {
       stream->buffer[stream->offset] = ch;
       stream->offset++;
@@ -65,14 +65,19 @@ static void memsostream_putc(FAR struct lib_sostream_s *self, int ch)
 static ssize_t memsostream_puts(FAR struct lib_sostream_s *self,
                                 FAR const void *buf, size_t len)
 {
-  ssize_t ncopy;
+  size_t ncopy;
   FAR struct lib_memsostream_s *stream =
                                        (FAR struct lib_memsostream_s *)self;
 
   DEBUGASSERT(self);
 
-  ncopy = stream->offset + len + 1 < stream->buflen ? len :
-          stream->buflen - stream->offset - 1;
+  if (stream->offset < 0 || (size_t)stream->offset >= stream->buflen)
+    {
+      return 0;
+    }
+
+  ncopy = stream->buflen - stream->offset >= len ?
+          len : stream->buflen - stream->offset;
   if (ncopy > 0)
     {
       memcpy(stream->buffer + stream->offset, buf, ncopy);
@@ -159,6 +164,13 @@ void lib_memsostream(FAR struct lib_memsostream_s *outstream,
   outstream->common.nput  = 0;          /* Total number of characters written */
   outstream->buffer       = bufstart;   /* Start of buffer */
   outstream->offset       = 0;          /* Will be the buffer index */
-  outstream->buflen       = buflen - 1; /* Save space for null terminator */
-  outstream->buffer[0]    = '\0';       /* Start with an empty string */
+  if (buflen > 0 && bufstart != NULL)
+    {
+      outstream->buflen    = buflen - 1; /* Save space for null terminator */
+      outstream->buffer[0] = '\0';       /* Start with an empty string */
+    }
+  else
+    {
+      outstream->buflen    = 0;
+    }
 }
