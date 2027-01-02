@@ -105,7 +105,6 @@ enum v4l2_colorfx
 
 #define V4L2_CID_AUTOBRIGHTNESS       USER_CID(17)   /* Auto brightness */
 #define V4L2_CID_ROTATE               USER_CID(18)   /* Rotation */
-#define V4L2_CID_GAIN                 USER_CID(19)   /* Gain */
 
 #define V4L2_CID_LENS_SHADING_CORRECTION USER_CID(19) /* Lens shading correction */
 
@@ -273,7 +272,17 @@ enum v4l2_scene_mode
 
 #define V4L2_CID_DIGITAL_GAIN         CAMERA_CID(26)
 
-#define V4L2_CID_CAMERA_LAST          V4L2_CID_DIGITAL_GAIN
+/* Boolean.  0 = the device keeps the frame rate constant, 1 = it may
+ * vary the frame rate to get a correct exposure.
+ */
+
+#define V4L2_CID_EXPOSURE_AUTO_PRIORITY CAMERA_CID(27)
+
+/* White balance color temperature in Kelvin (manual; disable AWB first) */
+
+#define V4L2_CID_WHITE_BALANCE_TEMPERATURE CAMERA_CID(28)
+
+#define V4L2_CID_CAMERA_LAST          V4L2_CID_WHITE_BALANCE_TEMPERATURE
 
 /* Flash and privacy (indicator) light controls */
 
