@@ -595,14 +595,11 @@ int pthread_setschedparam(pthread_t, int,
                           FAR const struct sched_param *);
 int pthread_setschedprio(pthread_t, int);
 
-#ifdef CONFIG_SMP
+#ifndef CONFIG_DISABLE_PTHREAD
 /* Thread affinity */
 
 int pthread_setaffinity_np(pthread_t, size_t, FAR const cpu_set_t *);
 int pthread_getaffinity_np(pthread_t, size_t, FAR cpu_set_t *);
-#else
-#define pthread_setaffinity_np(...) (-ENOSYS)
-#define pthread_getaffinity_np(...) (-ENOSYS)
 #endif
 
 /* Concurrency level */

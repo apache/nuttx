@@ -364,7 +364,10 @@ Two more interfaces are worth naming here:
    picks the CPU, and a new thread inherits the set of its parent.  For
    a pthread, ``pthread_attr_setaffinity_np()`` sets it before creation
    and ``pthread_setaffinity_np()`` changes it afterwards.  A set with a
-   single CPU pins the thread to that CPU.  See :doc:`smp`.
+   single CPU pins the thread to that CPU.  Without ``CONFIG_SMP`` the
+   calls are still available, with CPU 0 as the only CPU (``sched_*``
+   and ``pthread_*affinity_np()`` only; ``pthread_attr_*affinity_np()``
+   needs ``CONFIG_SMP``).  See :doc:`smp`.
 
 In this section
 ===============
