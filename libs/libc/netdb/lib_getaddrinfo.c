@@ -26,6 +26,7 @@
 
 #include <nuttx/config.h>
 
+#include <errno.h>
 #include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
@@ -778,13 +779,27 @@ int getaddrinfo(FAR const char *hostname, FAR const char *servname,
   if (servname != NULL)
     {
       FAR char *endp;
+      long parsed = -1;
 
-      port = strtol(servname, &endp, 10);
-      if (port >= 0 && port <= 65535 && *endp == '\0')
+      if (servname[0] >= '0' && servname[0] <= '9')
+        {
+          int saved_errno = get_errno();
+
+          set_errno(0);
+          parsed = strtol(servname, &endp, 10);
+          if (get_errno() != 0 || *endp != '\0')
+            {
+              parsed = -1;
+            }
+
+          set_errno(saved_errno);
+        }
+
+      if (parsed >= 0 && parsed <= 65535)
         {
           /* Force network byte order */
 
-          port = HTONS(port);
+          port = HTONS((uint16_t)parsed);
         }
       else if ((flags & AI_NUMERICSERV) != 0)
         {
