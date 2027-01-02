@@ -69,6 +69,7 @@ struct openh264_decoder_s *openh264_decoder_open(void)
 
 int openh264_decoder_close(struct openh264_decoder_s *decoder)
 {
+  openh264_decoder_streamoff(decoder);
   free(decoder);
   return 0;
 }
@@ -81,7 +82,7 @@ int openh264_decoder_streamon(struct openh264_decoder_s *decoder)
 
   if (decoder->dec != NULL)
     {
-      return -EBUSY;
+      return 0;
     }
 
   memset(&param, 0, sizeof(SDecodingParam));
@@ -120,7 +121,6 @@ int openh264_decoder_streamoff(struct openh264_decoder_s *decoder)
   (*decoder->dec)->Uninitialize(decoder->dec);
   WelsDestroyDecoder(decoder->dec);
   decoder->dec = NULL;
-
   decoder->remaining_frames = 0;
   return 0;
 }
@@ -145,12 +145,29 @@ int openh264_decoder_enqueue(struct openh264_decoder_s *decoder,
        * the pending buffer.
        */
 
+      /* DecodeFrame2() holds each picture back until the next access
+       * unit starts.  V4L2_PIX_FMT_H264 carries one whole access unit per
+       * buffer, so ask for the picture at once.
+       */
+
       decoder->bufinfo.uiInBsTimeStamp = pts;
-      state = (*decoder->dec)->DecodeFrame2(decoder->dec,
-                                            data,
-                                            size,
-                                            decoder->pdst,
-                                            &decoder->bufinfo);
+      if (data != NULL)
+        {
+          state = (*decoder->dec)->DecodeFrameNoDelay(decoder->dec,
+                                                      data,
+                                                      size,
+                                                      decoder->pdst,
+                                                      &decoder->bufinfo);
+        }
+      else
+        {
+          state = (*decoder->dec)->DecodeFrame2(decoder->dec,
+                                                data,
+                                                size,
+                                                decoder->pdst,
+                                                &decoder->bufinfo);
+        }
+
       if (state != dsErrorFree)
         {
           syslog(LOG_ERR, "hostdec - decode failed 0x%04x\n", state);

@@ -24,6 +24,7 @@
  * Included Files
  ****************************************************************************/
 
+#include <sys/param.h>
 #include <errno.h>
 #include <inttypes.h>
 #include <stdio.h>
@@ -166,6 +167,18 @@ static const struct v4l2_frmsizeenum g_frmsizes[] =
       .width = 640,
       .height = 480,
     }
+  }
+};
+
+static const struct v4l2_fmtdesc g_fmts[] =
+{
+  {
+    .pixelformat = V4L2_PIX_FMT_YUV420,
+    .description = "YUV420",
+  },
+  {
+    .pixelformat = V4L2_PIX_FMT_JPEG,
+    .description = "JPEG",
   }
 };
 
@@ -575,6 +588,8 @@ int sim_camera_initialize(void)
       priv->sensor.ops = &g_sim_camera_ops;
       priv->sensor.frmsizes_num = 1;
       priv->sensor.frmsizes = g_frmsizes;
+      priv->sensor.fmtdescs_num = nitems(g_fmts);
+      priv->sensor.fmtdescs = g_fmts;
       sensor = &priv->sensor;
       priv->index = i;
       snprintf(priv->devpath, sizeof(priv->devpath), "%s%d",

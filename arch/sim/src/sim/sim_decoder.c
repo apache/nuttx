@@ -90,6 +90,8 @@ static int sim_decoder_output_try_fmt(void *priv,
                                       struct v4l2_format *fmt);
 static int sim_decoder_subscribe_event(void *priv,
                                        struct v4l2_event_subscription *sub);
+static int sim_decoder_decoder_cmd(void *priv,
+                                   struct v4l2_decoder_cmd *cmd);
 static uint32_t sim_decoder_capture_g_bufsize(void *priv);
 static uint32_t sim_decoder_output_g_bufsize(void *priv);
 static int sim_decoder_process(sim_decoder_t *sim_decoder,
@@ -121,6 +123,7 @@ static const struct codec_ops_s g_sim_decoder_ops =
   .capture_try_fmt   = sim_decoder_capture_try_fmt,
   .output_try_fmt    = sim_decoder_output_try_fmt,
   .subscribe_event   = sim_decoder_subscribe_event,
+  .decoder_cmd       = sim_decoder_decoder_cmd,
   .capture_g_bufsize = sim_decoder_capture_g_bufsize,
   .output_g_bufsize  = sim_decoder_output_g_bufsize,
 };
@@ -173,6 +176,17 @@ static int sim_decoder_close(void *priv)
 static int sim_decoder_capture_streamon(void *priv)
 {
   sim_decoder_t *sim_decoder = priv;
+  int ret;
+
+  /* STREAMOFF(CAPTURE) destroyed the decoder; a CAPTURE restart, as for
+   * a resolution change, needs it back.
+   */
+
+  ret = openh264_decoder_streamon(sim_decoder->decoder);
+  if (ret < 0)
+    {
+      return ret;
+    }
 
   sim_decoder->capture_on = true;
   work_queue(HPWORK, &sim_decoder->work,
@@ -371,6 +385,43 @@ static int sim_decoder_subscribe_event(void *priv,
     }
 }
 
+static int sim_decoder_decoder_cmd(void *priv,
+                                   struct v4l2_decoder_cmd *cmd)
+{
+  sim_decoder_t *sim_decoder = priv;
+
+  /* As on Linux, neither command may interrupt a drain in progress */
+
+  if (sim_decoder->flushing &&
+      (cmd->cmd == V4L2_DEC_CMD_STOP || cmd->cmd == V4L2_DEC_CMD_START))
+    {
+      return -EBUSY;
+    }
+
+  switch (cmd->cmd)
+    {
+      case V4L2_DEC_CMD_STOP:
+
+        /* Without CAPTURE streaming there is nothing to drain */
+
+        if (sim_decoder->capture_on)
+          {
+            sim_decoder->flushing = true;
+            work_queue(HPWORK, &sim_decoder->work,
+                       sim_decoder_work, sim_decoder, 0);
+          }
+
+        return 0;
+
+      case V4L2_DEC_CMD_START:
+        sim_decoder->flushing = false;
+        return 0;
+
+      default:
+        return -EINVAL;
+    }
+}
+
 static uint32_t sim_decoder_capture_g_bufsize(void *priv)
 {
   sim_decoder_t *sim_decoder = priv;
@@ -406,25 +457,56 @@ static int sim_decoder_process(sim_decoder_t *sim_decoder,
   int64_t dst_pts = 0;
   int ret;
 
+  /* QBUF hands back whatever flags the caller left in the buffer */
+
+  dst_buf->flags &= ~(V4L2_BUF_FLAG_ERROR | V4L2_BUF_FLAG_LAST);
   if (src_buf != NULL)
     {
+      src_buf->flags &= ~V4L2_BUF_FLAG_ERROR;
       src_data = (uint8_t *)src_buf->m.vaddr;
       src_size = src_buf->bytesused;
       src_pts  = src_buf->timestamp.tv_sec * 1000000 +
                  src_buf->timestamp.tv_usec;
     }
 
-  ret = openh264_decoder_enqueue(sim_decoder->decoder,
+  ret = src_buf != NULL && src_size == 0 ? 0 :
+        openh264_decoder_enqueue(sim_decoder->decoder,
                                  src_data, src_pts, src_size);
-  if (ret >= 0 && src_buf != NULL)
+  if (src_buf != NULL)
     {
+      /* A broken access unit must not stay queued and block the rest */
+
+      if (ret < 0)
+        {
+          src_buf->flags |= V4L2_BUF_FLAG_ERROR;
+        }
+
+      /* A LAST-flagged input, typically empty, asks for a drain too */
+
+      if (src_buf->flags & V4L2_BUF_FLAG_LAST)
+        {
+          sim_decoder->flushing = true;
+        }
+
       codec_output_put_buf(sim_decoder->cookie, src_buf);
     }
 
   if (ret < 1)
     {
-      dst_buf->bytesused = 0;
-      codec_capture_put_buf(sim_decoder->cookie, dst_buf);
+      /* The drain found no picture left: end it with an empty LAST */
+
+      if (src_buf == NULL)
+        {
+          sim_decoder->flushing = false;
+          dst_buf->bytesused = 0;
+          dst_buf->flags |= V4L2_BUF_FLAG_LAST;
+
+          memset(&event, 0, sizeof(event));
+          event.type = V4L2_EVENT_EOS;
+          codec_queue_event(sim_decoder->cookie, &event);
+          codec_capture_put_buf(sim_decoder->cookie, dst_buf);
+        }
+
       return ret;
     }
 
@@ -473,7 +555,11 @@ static void sim_decoder_work(void *decoder)
   ret = sim_decoder_process(decoder, dst_buf, src_buf);
   irq_restore_nopreempt(flags);
 
-  if (ret > 0)
+  /* Queued inputs collapse into one work run, so keep going while there
+   * may be more of them, or more frames to flush.
+   */
+
+  if (ret > 0 || src_buf != NULL)
     {
       work_queue(HPWORK, &sim_decoder->work,
                  sim_decoder_work, sim_decoder, 0);

@@ -37,7 +37,7 @@ void *sim_jpegdec_open(void);
 void  sim_jpegdec_close(void *dec);
 int   sim_jpegdec_decode(void *dec,
                          const void *src, uint32_t src_size,
-                         void *dst, uint32_t *dst_size,
+                         void *dst, uint32_t dst_len, uint32_t *dst_size,
                          uint32_t *width, uint32_t *height,
                          uint32_t out_fmt);
 

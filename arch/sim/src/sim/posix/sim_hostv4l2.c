@@ -265,6 +265,35 @@ static int host_video_resolve_device_path(const char *host_video_dev_path,
   return ret;
 }
 
+/* UVC cameras list their JPEG frames as MJPG, never as JPEG */
+
+static uint32_t host_video_host_fmt(struct host_video_dev_s *vdev,
+                                    uint32_t fmt)
+{
+  struct v4l2_fmtdesc desc;
+  bool mjpeg = false;
+
+  if (fmt != V4L2_PIX_FMT_JPEG)
+    {
+      return fmt;
+    }
+
+  memset(&desc, 0, sizeof(desc));
+  desc.type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
+  while (host_video_ioctl(vdev->fd, VIDIOC_ENUM_FMT, &desc) == 0)
+    {
+      if (desc.pixelformat == V4L2_PIX_FMT_JPEG)
+        {
+          return fmt;
+        }
+
+      mjpeg |= desc.pixelformat == V4L2_PIX_FMT_MJPEG;
+      desc.index++;
+    }
+
+  return mjpeg ? V4L2_PIX_FMT_MJPEG : fmt;
+}
+
 /****************************************************************************
  * Public Functions
  ****************************************************************************/
@@ -501,6 +530,7 @@ int host_video_set_fmt(struct host_video_dev_s *vdev,
   struct v4l2_format v4l2_fmt;
   struct v4l2_streamparm streamparm;
 
+  fmt = host_video_host_fmt(vdev, fmt);
   memset(&v4l2_fmt, 0, sizeof(v4l2_fmt));
   v4l2_fmt.type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
   v4l2_fmt.fmt.pix.width = width;
@@ -581,6 +611,7 @@ int host_video_try_fmt(struct host_video_dev_s *vdev,
   struct v4l2_format v4l2_fmt;
   struct v4l2_frmivalenum v4l2_frmival;
 
+  fmt = host_video_host_fmt(vdev, fmt);
   memset(&v4l2_fmt, 0, sizeof(v4l2_fmt));
   v4l2_fmt.type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
   v4l2_fmt.fmt.pix.width = width;
