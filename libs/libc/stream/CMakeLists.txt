@@ -43,6 +43,7 @@ list(
   lib_base64outstream.c
   lib_fileinstream.c
   lib_fileoutstream.c
+  lib_filesistream.c
   lib_libbsprintf.c
   lib_libosprintf.c
   lib_libvscanf.c
@@ -51,6 +52,10 @@ list(
 
 if(NOT CONFIG_STREAM_OUT_BUFFER_SIZE EQUAL 0)
   list(APPEND SRCS lib_bufferedoutstream.c)
+endif()
+
+if(CONFIG_NET_NETPOLL)
+  list(APPEND SRCS lib_netpolloutstream.c)
 endif()
 
 if(CONFIG_SYSLOG)
@@ -75,15 +80,15 @@ if(CONFIG_FILE_STREAM)
 endif()
 
 if(CONFIG_LIBC_LZF)
-  list(APPEND SRCS lib_lzfcompress.c)
+  list(APPEND SRCS lib_lzfcompress.c lib_lzfdecompress.c)
 endif()
 
 if(CONFIG_FS_BLOCK_DRIVER)
-  list(APPEND SRCS lib_blkoutstream.c)
+  list(APPEND SRCS lib_blkoutstream.c lib_blksistream.c)
 endif()
 
 if(CONFIG_MTD)
-  list(APPEND SRCS lib_mtdoutstream.c lib_mtdsostream.c)
+  list(APPEND SRCS lib_mtdsistream.c lib_mtdoutstream.c lib_mtdsostream.c)
 endif()
 
 target_sources(c PRIVATE ${SRCS})
