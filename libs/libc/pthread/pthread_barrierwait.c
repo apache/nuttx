@@ -82,54 +82,57 @@
 
 int pthread_barrier_wait(FAR pthread_barrier_t *barrier)
 {
+  int status;
+  int ret;
+
   if (barrier == NULL)
     {
       return EINVAL;
     }
 
-  /* If the number of waiters would be equal to the count, then we are done */
+  /* Admit one arrival at a time.  The last arrival closes the gate
+   * until all waiters have consumed their wakeups.
+   */
 
-  nxmutex_lock(&barrier->mutex);
-
-  if ((barrier->wait_count + 1) >= barrier->count)
+  ret = nxsem_wait_uninterruptible(&barrier->gate);
+  if (ret < 0)
     {
-      /* Free all of the waiting threads */
-
-      while (barrier->wait_count > 0)
-        {
-          barrier->wait_count--;
-          nxsem_post(&barrier->sem);
-        }
-
-      /* Then return PTHREAD_BARRIER_SERIAL_THREAD to the final thread */
-
-      nxmutex_unlock(&barrier->mutex);
-
-      return PTHREAD_BARRIER_SERIAL_THREAD;
+      return -ret;
     }
 
-  barrier->wait_count++;
-
-  nxmutex_unlock(&barrier->mutex);
-
-  for (; ; )
+  if (++barrier->wait_count == barrier->count)
     {
-      int ret = nxsem_wait(&barrier->sem);
-
-      if (ret >= 0)
-        {
-          break;
-        }
-
-      /* A signal only interrupts the wait; the barrier is not a
-       * cancellation point, so retry after EINTR.
-       */
-
-      if (ret != -EINTR)
+      status = PTHREAD_BARRIER_SERIAL_THREAD;
+    }
+  else
+    {
+      ret = nxsem_post(&barrier->gate);
+      if (ret < 0)
         {
           return -ret;
         }
+
+      ret = nxsem_wait_uninterruptible(&barrier->sem);
+      if (ret < 0)
+        {
+          return -ret;
+        }
+
+      status = OK;
     }
 
-  return OK;
+  /* Pass exclusive access to the next departing waiter.  Only the
+   * last departure can admit a caller from the next round.
+   */
+
+  if (--barrier->wait_count == 0)
+    {
+      ret = nxsem_post(&barrier->gate);
+    }
+  else
+    {
+      ret = nxsem_post(&barrier->sem);
+    }
+
+  return ret < 0 ? -ret : status;
 }
