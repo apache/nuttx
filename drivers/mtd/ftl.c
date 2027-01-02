@@ -883,7 +883,16 @@ static int ftl_ioctl(FAR struct inode *inode, int cmd, unsigned long arg)
 #endif
     }
 
-  if (cmd == BIOC_FLUSH)
+#ifdef CONFIG_FTL_BBM
+  /* A remapped logical block range has no stable linear XIP address. */
+
+  if (cmd == BIOC_XIPBASE && dev->lptable != NULL)
+    {
+      return -ENOTTY;
+    }
+#endif
+
+  if (cmd == BIOC_FLUSH || cmd == BIOC_XIPBASE)
     {
 #ifdef CONFIG_FTL_WRITEBUFFER
       ret = rwb_flush(&dev->rwb);

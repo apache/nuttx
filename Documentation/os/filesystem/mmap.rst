@@ -23,7 +23,7 @@ conditions where mmap() can be supported:
 
    b. The underlying block driver supports the BIOC_XIPBASE ioctl
       command that maps the underlying media to a randomly accessible
-      address. At  present, only the RAM/ROM disk driver does this.
+      address, as provided by the RAM/ROM disk driver.
 
    Some limitations of this approach are as follows:
 
@@ -79,3 +79,16 @@ conditions where mmap() can be supported:
 
       NOTE: Note, if the design limitation of a) were solved, then it would be
       easy to solve exception d) as well.
+
+Direct block device mappings
+============================
+
+In a flat build with ``CONFIG_FS_FILEMAP``, a BCH character device can map
+a byte range of a RAM disk or other linear device that supports
+``BIOC_XIPBASE``. FTL passes this request to the MTD device after flushing
+buffered writes. A bad-block translation table, BCH encryption or forced
+indirect I/O prevents direct mapping.
+
+Request read-only access and keep the range within the device. The mapping
+keeps the file open after the descriptor closes. Unmap the whole range
+with ``munmap()``. A flat address space does not enforce memory protection.
