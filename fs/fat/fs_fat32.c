@@ -3357,13 +3357,21 @@ static int fat_readdir(FAR struct inode *mountpt,
             }
         }
 
-      /* Set up the next directory index */
+      /* Set up the next directory index.  If there is none, the entry
+       * found here was the last one: return it, and the next call will
+       * report the end of the directory.
+       */
 
       if (fat_nextdirentry(fs, &fdir->dir) != OK)
         {
-          ret = -ENOENT;
-          goto errout_with_lock;
+          fdir->dir.fd_currsector = 0;
         }
+    }
+
+  if (!found)
+    {
+      ret = -ENOENT;
+      goto errout_with_lock;
     }
 
   nxmutex_unlock(&fs->fs_lock);
