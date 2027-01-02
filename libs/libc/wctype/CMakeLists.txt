@@ -21,4 +21,4 @@
 # ##############################################################################
 
 target_sources(c PRIVATE lib_wctype.c lib_iswctype.c lib_towlower.c
-                         lib_towupper.c)
+                         lib_towupper.c lib_wctrans.c)

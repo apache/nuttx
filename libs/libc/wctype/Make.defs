@@ -23,6 +23,7 @@
 # Add the internal C files to the build
 
 CSRCS += lib_wctype.c lib_iswctype.c lib_towlower.c lib_towupper.c
+CSRCS += lib_wctrans.c
 
 # Add the wctype directory to the build
 
