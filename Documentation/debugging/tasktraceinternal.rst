@@ -34,7 +34,7 @@ Filter logic (``nuttx/sched/sched_note.c``)
 -------------------------------------------
 
 - The ``sched_note_*()`` APIs are implemented here.
-- Filter the notes and pass them to noteram driver by ``sched_note_add()`` API.
+- Filter the notes and pass them to noteram driver by ``note_add()`` API.
 
 Noteram device driver (``nuttx/drivers/note/noteram_driver.c``)
 ---------------------------------------------------------------
