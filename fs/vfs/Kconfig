@@ -147,7 +147,7 @@ config FS_BACKTRACE_DEFAULT
 config FS_PATHCACHE
 	bool "Pathcache of struct file"
 	default n
-	depends on !DISABLE_MOUNTPOINT
+	depends on !DISABLE_MOUNTPOINT && !FS_PERMISSION
 	---help---
 		Enable caching of struct file to accelerate file open operations.
 		When a file is opened, its metadata (stored in struct file) is
