@@ -628,6 +628,7 @@ static ssize_t cc1101_file_read(FAR struct file *filep, FAR char *buffer,
 
   if (ret < 0)
     {
+      nxmutex_unlock(&dev->devlock);
       return ret;
     }
 
