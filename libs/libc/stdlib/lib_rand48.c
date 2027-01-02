@@ -84,8 +84,17 @@ FAR unsigned short int *seed48(FAR unsigned short int seed16v[3])
   FAR struct task_info_s *info = task_get_info();
   static unsigned short int p[3];
 
-  memcpy(p, info->ta_seed48, sizeof(p));
+  p[0] = info->ta_seed48[0];
+  p[1] = info->ta_seed48[1];
+  p[2] = info->ta_seed48[2];
   memcpy(info->ta_seed48, seed16v, sizeof(p));
+
+  /* Restore the standard multiplier and addend */
+
+  info->ta_seed48[3] = 0xe66d;
+  info->ta_seed48[4] = 0xdeec;
+  info->ta_seed48[5] = 0x5;
+  info->ta_seed48[6] = 0xb;
   return p;
 }
 
