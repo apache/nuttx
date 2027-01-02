@@ -348,6 +348,15 @@ static void fdlist_install(FAR struct fdlist *list, int fd,
       fdp1->f_tag_fdcheck = fdp->f_tag_fdcheck;
 #endif
     }
+  else
+    {
+#ifdef CONFIG_FDSAN
+      fdp1->f_tag_fdsan = 0;
+#endif
+#ifdef CONFIG_FDCHECK
+      fdp1->f_tag_fdcheck = 0;
+#endif
+    }
 
   spin_unlock_irqrestore_notrace(&list->fl_lock, flags);
 
