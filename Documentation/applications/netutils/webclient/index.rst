@@ -24,8 +24,9 @@ It supports:
 - ``https``, with a TLS implementation that the application gives.
 - An HTTP proxy, and tunnels through it.
 - Requests that do not block, for ``poll()``.
+- IPv4 and IPv6.
 
-It does not support IPv6. Each request uses its own connection.
+Each request uses its own connection.
 
 Implementations
 ===============
@@ -485,6 +486,17 @@ Request
 URL
   The fragment is not sent. A space in the path is encoded. A user name or a
   control character is an error.
+
+  An IPv6 address is in brackets, for example ``http://[fc00::2]:8080/``. It
+  needs ``CONFIG_NET_IPv6``. A zone, such as ``%25eth0``, is an error. The
+  methods ``connect`` and ``init_connection`` of a TLS implementation get the
+  address without the brackets.
+
+Names with several addresses
+  Without TLS, the client uses the first IPv4 address of a name. If there is
+  none, or no connection to it, it uses the first IPv6 address. Each of the two
+  connections can take ``timeout_sec``. If both fail, the error is the one of
+  IPv4. With TLS, the TLS implementation selects the address.
 
 Timeout
   ``timeout_sec`` is for each operation: connect, send and receive. It is not
