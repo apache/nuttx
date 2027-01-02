@@ -122,6 +122,13 @@ whose antenna switch or power amplifier path depends on the operating mode,
 the frequency or the requested power. See
 ``nuttx/wireless/lpwan/sx127x.h``.
 
+For variable-length FSK packets larger than 63 bytes, enable
+``CONFIG_LPWAN_SX127X_DIO1`` and set ``CONFIG_LPWAN_SX127X_RXFIFO_DATA_LEN``
+to the largest expected payload, up to 255 bytes. The board must provide
+``irq1attach`` on the rising edge of DIO1 (PB1 on the B-L072Z-LRWAN1).
+DIO1 drains the FIFO during reception. DIO0 signals the complete packet.
+This does not extend FSK transmission.
+
 Boards
 ======
 

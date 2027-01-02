@@ -131,6 +131,14 @@ config LPWAN_SX127X_FSKOOK
 
 if LPWAN_SX127X_FSKOOK
 
+config LPWAN_SX127X_DIO1
+	bool "Drain the FSK receive FIFO using DIO1"
+	depends on LPWAN_SX127X_RXSUPPORT
+	---help---
+		Enable this on boards that provide irq1attach for the FIFO level
+		interrupt. Set LPWAN_SX127X_RXFIFO_DATA_LEN to the maximum expected
+		payload length (up to 255 bytes for variable-length packets).
+
 choice
 	prompt "SX127X Bitrate"
 	default LPWAN_SX127X_FSKOOK_4800
