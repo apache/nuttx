@@ -50,17 +50,21 @@ __start:
 
   csrr a0, CSR_MHARTID
 
+  /* Map mhartid (a0) to logical cpuid (a2) */
+
+  riscv_hartid_to_cpuid_early a0, a2
+
   /* In case of single CPU config, stop here */
 
 #if CPU_SETSIZE == 1
-  beqz a0, 2f
+  beqz a2, 2f
   csrw CSR_MIE, zero
   wfi
 #endif
 
 2:
   /* Set stack pointer to the idle thread stack */
-  riscv_set_inital_sp K210_IDLESTACK_BASE, SMP_STACK_SIZE, a0
+  riscv_set_inital_sp K210_IDLESTACK_BASE, SMP_STACK_SIZE, a2
 
   /* Disable all interrupts (i.e. timer, external) in mie */
 

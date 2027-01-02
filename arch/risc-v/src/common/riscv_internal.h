@@ -447,6 +447,8 @@ void riscv_timer_secondary_init(void);
  *
  ****************************************************************************/
 
+extern const int g_riscv_hartid_map[];
+
 int riscv_hartid_to_cpuid(int hart);
 int riscv_cpuid_to_hartid(int cpu);
 #else

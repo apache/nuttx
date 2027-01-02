@@ -106,14 +106,16 @@ void riscv_aplic_init(void)
   for (id = 0; id < RISCV_APLIC_NR_IRQS; id++)
     {
       riscv_aplic_configure_irq(RISCV_APLIC_BASE, id + 1,
-                                RISCV_APLIC_DEFAULT_PRIORITY, 0);
+                                RISCV_APLIC_DEFAULT_PRIORITY,
+                                riscv_cpuid_to_hartid(0));
     }
 
   /* Set IDC delivery and threshold for each hart */
 
   for (id = 0; id < CPU_SETSIZE; id++)
     {
-      uintptr_t idc = RISCV_APLIC_IDC(RISCV_APLIC_BASE, id);
+      uintptr_t idc = RISCV_APLIC_IDC(RISCV_APLIC_BASE,
+                                      riscv_cpuid_to_hartid(id));
 
       putreg32(RISCV_APLIC_ENABLE_IDELIVERY,
                idc + RISCV_APLIC_IDC_IDELIVERY);

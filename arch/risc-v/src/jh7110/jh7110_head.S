@@ -78,19 +78,17 @@ real_start:
 
   addi a0, a0, -1
 
-  /* Load the number of CPUs that the kernel supports */
+  /* Map hartid (a0) to logical cpuid (a2) and stop unmapped harts */
 
+  riscv_hartid_to_cpuid_early a0, a2
   li   t1, CPU_SETSIZE
-
-  /* If a0 (hartid) >= t1 (the number of CPUs), stop here */
-
-  blt  a0, t1, 3f
+  bltu a2, t1, 3f
   csrw CSR_SIE, zero
   wfi
 
 3:
   /* Set stack pointer to the idle thread stack */
-  riscv_set_inital_sp JH7110_IDLESTACK_BASE, SMP_STACK_SIZE, a0
+  riscv_set_inital_sp JH7110_IDLESTACK_BASE, SMP_STACK_SIZE, a2
 
   /* Disable all interrupts (i.e. timer, external) in sie */
 

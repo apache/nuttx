@@ -92,6 +92,7 @@ static void bl808_copy_overlap(uint8_t *dest, const uint8_t *src,
   while (count--)
     {
       volatile uint8_t c = *s;  /* Prevent compiler optimization */
+
       *d = c;
       d--;
       s--;
@@ -144,6 +145,7 @@ static void bl808_copy_ramdisk(void)
   if (ramdisk_addr <= (uint8_t *)g_idle_topstack)
     {
       const size_t pad = (size_t)g_idle_topstack - (size_t)ramdisk_addr;
+
       _err("RAM Disk must be after Idle Stack. Increase initrd padding "
             "by %ul bytes.", pad);
       PANIC();
@@ -211,7 +213,7 @@ void bl808_start_s(int mhartid)
 
   riscv_fpuconfig();
 
-  if (mhartid > 0)
+  if (riscv_hartid_to_cpuid(mhartid) != 0)
     {
       goto cpux;
     }
@@ -239,7 +241,7 @@ void bl808_start_s(int mhartid)
 cpux:
 
 #ifdef CONFIG_SMP
-  riscv_cpu_boot(mhartid);
+  riscv_cpu_boot(riscv_hartid_to_cpuid(mhartid));
 #endif
 
   while (true)
@@ -261,9 +263,9 @@ cpux:
 
 void bl808_start(int mhartid)
 {
-  DEBUGASSERT(mhartid == 0); /* Only Hart 0 supported for now */
+  DEBUGASSERT(riscv_hartid_to_cpuid(mhartid) == 0); /* Only CPU 0 supported for now */
 
-  if (0 == mhartid)
+  if (riscv_hartid_to_cpuid(mhartid) == 0)
     {
       /* Clear the BSS */
 

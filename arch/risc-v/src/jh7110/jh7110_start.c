@@ -86,7 +86,7 @@ void jh7110_start_s(int mhartid)
 
   riscv_fpuconfig();
 
-  if (mhartid > 0)
+  if (riscv_hartid_to_cpuid(mhartid) != 0)
     {
       goto cpux;
     }
@@ -114,7 +114,7 @@ void jh7110_start_s(int mhartid)
 cpux:
 
 #ifdef CONFIG_SMP
-  riscv_cpu_boot(mhartid);
+  riscv_cpu_boot(riscv_hartid_to_cpuid(mhartid));
 #endif
 
   while (true)
@@ -129,9 +129,9 @@ cpux:
 
 void jh7110_start(int mhartid)
 {
-  DEBUGASSERT(mhartid == 0); /* Only Hart 0 supported for now */
+  DEBUGASSERT(riscv_hartid_to_cpuid(mhartid) == 0); /* Only CPU 0 supported for now */
 
-  if (0 == mhartid)
+  if (riscv_hartid_to_cpuid(mhartid) == 0)
     {
       jh7110_clear_bss();
 

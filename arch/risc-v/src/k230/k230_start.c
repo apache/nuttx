@@ -113,7 +113,7 @@ static void k230_copy_init_data(void)
 
 void k230_start(int mhartid, const char *dtb)
 {
-  if (0 == mhartid)
+  if (riscv_hartid_to_cpuid(mhartid) == 0)
     {
       k230_clear_bss();
 
@@ -126,7 +126,7 @@ void k230_start(int mhartid, const char *dtb)
     }
 
 #ifndef CONFIG_ARCH_USE_S_MODE
-    k230_hart_init();
+  k230_hart_init();
 #endif
 
   /* Disable MMU */
@@ -137,7 +137,7 @@ void k230_start(int mhartid, const char *dtb)
 
   riscv_fpuconfig();
 
-  if (mhartid > 0)
+  if (riscv_hartid_to_cpuid(mhartid) != 0)
     {
       goto cpux;
     }
@@ -169,7 +169,7 @@ void k230_start(int mhartid, const char *dtb)
 cpux:
 
 #ifdef CONFIG_SMP
-  riscv_cpu_boot(mhartid);
+  riscv_cpu_boot(riscv_hartid_to_cpuid(mhartid));
 #endif
 
   while (true)

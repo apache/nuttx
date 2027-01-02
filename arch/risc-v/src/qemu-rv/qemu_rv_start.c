@@ -122,13 +122,15 @@ static void qemu_boot_secondary(int mhartid, uintptr_t dtb)
 
   for (i = 0; i < CPU_SETSIZE; i++)
     {
-      if (i == mhartid)
+      int hartid = riscv_cpuid_to_hartid(i);
+
+      if (hartid == mhartid)
         {
           continue;
         }
 
 #ifndef CONFIG_NUTTSBI
-      riscv_sbi_boot_secondary(i, (uintptr_t)&__start, dtb);
+      riscv_sbi_boot_secondary(hartid, (uintptr_t)&__start, dtb);
 #else
       sinfo("TBD\n");
 #endif
@@ -174,7 +176,7 @@ void qemu_rv_start(int mhartid, const char *dtb)
 
   riscv_vpuconfig();
 
-  if (mhartid > 0)
+  if (riscv_hartid_to_cpuid(mhartid) != 0)
     {
       goto cpux;
     }
@@ -232,7 +234,7 @@ cpux:
 #  ifdef CONFIG_BUILD_PROTECTED
   qemu_rv_configure_mpu();
 #  endif
-  riscv_cpu_boot(mhartid);
+  riscv_cpu_boot(riscv_hartid_to_cpuid(mhartid));
 #endif
 
   while (true)
