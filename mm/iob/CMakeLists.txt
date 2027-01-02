@@ -45,29 +45,38 @@ if(CONFIG_MM_IOB)
     list(APPEND SRCS iob_dump.c)
   endif()
 
+  set(FLAGS)
+
   if(CONFIG_BMP)
     foreach(cpu RANGE 0 5)
       foreach(level "1" "2" "3")
         set(varname "CONFIG_IOB_SECTION${level}_CPU${cpu}")
         if(${varname})
-          target_compile_options(
-            mm PRIVATE -DIOB_SECTION${level}_CPU${cpu}="${${varname}}")
+          list(APPEND FLAGS -DIOB_SECTION${level}_CPU${cpu}="${${varname}}")
         endif()
       endforeach()
     endforeach()
   else()
     if(CONFIG_IOB_SECTION)
-      target_compile_options(mm PRIVATE -DIOB_SECTION="${CONFIG_IOB_SECTION}")
+      list(APPEND FLAGS -DIOB_SECTION="${CONFIG_IOB_SECTION}")
     endif()
 
     if(CONFIG_IOB_SECTION2)
-      target_compile_options(mm PRIVATE -DIOB_SECTION2="${CONFIG_IOB_SECTION2}")
+      list(APPEND FLAGS -DIOB_SECTION2="${CONFIG_IOB_SECTION2}")
     endif()
 
     if(CONFIG_IOB_SECTION3)
-      target_compile_options(mm PRIVATE -DIOB_SECTION3="${CONFIG_IOB_SECTION3}")
+      list(APPEND FLAGS -DIOB_SECTION3="${CONFIG_IOB_SECTION3}")
     endif()
   endif()
+
+  if(FLAGS)
+    target_compile_options(mm PRIVATE ${FLAGS})
+    if(TARGET kmm)
+      target_compile_options(kmm PRIVATE ${FLAGS})
+    endif()
+  endif()
+
   target_sources(mm PRIVATE ${SRCS})
 
 endif()
