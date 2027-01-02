@@ -268,17 +268,27 @@ int load_module(FAR struct binary_s *bin, FAR const char *filename,
               /* Release the traversal handle */
 
               envpath_release(handle);
+
+              /* On success, return immediately.  Otherwise fall through to
+               * load_absmodule(filename) so that binfmts which resolve by
+               * basename (e.g. the builtin loader) still get a chance when
+               * no on-disk file was found via PATH.
+               */
+
+              if (ret == OK)
+                {
+                  return ret;
+                }
             }
         }
-      else
-#endif
-        {
-          /* We already have the one and only path to the file to be
-           * loaded.
-           */
 
-          ret = load_absmodule(bin, filename, exports, nexports);
-        }
+#endif
+
+      /* We already have the one and only path to the file to be
+       * loaded.
+       */
+
+      ret = load_absmodule(bin, filename, exports, nexports);
     }
 
   return ret;
