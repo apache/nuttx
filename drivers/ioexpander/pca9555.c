@@ -840,7 +840,7 @@ static void pca9555_irqworker(void *arg)
 #endif
       /* Create a 16-bit pinset */
 
-      pinset = ((unsigned int)buf[0] << 8) | buf[1];
+      pinset = ((unsigned int)buf[1] << 8) | buf[0];
 
       /* Perform pin interrupt callbacks */
 
