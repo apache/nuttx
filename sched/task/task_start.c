@@ -33,6 +33,7 @@
 #include <string.h>
 
 #include <nuttx/arch.h>
+#include <nuttx/addrenv.h>
 #include <nuttx/sched.h>
 #include <nuttx/tls.h>
 
@@ -69,6 +70,7 @@ void nxtask_start(void)
 {
   FAR struct tcb_s *tcb = this_task();
   uint8_t ttype = tcb->flags & TCB_FLAG_TTYPE_MASK;
+  main_t entry_main = tcb->entry.main;
   int exitcode = EXIT_FAILURE;
   FAR char **argv;
   int argc;
@@ -98,14 +100,15 @@ void nxtask_start(void)
 
   if (ttype == TCB_FLAG_TTYPE_KERNEL)
     {
-      exitcode = tcb->entry.main(argc, argv);
+      exitcode = entry_main(argc, argv);
     }
   else
     {
 #ifdef CONFIG_BUILD_FLAT
-      nxtask_startup(tcb->entry.main, argc, argv);
+      up_addrenv_leave_kernel();
+      nxtask_startup(entry_main, argc, argv);
 #else
-      up_task_start(tcb->entry.main, argc, argv);
+      up_task_start(entry_main, argc, argv);
 #endif
     }
 

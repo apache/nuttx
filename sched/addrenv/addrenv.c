@@ -819,3 +819,24 @@ void uaccess_fault(FAR const void *ptr)
   _exit(SIGSEGV);
 }
 #endif
+
+#if defined(CONFIG_ARCH_ADDRENV) && defined(CONFIG_BUILD_FLAT)
+
+#ifdef up_addrenv_enter_kernel
+#  undef up_addrenv_enter_kernel
+#endif
+
+#ifdef up_addrenv_leave_kernel
+#  undef up_addrenv_leave_kernel
+#endif
+
+void weak_function up_addrenv_enter_kernel(void)
+{
+  /* Default no-op when arch does not provide it */
+}
+
+void weak_function up_addrenv_leave_kernel(void)
+{
+  /* Default no-op when arch does not provide it */
+}
+#endif

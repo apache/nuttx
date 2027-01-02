@@ -896,6 +896,7 @@ static void generate_wrapper(int nfixed, int nparms)
   /* Define macros to get wrapper symbol */
 
   fprintf(stream, "#include <nuttx/arch.h>\n\n");
+  fprintf(stream, "#include <nuttx/addrenv.h>\n");
 
   if (g_parm[COND_INDEX][0] != '\0')
     {
@@ -1047,9 +1048,11 @@ static void generate_wrapper(int nfixed, int nparms)
       fprintf(stream, ");\n");
     }
 
+  fprintf(stream, "\n  up_addrenv_enter_kernel();\n");
+
   /* Call system call enter hook function */
 
-  fprintf(stream, "\n  sched_note_syscall_enter(SYS_%s, %d",
+  fprintf(stream, "  sched_note_syscall_enter(SYS_%s, %d",
           g_parm[NAME_INDEX], nparms);
 
   for (i = 0; i < nparms; i++)
@@ -1072,7 +1075,7 @@ static void generate_wrapper(int nfixed, int nparms)
         }
     }
 
-  fprintf(stream, ");\n\n");
+  fprintf(stream, ");\n");
 
   /* Then call the wrapped (real) function.  Functions that have no return
    * value are a special case.
@@ -1104,7 +1107,7 @@ static void generate_wrapper(int nfixed, int nparms)
       fprintf(stream, "parm%d", i + 1);
     }
 
-  fprintf(stream, ");\n\n");
+  fprintf(stream, ");\n");
 
   /* Call system call leave hook function */
 
@@ -1120,7 +1123,8 @@ static void generate_wrapper(int nfixed, int nparms)
       fprintf(stream, "(uintptr_t)result");
     }
 
-  fprintf(stream, ");\n\n");
+  fprintf(stream, ");\n");
+  fprintf(stream, "  up_addrenv_leave_kernel();\n\n");
 
   /* Tail end of the function.  If the wrapped (real) function has no return
    * value, do nothing.
