@@ -3113,7 +3113,11 @@ static int mmcsd_widebus(FAR struct mmcsd_state_s *priv)
 
       if (ret != OK)
         {
+          /* The card stays on the narrow bus; keep the host there too */
+
           ferr("ERROR: (MMCSD_CMD6) Setting MMC BUS width: %d\n", ret);
+          SDIO_WIDEBUS(priv->dev, false);
+          priv->widebus = false;
           return ret;
         }
     }
@@ -3408,7 +3412,12 @@ static int mmcsd_mmcinitialize(FAR struct mmcsd_state_s *priv)
 
   if ((priv->caps & SDIO_CAPS_4BIT_ONLY) != 0)
     {
-      /* Select width (4-bit) bus operation */
+      /* Select width (4-bit) bus operation.  The transfer clock must be
+       * in place before the switch sequence, as for the call below.
+       */
+
+      SDIO_CLOCK(priv->dev, CLOCK_MMC_TRANSFER);
+      MMCSD_USLEEP(MMCSD_CLK_DELAY);
 
       priv->buswidth = MMCSD_SCR_BUSWIDTH_4BIT;
       ret = mmcsd_widebus(priv);
