@@ -952,7 +952,7 @@ void bmi270_putregs(FAR struct bmi270_dev_s *priv, uint8_t regaddr,
 
   msg[1].frequency = priv->freq;
   msg[1].addr      = priv->addr;
-  msg[1].flags     = 0;
+  msg[1].flags     = I2C_M_NOSTART;
   msg[1].buffer    = regval;
   msg[1].length    = len;
 
