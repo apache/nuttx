@@ -578,7 +578,7 @@ int udp_setsockopt(FAR struct socket *psock, int option,
  *   this wait will be terminated when the specified timeout expires.
  *
  * Input Parameters:
- *   dev       - The egress device selected for this transfer (may be NULL).
+ *   dev       - The egress device selected for this transfer.
  *   timeout   - The relative time to wait until a timeout is declared.
  *
  * Assumptions:
@@ -603,7 +603,7 @@ udp_wrbuffer_timedalloc(FAR struct net_driver_s *dev, uint16_t len,
  *   immediately if allocation fails.
  *
  * Input parameters:
- *   dev - The egress device selected for this transfer (may be NULL).
+ *   dev - The egress device selected for this transfer.
  *
  * Assumptions:
  *   Called from user logic with the network locked.
@@ -754,10 +754,12 @@ FAR struct net_driver_s *udp_find_laddr_device(FAR struct udp_conn_s *conn);
  *   remote IP address.
  *
  * Input Parameters:
- *   conn - UDP connection structure (not currently used).
+ *   conn   - UDP connection structure.
+ *   remote - The remote address, or NULL to use the one of 'conn'.
  *
  * Returned Value:
- *   A pointer to the network driver to use.
+ *   A pointer to the network driver to use.  NULL is returned if no device
+ *   leads to the remote address.
  *
  ****************************************************************************/
 

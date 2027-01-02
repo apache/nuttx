@@ -229,13 +229,8 @@ static int sendto_next_transfer(FAR struct udp_conn_s *conn)
         }
     }
 
-  /* Get the device that will handle the remote packet transfers.  This
-   * should never be NULL.
-   *
-   * The egress device was already resolved at send time and cached in
-   * wrb->wb_dev, so reuse it to avoid a redundant route lookup.  Fall back
-   * to udp_find_raddr_device() only if it was not resolved (e.g. the socket
-   * was not yet bound when queued).
+  /* Get the device that will handle the remote packet transfers:
+   * psock_udp_sendto() resolved it at send time.
    *
    * REVISIT:  There is a logical error here for the case where there are
    * multiple network devices.  In that case, the packets may need to be sent
@@ -244,15 +239,6 @@ static int sendto_next_transfer(FAR struct udp_conn_s *conn)
    */
 
   dev = wrb->wb_dev;
-  if (dev == NULL)
-    {
-      dev = udp_find_raddr_device(conn, &wrb->wb_dest);
-      if (dev == NULL)
-        {
-          nerr("ERROR: udp_find_raddr_device failed\n");
-          return -ENETUNREACH;
-        }
-    }
 
   /* Make sure that the device is in the UP state */
 
@@ -496,41 +482,6 @@ static uint32_t sendto_eventhandler(FAR struct net_driver_s *dev,
 }
 
 /****************************************************************************
- * Name: sendto_map_loopback
- *
- * Description:
- *   Replace 0.0.0.0 or :: in the destination of a write buffer with the
- *   loopback address, as udp_connect() does for the connection.
- *
- ****************************************************************************/
-
-static void sendto_map_loopback(FAR struct sockaddr_storage *dest)
-{
-#ifdef CONFIG_NET_IPv4
-  FAR struct sockaddr_in *addr4 = (FAR struct sockaddr_in *)dest;
-#endif
-#ifdef CONFIG_NET_IPv6
-  FAR struct sockaddr_in6 *addr6 = (FAR struct sockaddr_in6 *)dest;
-#endif
-
-#ifdef CONFIG_NET_IPv4
-  if (dest->ss_family == AF_INET &&
-      net_ipv4addr_cmp(addr4->sin_addr.s_addr, INADDR_ANY))
-    {
-      net_ipv4addr_copy(addr4->sin_addr.s_addr, HTONL(INADDR_LOOPBACK));
-    }
-#endif
-
-#ifdef CONFIG_NET_IPv6
-  if (dest->ss_family == AF_INET6 &&
-      net_ipv6addr_cmp(addr6->sin6_addr.s6_addr16, g_ipv6_unspecaddr))
-    {
-      net_ipv6addr_copy(addr6->sin6_addr.s6_addr16, g_ipv6_loopback);
-    }
-#endif
-}
-
-/****************************************************************************
  * Name: udp_send_gettimeout
  *
  * Description:
@@ -754,14 +705,7 @@ ssize_t psock_udp_sendto(FAR struct socket *psock, FAR const void *buf,
    * head IOB can be drawn from the device's own (DMA) allocator via
    * netdev_iob_alloc.  The destination is known here: for a connected socket
    * udp_find_raddr_device() falls back to the connected remote (remote ==
-   * NULL); for an unconnected socket build a sockaddr_storage from the 'to'
-   * argument, mirroring how sendto_next_transfer() resolves it.
-   *
-   * The device list lookup requires the network lock.  This is only an
-   * optimization hint: the authoritative device is re-resolved at poll time
-   * in sendto_next_transfer().  If the lookup fails here, dev stays NULL and
-   * netdev_iob_alloc() falls back to the global IOB pool, preserving the
-   * previous behavior.
+   * NULL); for an unconnected socket it uses the 'to' argument.
    */
 
   if (_SS_ISCONNECTED(conn->sconn.s_flags))
@@ -771,6 +715,12 @@ ssize_t psock_udp_sendto(FAR struct socket *psock, FAR const void *buf,
   else
     {
       dev = udp_find_raddr_device(conn, (FAR struct sockaddr_storage *)to);
+    }
+
+  if (dev == NULL)
+    {
+      nerr("ERROR: udp_find_raddr_device failed\n");
+      return -ENETUNREACH;
     }
 
 #if CONFIG_NET_SEND_BUFSIZE > 0
@@ -783,9 +733,7 @@ ssize_t psock_udp_sendto(FAR struct socket *psock, FAR const void *buf,
    * whole batch (devif_poll).  Locking the device makes the woken writer
    * wait until the batch is polled out instead of preempting the poll at
    * its s_lock release points (udp_callback() conn_unlock and
-   * sendto_next_transfer() conn_unlock->conn_lock).  dev is the egress
-   * device resolved above; conn_dev_lock() tolerates a NULL dev and then
-   * only takes s_lock.
+   * sendto_next_transfer() conn_unlock->conn_lock).
    */
 
   conn_dev_lock(&conn->sconn, dev);
@@ -855,8 +803,7 @@ ssize_t psock_udp_sendto(FAR struct socket *psock, FAR const void *buf,
     }
 
   /* Remember the egress device resolved above so sendto_next_transfer()
-   * does not need to repeat the route lookup.  May be NULL if it was not
-   * resolved.
+   * does not need to repeat the route lookup.
    */
 
   wrb->wb_dev = dev;
@@ -905,7 +852,6 @@ ssize_t psock_udp_sendto(FAR struct socket *psock, FAR const void *buf,
   else
     {
       memcpy(&wrb->wb_dest, to, tolen);
-      sendto_map_loopback(&wrb->wb_dest);
       ret = udp_connect(conn, to);
       if (ret < 0)
         {
