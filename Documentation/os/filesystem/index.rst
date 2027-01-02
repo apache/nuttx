@@ -365,7 +365,9 @@ belonging to a unified interface:
 
   For an ``open()`` with ``O_DIRECTORY``, the VFS first checks the path with
   ``stat()``: a path that is not a directory fails with ``-ENOTDIR``. A file
-  system without ``stat()`` must do this check in ``opendir()``.
+  system without ``stat()`` must do this check in ``opendir()``. With
+  ``O_NOFOLLOW`` too, the VFS asks ``lstat()`` first: a path that is a symbolic
+  link fails with ``-ELOOP``.
 
   :param FAR struct inode * mountpt: Mount point inode of the file system.
   :param FAR const char * relpath: Relative path from the root of the point

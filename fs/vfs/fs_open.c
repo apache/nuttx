@@ -55,13 +55,19 @@
  *   Check that the path of an open with O_DIRECTORY is a directory, without
  *   opening the directory.
  *
+ * Input Parameters:
+ *   inode - The inode of the path, or of its mount point
+ *   desc  - The result of the search for the path
+ *
  * Returned Value:
- *   Zero (OK) if the path is a directory, -ENOTDIR if it is not, or the
- *   negated errno value of the stat method of the file system.
+ *   Zero (OK) if the path is a directory, -ENOTDIR if it is not, -ELOOP if
+ *   it is a symbolic link that O_NOFOLLOW does not follow, or the negated
+ *   errno value of the stat method of the file system.
  *
  ****************************************************************************/
 
-static int file_checkdir(FAR struct inode *inode, FAR const char *relpath)
+static int file_checkdir(FAR struct inode *inode,
+                         FAR const struct inode_search_s *desc)
 {
 #ifndef CONFIG_DISABLE_MOUNTPOINT
   if (INODE_IS_MOUNTPT(inode))
@@ -74,7 +80,20 @@ static int file_checkdir(FAR struct inode *inode, FAR const char *relpath)
           return -ENOSYS;
         }
 
-      ret = inode->u.i_mops->stat(inode, relpath, &buf);
+#ifdef CONFIG_FS_LINKS
+      /* The stat and the opendir methods follow a symbolic link.  Only the
+       * lstat method tells it from a directory.
+       */
+
+      if (desc->nofollow && inode->u.i_mops->lstat != NULL &&
+          inode->u.i_mops->lstat(inode, desc->relpath, &buf) >= 0 &&
+          S_ISLNK(buf.st_mode))
+        {
+          return -ELOOP;
+        }
+#endif
+
+      ret = inode->u.i_mops->stat(inode, desc->relpath, &buf);
       if (ret < 0)
         {
           return ret;
@@ -83,7 +102,7 @@ static int file_checkdir(FAR struct inode *inode, FAR const char *relpath)
       return S_ISDIR(buf.st_mode) ? OK : -ENOTDIR;
     }
 #else
-  UNUSED(relpath);
+  UNUSED(desc);
 #endif
 
   return INODE_IS_PSEUDODIR(inode) ? OK : -ENOTDIR;
@@ -148,6 +167,15 @@ static int file_vopen(FAR struct file *filep, FAR const char *path,
   if (ret < 0)
     {
       return ret;
+    }
+
+  /* With O_DIRECTORY, a final slash, '.' or '..' names the directory that
+   * a symbolic link leads to: O_NOFOLLOW does not apply to this link.
+   */
+
+  if ((oflags & O_DIRECTORY) != 0 && desc.trailing)
+    {
+      desc.nofollow = false;
     }
 
   /* A final slash, '.' or '..' requires a directory.  Do not let the
@@ -308,7 +336,7 @@ static int file_vopen(FAR struct file *filep, FAR const char *path,
        * method of the file system decides.
        */
 
-      ret = file_checkdir(inode, desc.relpath);
+      ret = file_checkdir(inode, &desc);
       if ((oflags & O_ACCMODE) == O_RDONLY)
         {
           if (ret >= 0 || ret == -ENOSYS)

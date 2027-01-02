@@ -120,6 +120,11 @@ static int host_oflags_convert(int flags)
       mapflags |= O_DIRECTORY;
     }
 
+  if (flags & NUTTX_O_NOFOLLOW)
+    {
+      mapflags |= O_NOFOLLOW;
+    }
+
   return mapflags;
 }
 
