@@ -38,6 +38,9 @@
 #include <nuttx/sched_note.h>
 
 #include "mm_heap/mm.h"
+#ifdef CONFIG_HEAPGUARD
+#  include "heapguard/hg_mm_hook.h"
+#endif
 
 /****************************************************************************
  * Public Functions
@@ -94,6 +97,15 @@ FAR void *mm_realloc(FAR struct mm_heap_s *heap, FAR void *oldmem,
       return mm_malloc(heap, size);
     }
 
+#ifdef CONFIG_HEAPGUARD
+  size_t hg_req = size;
+
+  if (size <= SIZE_MAX - CONFIG_HEAPGUARD_CANARY_BYTES)
+    {
+      size += CONFIG_HEAPGUARD_CANARY_BYTES;
+    }
+#endif
+
   DEBUGASSERT(mm_heapmember(heap, oldmem));
 
 #ifdef CONFIG_MM_HEAP_MEMPOOL
@@ -102,6 +114,9 @@ FAR void *mm_realloc(FAR struct mm_heap_s *heap, FAR void *oldmem,
       newmem = mempool_multiple_realloc(heap->mm_mpool, oldmem, size);
       if (newmem != NULL)
         {
+#ifdef CONFIG_HEAPGUARD
+          hg_mm_on_realloc(oldmem, newmem, hg_req);
+#endif
           return newmem;
         }
       else if (size <= heap->mm_threshold ||
@@ -188,6 +203,9 @@ FAR void *mm_realloc(FAR struct mm_heap_s *heap, FAR void *oldmem,
       backtrace_remove(oldstack);
 #endif
 
+#ifdef CONFIG_HEAPGUARD
+      hg_mm_on_realloc(oldmem, oldmem, hg_req);
+#endif
       return oldmem;
     }
 
@@ -449,6 +467,9 @@ FAR void *mm_realloc(FAR struct mm_heap_s *heap, FAR void *oldmem,
           memmove(newmem, oldmem, oldsize - MM_ALLOCNODE_OVERHEAD);
         }
 
+#ifdef CONFIG_HEAPGUARD
+      hg_mm_on_realloc(oldmem, newmem, hg_req);
+#endif
       return newmem;
     }
 

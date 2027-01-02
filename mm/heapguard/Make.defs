@@ -1,0 +1,21 @@
+############################################################################
+# mm/heapguard/Make.defs - heapguard integration (proj64)
+############################################################################
+
+ifeq ($(CONFIG_HEAPGUARD),y)
+
+CSRCS += hg_nuttx.c hg_nuttx_guard.c hg_core.c hg_leak.c hg_report.c
+CSRCS += hg_mm_hook.c
+
+DEPPATH += --dep-path heapguard
+VPATH   += :heapguard
+
+ifeq ($(CONFIG_HEAPGUARD_NSH),y)
+CSRCS += heapguard_test.c
+endif
+
+ifeq ($(CONFIG_HEAPGUARD_AUTOSCAN),y)
+CSRCS += hg_autoscan.c
+endif
+
+endif

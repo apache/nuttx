@@ -27,6 +27,10 @@
 #include <nuttx/config.h>
 #include <nuttx/board.h>
 
+#ifdef CONFIG_HEAPGUARD
+#include <nuttx/heapguard.h>
+#endif
+
 #include "sim.h"
 
 /****************************************************************************
@@ -49,6 +53,13 @@
 #ifdef CONFIG_BOARD_LATE_INITIALIZE
 void board_late_initialize(void)
 {
+#ifdef CONFIG_HEAPGUARD
+  hg_init();          /* initialize heapguard + transparent mm hook */
+
+#ifdef CONFIG_HEAPGUARD_AUTOSCAN
+  hg_autoscan_init();  /* start periodic leak scan (work queue) */
+#endif
+#endif
   sim_bringup();
 }
 #endif /* CONFIG_BOARD_LATE_INITIALIZE */

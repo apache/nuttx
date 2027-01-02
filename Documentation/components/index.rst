@@ -16,3 +16,4 @@ case, you can head to the :doc:`reference </reference/index>`.
    jump_label.rst
    boards.rst
    tools/index.rst
+   heapguard.rst
