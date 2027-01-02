@@ -132,6 +132,7 @@ static int local_sendctl(FAR struct local_conn_s *conn,
               goto fail;
             }
 
+          peer->lc_cfirst[peer->lc_cfpcount] = total == 0;
           peer->lc_cfps[peer->lc_cfpcount++] = filep;
           total++;
         }
