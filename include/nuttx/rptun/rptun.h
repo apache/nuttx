@@ -47,6 +47,7 @@
 #define RPTUNIOC_STOP         _RPTUNIOC(2)
 #define RPTUNIOC_RESET        _RPTUNIOC(3)
 #define RPTUNIOC_DUMP         _RPTUNIOC(4)
+#define RPTUNIOC_READY        _RPTUNIOC(5)
 
 /* RPTUNIOC_DUMP argument: a mask of what to dump */
 
@@ -362,6 +363,7 @@ int rptun_boot(FAR const char *cpuname);
 int rptun_poweroff(FAR const char *cpuname);
 int rptun_uninitialize(FAR const char *cpuname);
 int rptun_reset(FAR const char *cpuname, unsigned long value);
+bool rptun_ready(FAR const char *cpuname);
 
 #ifdef __cplusplus
 }

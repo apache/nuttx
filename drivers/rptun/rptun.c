@@ -36,6 +36,7 @@
 #include <sys/param.h>
 #include <sys/wait.h>
 
+#include <nuttx/atomic.h>
 #include <nuttx/clock.h>
 #include <nuttx/coredump.h>
 #include <nuttx/init.h>
@@ -104,6 +105,7 @@ struct rptun_priv_s
   bool                        unlinked;
   int                         crefs;
 #endif
+  atomic_t                    ready;
   pid_t                       pid;
   FAR const void             *trace_va;
   FAR struct mm_heap_s       *heap;
@@ -1608,6 +1610,12 @@ static int rptun_start_thread(int argc, FAR char *argv[])
 
           nxsig_usleep(RPTUN_RETRY_PERIOD_US);
         }
+
+      /* A stop that raced this start has already cleared ready, so only
+       * report ready when this start was allowed to finish.
+       */
+
+      atomic_set(&priv->ready, ret >= 0 && !priv->stop);
     }
 
   return ret;
@@ -1683,6 +1691,7 @@ static int rptun_dev_stop(FAR struct remoteproc *rproc)
 #ifdef CONFIG_SCHED_WAITPID
           nxsched_waitpid(priv->pid, NULL, WEXITED);
 #endif
+          atomic_set(&priv->ready, 0);
           priv->stop = false;
           priv->pid = -EINVAL;
         }
@@ -1761,6 +1770,12 @@ static int rptun_do_ioctl(FAR struct rptun_priv_s *priv, int cmd,
         break;
       case RPTUNIOC_DUMP:
         rptun_dev_dump(priv, arg);
+        break;
+      case RPTUNIOC_READY:
+        if (!atomic_read(&priv->ready))
+          {
+            ret = -EAGAIN;
+          }
         break;
       default:
         ret = -ENOTTY;
@@ -2176,3 +2191,26 @@ int rptun_reset(FAR const char *cpuname, unsigned long value)
 {
   return rptun_ioctl_foreach(cpuname, RPTUNIOC_RESET, value);
 }
+
+/****************************************************************************
+ * Name: rptun_ready
+ *
+ * Description:
+ *   Check whether the rptun devices of this CPU have created all of their
+ *   virtio children.  Until they have, the transports have not registered
+ *   the rpmsg devices yet.
+ *
+ * Input Parameters:
+ *   cpuname - Name of the remote CPU, or NULL for every device of this CPU
+ *
+ * Returned Value:
+ *   True if every matching device is ready, false otherwise.  A CPU with
+ *   no rptun device is ready.
+ *
+ ****************************************************************************/
+
+bool rptun_ready(FAR const char *cpuname)
+{
+  return rptun_ioctl_foreach(cpuname, RPTUNIOC_READY, 0) >= 0;
+}
+
