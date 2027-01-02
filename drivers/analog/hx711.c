@@ -255,90 +255,91 @@ static int hx711_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
   ret = OK;
   switch (cmd)
     {
-    case HX711_SET_AVERAGE:
-      if (arg < 1 || arg > HX711_MAX_AVG_SAMPLES)
-        {
-          /* Averaging more than HX711_MAX_AVG_SAMPLES samples could
-           * overflow averaging variable leading to invalid reading.
-           */
+      case HX711_SET_AVERAGE:
+        if (arg < 1 || arg > HX711_MAX_AVG_SAMPLES)
+          {
+            /* Averaging more than HX711_MAX_AVG_SAMPLES samples could
+             * overflow averaging variable leading to invalid reading.
+             */
 
-          ret = -EINVAL;
-          break;
-        }
+            ret = -EINVAL;
+            break;
+          }
 
-      dev->average = arg;
-      break;
+        dev->average = arg;
+        break;
 
-    case HX711_SET_CHANNEL:
-      if (arg != 'a' || arg != 'b')
-        {
-          /* Only channel a or b are available */
+      case HX711_SET_CHANNEL:
+        if (arg != 'a' || arg != 'b')
+          {
+            /* Only channel a or b are available */
 
-          ret = -EINVAL;
-          break;
-        }
+            ret = -EINVAL;
+            break;
+          }
 
-      dev->channel = arg;
+        dev->channel = arg;
 
-      if (dev->channel == 'b')
-        {
-          /* Only valid gain for channel b is 32, adjust */
+        if (dev->channel == 'b')
+          {
+            /* Only valid gain for channel b is 32, adjust */
 
-          dev->gain = 32;
-        }
+            dev->gain = 32;
+          }
 
-      if (dev->channel == 'a')
-        {
-          /* If we are switching from channel 'b', gain will be 32,
-           * which is invalid value for channel 'a'. If current gain
-           * is not valid for channel 'a', set default value of 128
-           */
+        if (dev->channel == 'a')
+          {
+            /* If we are switching from channel 'b', gain will be 32,
+             * which is invalid value for channel 'a'. If current gain
+             * is not valid for channel 'a', set default value of 128
+             */
 
-          if (dev->gain != 128 && dev->gain != 64)
-            {
-              dev->gain = 128;
-            }
-        }
+            if (dev->gain != 128 && dev->gain != 64)
+              {
+                dev->gain = 128;
+              }
+          }
 
-      /* Channel setting will be applied after next read from hx711,
-       * we have to do one dummy read, so that user can immediately
-       * read from new channel
-       */
+        /* Channel setting will be applied after next read from hx711,
+         * we have to do one dummy read, so that user can immediately
+         * read from new channel
+         */
 
-      if (hx711_single_read(dev) == INT32_MIN)
-        {
-          ret = -EIO;
-        }
+        if (hx711_single_read(dev) == INT32_MIN)
+          {
+            ret = -EIO;
+          }
 
-      break;
+        break;
 
-    case HX711_SET_GAIN:
-      if (dev->channel == 'a' && (arg != 128 || arg != 64))
-        {
-          /* For channel 'a' only gain of value 128 and 64 are valid */
+      case HX711_SET_GAIN:
+        if (dev->channel == 'a' && (arg != 128 || arg != 64))
+          {
+            /* For channel 'a' only gain of value 128 and 64 are valid */
 
-          ret = -EINVAL;
-          break;
-        }
-      else if (dev->channel == 'b' && arg != 32)
-        {
-          /* For channel 'b' only gain of 32 is valid */
+            ret = -EINVAL;
+            break;
+          }
+        else if (dev->channel == 'b' && arg != 32)
+          {
+            /* For channel 'b' only gain of 32 is valid */
 
-          ret = -EINVAL;
-          break;
-        }
+            ret = -EINVAL;
+            break;
+          }
 
-      dev->gain = arg;
+        dev->gain = arg;
 
-      break;
+        break;
 
-    case HX711_SET_VAL_PER_UNIT:
-      dev->val_per_unit = arg;
-      break;
+      case HX711_SET_VAL_PER_UNIT:
+        dev->val_per_unit = arg;
+        break;
 
-    case HX711_GET_AVERAGE:
+      case HX711_GET_AVERAGE:
         {
           FAR unsigned *ptr = (FAR unsigned *)((uintptr_t)arg);
+
           if (ptr == NULL)
             {
               ret = -EINVAL;
@@ -349,9 +350,10 @@ static int hx711_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
           break;
         }
 
-    case HX711_GET_CHANNEL:
+      case HX711_GET_CHANNEL:
         {
           FAR char *ptr = (FAR char *)((uintptr_t)arg);
+
           if (ptr == NULL)
             {
               ret = -EINVAL;
@@ -362,9 +364,10 @@ static int hx711_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
           break;
         }
 
-    case HX711_GET_GAIN:
+      case HX711_GET_GAIN:
         {
           FAR unsigned char *ptr = (FAR unsigned char *)((uintptr_t)arg);
+
           if (ptr == NULL)
             {
               ret = -EINVAL;
@@ -375,9 +378,10 @@ static int hx711_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
           break;
         }
 
-    case HX711_GET_VAL_PER_UNIT:
+      case HX711_GET_VAL_PER_UNIT:
         {
           FAR unsigned *ptr = (FAR unsigned *)((uintptr_t)arg);
+
           if (ptr == NULL)
             {
               ret = -EINVAL;
@@ -388,9 +392,10 @@ static int hx711_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
           break;
         }
 
-    case HX711_TARE:
+      case HX711_TARE:
         {
           FAR float *precision = (FAR float *)((uintptr_t)arg);
+
           if (precision == NULL)
             {
               ret = -EINVAL;
@@ -401,9 +406,10 @@ static int hx711_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
           break;
         }
 
-    case HX711_SET_SIGN:
+      case HX711_SET_SIGN:
         {
           FAR int *sign = (FAR int *)((uintptr_t)arg);
+
           if (sign == NULL || (*sign != 1 && *sign != -1))
             {
               ret = EINVAL;
@@ -414,8 +420,8 @@ static int hx711_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
           break;
         }
 
-    default:
-      ret = EINVAL;
+      default:
+        ret = EINVAL;
     }
 
   nxmutex_unlock(&dev->excl);
@@ -556,7 +562,6 @@ static int32_t hx711_single_read(FAR struct hx711_dev_s *dev)
     {
       /* Timeout while waiting for chip, assuming chip is not connected */
 
-      nxmutex_unlock(&dev->excl);
       return INT32_MIN;
     }
 
