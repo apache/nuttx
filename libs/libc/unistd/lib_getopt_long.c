@@ -144,6 +144,9 @@ int getopt_long_option(FAR struct getopt_s *go,
 
                     go->go_optarg = NULL;
                     go->go_optopt = longopts[ndx].val;
+                    getopt_print_error(go, argv, noarg_ret,
+                                       "option does not take an argument",
+                                       longopts[ndx].name, -1);
                     return '?';
 
                   case optional_argument:
@@ -212,6 +215,9 @@ int getopt_long_option(FAR struct getopt_s *go,
                         go->go_optarg = NULL;
                         go->go_optopt = longopts[ndx].val;
                         go->go_optind++;
+                        getopt_print_error(go, argv, noarg_ret,
+                                           "option requires an argument",
+                                           longopts[ndx].name, -1);
                         return noarg_ret;
                       }
 

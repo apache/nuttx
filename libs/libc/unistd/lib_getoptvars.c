@@ -44,7 +44,7 @@
 struct getopt_s g_getopt_vars =
 {
   NULL,
-  0,
+  1,
   1,
   '?',
   NULL,

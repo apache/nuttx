@@ -84,6 +84,19 @@ enum getopt_mode_e
 FAR struct getopt_s *getoptvars(void);
 
 /****************************************************************************
+ * Name: getopt_print_error
+ *
+ * Description:
+ *   Print a message about a wrong option on stderr, unless opterr is 0 or
+ *   optstring starts with ':'.
+ *
+ ****************************************************************************/
+
+void getopt_print_error(FAR struct getopt_s *go, FAR char * const argv[],
+                        int noarg_ret, FAR const char *msg,
+                        FAR const char *opt, int len);
+
+/****************************************************************************
  * Name: getopt_common
  *
  * Description:
