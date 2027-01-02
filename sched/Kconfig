@@ -1503,7 +1503,7 @@ config SCHED_INSTRUMENTATION_FILTER
 	default y
 	---help---
 		Enables the filter logic for the instrumentation. If this option
-		is enabled, the instrumentation data passed to sched_note_add()
+		is enabled, the instrumentation data passed to note_add()
 		can be filtered by syscall and IRQ number.
 		The filter logic can be configured by sched_note_filter APIs defined in
 		include/nuttx/sched_note.h.
