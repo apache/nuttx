@@ -810,9 +810,7 @@ static ssize_t ftl_write(FAR struct inode *inode,
 #ifdef FTL_HAVE_RWBUFFER
   if (dev->oflags & O_DIRECT)
     {
-      ssize_t ret = ftl_flush(dev, buffer, start_sector, nsectors);
-
-      return ret < 0 ? ret : nsectors;
+      return ftl_flush(dev, buffer, start_sector, nsectors);
     }
 
   return rwb_write(&dev->rwb, start_sector, nsectors, buffer);
