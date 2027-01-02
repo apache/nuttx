@@ -51,6 +51,59 @@ int weak_function getopt_long_option(FAR struct getopt_s *go,
                                      FAR int *longindex, int noarg_ret);
 
 /****************************************************************************
+ * Name: getopt_next_char
+ *
+ * Description:
+ *   Go to the next character of the argument.  After the last one, optind
+ *   is the index of the next argument, and optptr stays at the end of this
+ *   argument.  Only here can optptr be not NULL when getopt() returns an
+ *   option, so remember the position for the next call.
+ *
+ ****************************************************************************/
+
+static void getopt_next_char(FAR struct getopt_s *go)
+{
+  go->go_optptr++;
+  go->go_bended = *go->go_optptr == '\0';
+  if (go->go_bended)
+    {
+      go->go_optind++;
+    }
+
+  go->go_lastind = go->go_optind;
+}
+
+/****************************************************************************
+ * Name: getopt_is_same_argv
+ *
+ * Description:
+ *   Check if optptr is where the last call left it in this argv.  A program
+ *   can end its loop before getopt() has returned -1, and then optptr can
+ *   point to the arguments of another argv, which do not exist anymore.  So
+ *   it must not be read before this check.
+ *
+ *   This cannot find out all of these cases: the new arguments can be in
+ *   the same place of the memory, and have the same length.
+ *
+ ****************************************************************************/
+
+static bool getopt_is_same_argv(FAR struct getopt_s *go, int argc,
+                                FAR char * const argv[])
+{
+  int ndx = go->go_bended ? go->go_optind - 1 : go->go_optind;
+  FAR const char *end;
+
+  if (ndx < 1 || ndx >= argc || argv[ndx] == NULL)
+    {
+      return false;
+    }
+
+  end = argv[ndx] + strlen(argv[ndx]);
+  return go->go_bended ? go->go_optptr == end :
+                         go->go_optptr > argv[ndx] && go->go_optptr < end;
+}
+
+/****************************************************************************
  * Public Functions
  ****************************************************************************/
 
@@ -162,12 +215,18 @@ int getopt_common(int argc, FAR char * const argv[],
 
       /* The initial value of optind is 1.  If getopt() is called again in
        * the program, optind must be reset to some value <= 1.
+       *
+       * If the program has set optind to something else, continue at the
+       * beginning of this argument.
        */
 
+      if (go->go_binitialized && go->go_optind != go->go_lastind)
+        {
+          go->go_optptr = NULL;
+        }
+
       if (go->go_optind < 1 || !go->go_binitialized ||
-          (go->go_optind == 1 && go->go_optptr != NULL &&
-           (argc <= 1 || argv[1] == NULL || go->go_optptr < argv[1] ||
-            go->go_optptr > argv[1] + strlen(argv[1]))))
+          (go->go_optptr != NULL && !getopt_is_same_argv(go, argc, argv)))
         {
           go->go_optarg       = NULL;
           go->go_optind       = 1;     /* Skip over the program name */
@@ -178,26 +237,15 @@ int getopt_common(int argc, FAR char * const argv[],
 
       /* Are we resuming in the middle, or at the end of a string of
        * arguments? optptr == NULL means that we are started at the
-       * beginning of argv[optind]; *optptr == \0 means that we are
-       * starting at the beginning of optind+1
+       * beginning of argv[optind]; *optptr == \0 means the same after the
+       * end of another argument.
        */
 
       while (!go->go_optptr || !*go->go_optptr)
         {
-          /* We need to start at the beginning of the next argv. Check if we
-           * need to increment optind
+          /* We need to start at the beginning of the next argv.  Check for
+           * the end of the argument list.
            */
-
-          if (go->go_optptr)
-            {
-              /* Yes.. Increment it and check for the case where where we
-               * have processed everything in the argv[] array.
-               */
-
-              go->go_optind++;
-            }
-
-          /* Check for the end of the argument list */
 
           go->go_optptr = go->go_optind < argc ? argv[go->go_optind] : NULL;
           if (!go->go_optptr)
@@ -241,7 +289,7 @@ int getopt_common(int argc, FAR char * const argv[],
       if (*go->go_optptr == ':')
         {
           go->go_optopt = ':';
-          go->go_optptr++;
+          getopt_next_char(go);
           return '?';
         }
 
@@ -369,7 +417,7 @@ int getopt_common(int argc, FAR char * const argv[],
           /* No this character is not in the list of valid options */
 
           go->go_optopt = *go->go_optptr;
-          go->go_optptr++;
+          getopt_next_char(go);
           return '?';
         }
 
@@ -381,7 +429,7 @@ int getopt_common(int argc, FAR char * const argv[],
         {
           /* No, no arguments. Just return the character that we found */
 
-          go->go_optptr++;
+          getopt_next_char(go);
           return *optchar;
         }
 

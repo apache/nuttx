@@ -112,6 +112,8 @@ struct getopt_s
 
   FAR char *go_optptr;       /* Current parsing location */
   bool      go_binitialized; /* true:  getopt() has been initialized */
+  bool      go_bended;       /* true:  optptr is at the end of its argument */
+  int       go_lastind;      /* optind that belongs to optptr */
 };
 
 #ifdef CONFIG_FILE_STREAM
