@@ -114,6 +114,14 @@ if(CONFIG_ESPRESSIF_WIFI)
       ${ESP_HAL_3RDPARTY_REPO}/nuttx/include/mbedtls)
   target_compile_definitions(
     arch PRIVATE "MBEDTLS_CONFIG_FILE=<mbedtls/esp_config.h>")
+  # The global mutexes of this copy do not have the esp_ prefix of its
+  # functions. Add it: Mbed TLS of nuttx-apps defines mutexes with the same
+  # names.
+  foreach(m gmtime key_slot psa_globaldata psa_rngdata readdir)
+    target_compile_definitions(
+      arch
+      PRIVATE mbedtls_threading_${m}_mutex=esp_mbedtls_threading_${m}_mutex)
+  endforeach()
   list(
     APPEND
     SRCS
@@ -161,6 +169,7 @@ if(CONFIG_ESPRESSIF_WIFI)
     ${ESP_HAL_3RDPARTY_REPO}/components/mbedtls/mbedtls/tf-psa-crypto/drivers/builtin/src/psa_crypto_cipher.c
     ${ESP_HAL_3RDPARTY_REPO}/components/mbedtls/mbedtls/tf-psa-crypto/drivers/builtin/src/psa_crypto_mac.c
     ${ESP_HAL_3RDPARTY_REPO}/components/mbedtls/mbedtls/tf-psa-crypto/drivers/builtin/src/psa_crypto_hash.c
+    ${ESP_HAL_3RDPARTY_REPO}/components/mbedtls/mbedtls/tf-psa-crypto/drivers/builtin/src/threading.c
     ${ESP_HAL_3RDPARTY_REPO}/components/mbedtls/mbedtls/tf-psa-crypto/core/psa_crypto_client.c
     ${ESP_HAL_3RDPARTY_REPO}/components/mbedtls/mbedtls/tf-psa-crypto/core/psa_crypto_driver_wrappers_no_static.c
     ${ESP_HAL_3RDPARTY_REPO}/components/mbedtls/mbedtls/tf-psa-crypto/core/psa_crypto_slot_management.c

@@ -182,6 +182,15 @@ if(CONFIG_ESPRESSIF_WIFI)
   target_compile_definitions(
     arch PRIVATE TF_PSA_CRYPTO_USER_CONFIG_FILE=\"mbedtls/esp_config.h\")
 
+  # The global mutexes of this copy do not have the esp_ prefix of its
+  # functions. Add it: Mbed TLS of nuttx-apps defines mutexes with the same
+  # names.
+  foreach(m gmtime key_slot psa_globaldata psa_rngdata readdir)
+    target_compile_definitions(
+      arch
+      PRIVATE mbedtls_threading_${m}_mutex=esp_mbedtls_threading_${m}_mutex)
+  endforeach()
+
   # Ensure PSA crypto initialization is included in the build
   target_link_options(nuttx PRIVATE
                       "SHELL:-u mbedtls_psa_crypto_init_include_impl")
@@ -236,7 +245,8 @@ if(CONFIG_ESPRESSIF_WIFI)
       ${MBEDTLS_BUILTIN_DIR}/psa_crypto_rsa.c
       ${MBEDTLS_BUILTIN_DIR}/psa_crypto_cipher.c
       ${MBEDTLS_BUILTIN_DIR}/psa_crypto_mac.c
-      ${MBEDTLS_BUILTIN_DIR}/psa_crypto_hash.c)
+      ${MBEDTLS_BUILTIN_DIR}/psa_crypto_hash.c
+      ${MBEDTLS_BUILTIN_DIR}/threading.c)
 
   # TF-PSA crypto core (Wireless.mk lines 105–114)
   set(TF_PSA_CORE_SRCS
