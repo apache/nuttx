@@ -487,7 +487,7 @@ static int at25_erase(FAR struct mtd_dev_s *dev,
     }
 
   at25_unlock(priv->dev);
-  return (int)nblocks;
+  return OK;
 }
 
 /****************************************************************************
@@ -647,6 +647,7 @@ static int at25_ioctl(FAR struct mtd_dev_s *dev, int cmd, unsigned long arg)
         {
           FAR struct partition_info_s *info =
             (FAR struct partition_info_s *)arg;
+
           if (info != NULL)
             {
               info->numsectors  = priv->nsectors <<
@@ -661,11 +662,11 @@ static int at25_ioctl(FAR struct mtd_dev_s *dev, int cmd, unsigned long arg)
 
       case MTDIOC_BULKERASE:
         {
-            /* Erase the entire device */
+          /* Erase the entire device */
 
-            at25_lock(priv->dev);
-            ret = at25_bulkerase(priv);
-            at25_unlock(priv->dev);
+          at25_lock(priv->dev);
+          ret = at25_bulkerase(priv);
+          at25_unlock(priv->dev);
         }
         break;
 

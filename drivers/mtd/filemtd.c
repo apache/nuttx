@@ -361,7 +361,7 @@ static int filemtd_erase(FAR struct mtd_dev_s *dev, off_t startblock,
       nbytes -= len;
     }
 
-  return nblocks;
+  return OK;
 }
 
 /****************************************************************************

@@ -476,6 +476,7 @@ static inline uint32_t mx35_addresstocolumn(FAR struct mx35_dev_s *priv,
   else
     {
       uint16_t wraplength = 0x00;
+
       column |= (wraplength & 0xc000);
     }
 
@@ -546,7 +547,7 @@ static int mx35_erase(FAR struct mtd_dev_s *dev,
     }
 
   mx35_unlock(priv->dev);
-  return (int)nblocks;
+  return OK;
 }
 
 /****************************************************************************
@@ -789,6 +790,7 @@ static int mx35_ioctl(FAR struct mtd_dev_s *dev, int cmd, unsigned long arg)
         {
           FAR struct mtd_geometry_s *geo =
                   (FAR struct mtd_geometry_s *)((uintptr_t)arg);
+
           if (geo)
             {
               memset(geo, 0, sizeof(*geo));
@@ -819,6 +821,7 @@ static int mx35_ioctl(FAR struct mtd_dev_s *dev, int cmd, unsigned long arg)
         {
           FAR struct partition_info_s *info =
             (FAR struct partition_info_s *)arg;
+
           if (info != NULL)
             {
               info->numsectors  = priv->nsectors <<
@@ -842,13 +845,14 @@ static int mx35_ioctl(FAR struct mtd_dev_s *dev, int cmd, unsigned long arg)
       case MTDIOC_ECCSTATUS:
         {
           FAR uint8_t *result = (FAR uint8_t *)arg;
+
           *result =
               (priv->eccstatus & MX35_FEATURE_ECC_MASK) >>
                MX35_FEATURE_ECC_OFFSET;
 
           ret = OK;
         }
-      break;
+        break;
 
       default:
         ret = -ENOTTY; /* Bad command */

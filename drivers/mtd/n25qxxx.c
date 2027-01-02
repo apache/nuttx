@@ -1124,6 +1124,7 @@ static void n25qxxx_erase_cache(FAR struct n25qxxx_dev_s *priv, off_t sector)
     {
       off_t esectno  = sector >>
                        (priv->sectorshift - N25QXXX_SECTOR512_SHIFT);
+
       finfo("sector: %jd esectno: %jd\n",
             (intmax_t)sector, (intmax_t)esectno);
 
@@ -1170,6 +1171,7 @@ static int n25qxxx_write_cache(FAR struct n25qxxx_dev_s *priv,
         {
           off_t esectno  = sector >>
                            (priv->sectorshift - N25QXXX_SECTOR512_SHIFT);
+
           finfo("sector: %jd esectno: %jd\n",
                 (intmax_t)sector, (intmax_t)esectno);
 
@@ -1244,7 +1246,7 @@ static int n25qxxx_erase(FAR struct mtd_dev_s *dev,
 
   n25qxxx_unlock(priv->qspi);
 
-  return (int)nblocks;
+  return OK;
 }
 
 /****************************************************************************
@@ -1409,6 +1411,7 @@ static int n25qxxx_ioctl(FAR struct mtd_dev_s *dev,
         {
           FAR struct partition_info_s *info =
             (FAR struct partition_info_s *)arg;
+
           if (info != NULL)
             {
 #ifdef CONFIG_N25QXXX_SECTOR512
@@ -1460,6 +1463,7 @@ static int n25qxxx_ioctl(FAR struct mtd_dev_s *dev,
       case MTDIOC_ERASESTATE:
         {
           FAR uint8_t *result = (FAR uint8_t *)arg;
+
           *result = N25QXXX_ERASED_STATE;
 
           ret = OK;

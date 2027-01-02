@@ -559,7 +559,7 @@ static int nand_erase(FAR struct mtd_dev_s *dev, off_t startblock,
     }
 
   nxmutex_unlock(&nand->lock);
-  return (int)nblocks;
+  return OK;
 }
 
 /****************************************************************************
@@ -779,6 +779,7 @@ static int nand_ioctl(FAR struct mtd_dev_s *dev, int cmd, unsigned long arg)
       case MTDIOC_GEOMETRY:
         {
           FAR struct mtd_geometry_s *geo = (FAR struct mtd_geometry_s *)arg;
+
           if (geo)
             {
               memset(geo, 0, sizeof(*geo));
@@ -795,7 +796,7 @@ static int nand_ioctl(FAR struct mtd_dev_s *dev, int cmd, unsigned long arg)
               geo->erasesize    = nandmodel_getbyteblocksize(model);
               geo->neraseblocks = nandmodel_getdevblocks(model);
               ret               = OK;
-          }
+            }
         }
         break;
 
@@ -803,6 +804,7 @@ static int nand_ioctl(FAR struct mtd_dev_s *dev, int cmd, unsigned long arg)
         {
           FAR struct partition_info_s *info =
             (FAR struct partition_info_s *)arg;
+
           if (info != NULL)
             {
               info->numsectors  = nandmodel_getdevpagesize(model);
@@ -825,6 +827,7 @@ static int nand_ioctl(FAR struct mtd_dev_s *dev, int cmd, unsigned long arg)
       case MTDIOC_ERASESTATE:
         {
           FAR uint8_t *result = (FAR uint8_t *)arg;
+
           *result = 0xff;
           ret = OK;
         }
@@ -833,6 +836,7 @@ static int nand_ioctl(FAR struct mtd_dev_s *dev, int cmd, unsigned long arg)
       case MTDIOC_ERASESECTORS:
         {
           FAR struct mtd_erase_s *erase = (FAR struct mtd_erase_s *)arg;
+
           ret = nand_erase(dev, erase->startblock, erase->nblocks);
         }
         break;
@@ -841,6 +845,7 @@ static int nand_ioctl(FAR struct mtd_dev_s *dev, int cmd, unsigned long arg)
         {
           FAR struct mtd_bad_block_s *bad_block =
                                      (FAR struct mtd_bad_block_s *)arg;
+
           bad_block->bad_flag = nand_isbad(dev, bad_block->block_num);
           ret = OK;
         }

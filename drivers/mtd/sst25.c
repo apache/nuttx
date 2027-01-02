@@ -363,20 +363,20 @@ static inline int sst25_readid(struct sst25_dev_s *priv)
 
       switch (capacity)
         {
-           case SST25_JEDEC_VF032_CAPACITY:
-              priv->sectorshift = SST25_VF032_SECTOR_SHIFT;
-              priv->nsectors    = SST25_VF032_NSECTORS;
-              return OK;
+          case SST25_JEDEC_VF032_CAPACITY:
+            priv->sectorshift = SST25_VF032_SECTOR_SHIFT;
+            priv->nsectors    = SST25_VF032_NSECTORS;
+            return OK;
 
-           case SST25_JEDEC_VF016_CAPACITY:
-              priv->sectorshift = SST25_VF016_SECTOR_SHIFT;
-              priv->nsectors    = SST25_VF016_NSECTORS;
-              return OK;
+          case SST25_JEDEC_VF016_CAPACITY:
+            priv->sectorshift = SST25_VF016_SECTOR_SHIFT;
+            priv->nsectors    = SST25_VF016_NSECTORS;
+            return OK;
 
-            /* Support for this part is not implemented yet */
+          /* Support for this part is not implemented yet */
 
-            default:
-              break;
+          default:
+            break;
         }
     }
 
@@ -936,6 +936,7 @@ static void sst25_cacheerase(struct sst25_dev_s *priv, off_t sector)
   if (!IS_ERASED(priv))
     {
       off_t esectno  = sector >> (priv->sectorshift - SST25_SECTOR_SHIFT);
+
       finfo("sector: %ld esectno: %d\n", sector, esectno);
 
       sst25_sectorerase(priv, esectno);
@@ -981,6 +982,7 @@ static void sst25_cachewrite(FAR struct sst25_dev_s *priv,
         {
           off_t esectno  = sector >>
                           (priv->sectorshift - SST25_SECTOR_SHIFT);
+
           finfo("sector: %ld esectno: %d\n", sector, esectno);
 
           sst25_sectorerase(priv, esectno);
@@ -1043,7 +1045,7 @@ static int sst25_erase(FAR struct mtd_dev_s *dev,
 #endif
 
   sst25_unlock(priv->dev);
-  return (int)nblocks;
+  return OK;
 #endif
 }
 
@@ -1167,6 +1169,7 @@ static int sst25_ioctl(FAR struct mtd_dev_s *dev, int cmd, unsigned long arg)
         {
           FAR struct mtd_geometry_s *geo = (FAR struct mtd_geometry_s *)
                                            ((uintptr_t)arg);
+
           if (geo)
             {
               memset(geo, 0, sizeof(*geo));
@@ -1203,6 +1206,7 @@ static int sst25_ioctl(FAR struct mtd_dev_s *dev, int cmd, unsigned long arg)
         {
           FAR struct partition_info_s *info =
             (FAR struct partition_info_s *)arg;
+
           if (info != NULL)
             {
 #ifdef CONFIG_SST25_SECTOR512
@@ -1222,17 +1226,18 @@ static int sst25_ioctl(FAR struct mtd_dev_s *dev, int cmd, unsigned long arg)
 
       case MTDIOC_BULKERASE:
         {
-            /* Erase the entire device */
+          /* Erase the entire device */
 
-            sst25_lock(priv->dev);
-            ret = sst25_chiperase(priv);
-            sst25_unlock(priv->dev);
+          sst25_lock(priv->dev);
+          ret = sst25_chiperase(priv);
+          sst25_unlock(priv->dev);
         }
         break;
 
       case MTDIOC_ERASESTATE:
         {
           FAR uint8_t *result = (FAR uint8_t *)arg;
+
           *result = SST25_ERASED_STATE;
 
           ret = OK;

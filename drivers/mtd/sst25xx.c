@@ -663,7 +663,7 @@ static int sst25xx_erase(FAR struct mtd_dev_s *dev, off_t startblock,
     }
 
   sst25xx_unlock(priv->dev);
-  return (int)nblocks;
+  return OK;
 }
 
 /****************************************************************************
@@ -871,6 +871,7 @@ static int sst25xx_ioctl(FAR struct mtd_dev_s *dev, int cmd,
         {
           FAR struct mtd_geometry_s *geo = (FAR struct mtd_geometry_s *)
                                            ((uintptr_t)arg);
+
           if (geo)
             {
               memset(geo, 0, sizeof(*geo));
@@ -901,6 +902,7 @@ static int sst25xx_ioctl(FAR struct mtd_dev_s *dev, int cmd,
         {
           FAR struct partition_info_s *info =
             (FAR struct partition_info_s *)arg;
+
           if (info != NULL)
             {
               info->numsectors  = priv->nsectors *
@@ -915,11 +917,11 @@ static int sst25xx_ioctl(FAR struct mtd_dev_s *dev, int cmd,
 
       case MTDIOC_BULKERASE:
         {
-            /* Erase the entire device */
+          /* Erase the entire device */
 
-            sst25xx_lock(priv->dev);
-            ret = sst25xx_bulkerase(priv);
-            sst25xx_unlock(priv->dev);
+          sst25xx_lock(priv->dev);
+          ret = sst25xx_bulkerase(priv);
+          sst25xx_unlock(priv->dev);
         }
         break;
 

@@ -851,7 +851,7 @@ static int m25p_erase(FAR struct mtd_dev_s *dev,
     }
 
   m25p_unlock(priv->dev);
-  return (int)nblocks;
+  return OK;
 }
 
 /****************************************************************************
@@ -1056,6 +1056,7 @@ static int m25p_ioctl(FAR struct mtd_dev_s *dev, int cmd, unsigned long arg)
         {
           FAR struct mtd_geometry_s *geo = (FAR struct mtd_geometry_s *)
                                            ((uintptr_t)arg);
+
           if (geo)
             {
               memset(geo, 0, sizeof(*geo));
@@ -1100,6 +1101,7 @@ static int m25p_ioctl(FAR struct mtd_dev_s *dev, int cmd, unsigned long arg)
         {
           FAR struct partition_info_s *info =
             (FAR struct partition_info_s *)arg;
+
           if (info != NULL)
             {
               info->numsectors  = priv->nsectors <<
@@ -1114,11 +1116,11 @@ static int m25p_ioctl(FAR struct mtd_dev_s *dev, int cmd, unsigned long arg)
 
       case MTDIOC_BULKERASE:
         {
-            /* Erase the entire device */
+          /* Erase the entire device */
 
-            m25p_lock(priv->dev);
-            ret = m25p_bulkerase(priv);
-            m25p_unlock(priv->dev);
+          m25p_lock(priv->dev);
+          ret = m25p_bulkerase(priv);
+          m25p_unlock(priv->dev);
         }
         break;
 

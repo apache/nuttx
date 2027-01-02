@@ -636,6 +636,7 @@ int mx25rxx_erase(FAR struct mtd_dev_s *dev,
    */
 
   unsigned int sectorsperblock = (64 * 1024) >> priv->sectorshift;
+
   while (blocksleft > 0)
     {
       /* Check if current block is aligned on 64k block to speed up erase */
@@ -662,7 +663,7 @@ int mx25rxx_erase(FAR struct mtd_dev_s *dev,
 
   mx25rxx_unlock(priv->qspi);
 
-  return (int)nblocks;
+  return OK;
 }
 
 ssize_t mx25rxx_bread(FAR struct mtd_dev_s *dev, off_t startblock,
@@ -808,6 +809,7 @@ int mx25rxx_ioctl(FAR struct mtd_dev_s *dev, int cmd, unsigned long arg)
         {
           FAR struct partition_info_s *info =
             (FAR struct partition_info_s *)arg;
+
           if (info != NULL)
             {
 #ifdef CONFIG_MX25RXX_SECTOR512
@@ -839,6 +841,7 @@ int mx25rxx_ioctl(FAR struct mtd_dev_s *dev, int cmd, unsigned long arg)
       case MTDIOC_ERASESTATE:
         {
           FAR uint8_t *result = (FAR uint8_t *)arg;
+
           *result = MX25RXX_ERASED_STATE;
 
           ret = OK;
@@ -1050,6 +1053,7 @@ static void mx25rxx_erase_cache(FAR struct mx25rxx_dev_s *priv, off_t sector)
     {
       off_t esectno  = sector >>
                       (priv->sectorshift - MX25RXX_SECTOR512_SHIFT);
+
       finfo("sector: %jd esectno: %jd\n",
             (intmax_t)sector, (intmax_t)esectno);
 
@@ -1096,6 +1100,7 @@ static int mx25rxx_write_cache(FAR struct mx25rxx_dev_s *priv,
         {
           off_t esectno  = sector >>
                            (priv->sectorshift - MX25RXX_SECTOR512_SHIFT);
+
           finfo("sector: %jd esectno: %jd\n",
                 (intmax_t)sector, (intmax_t)esectno);
 
