@@ -35,6 +35,13 @@
 #include <nuttx/debug.h>
 
 #include <nuttx/signal.h>
+#ifdef HAVE_SIGEV_PTHREAD
+#  include <nuttx/lib/lib.h>
+#  include <nuttx/pthread.h>
+#  include <nuttx/tls_task.h>
+#  include "group/group.h"
+#  include "pthread/pthread.h"
+#endif
 
 #ifdef CONFIG_FDPIC
 #  include <nuttx/fdpic.h>
@@ -42,6 +49,119 @@
 
 #include "sched/sched.h"
 #include "signal/signal.h"
+
+#ifdef HAVE_SIGEV_PTHREAD
+/****************************************************************************
+ * Private Types
+ ****************************************************************************/
+
+struct sigthread_s
+{
+  struct work_s work;
+  FAR struct task_group_s *group;
+  pthread_attr_t attr;
+  pthread_trampoline_t trampoline;
+  sigev_notify_function_t function;
+  union sigval value;
+  pid_t pid;
+  bool oneshot;
+};
+
+/****************************************************************************
+ * Private Functions
+ ****************************************************************************/
+
+/****************************************************************************
+ * Name: nxsig_thread_worker
+ ****************************************************************************/
+
+static void nxsig_thread_worker(FAR void *arg)
+{
+  FAR struct sigthread_s *thread = arg;
+  FAR struct task_group_s *group = thread->group;
+  FAR struct tcb_s *parent;
+  FAR struct tcb_s *member;
+  pid_t pid = INVALID_PROCESS_ID;
+  irqstate_t flags;
+  int ret;
+
+  /* Timers outlive their creator.  Prefer the registering thread, but
+   * inherit from a live member of the same group if it has left.
+   */
+
+  flags = enter_critical_section();
+  spin_lock(&group->tg_lock);
+  sq_for_every_entry(&group->tg_members, member, struct tcb_s, member)
+    {
+      if ((atomic_read(&member->shared_flags) &
+           (TCB_FLAG_EXIT_PROCESSING | TCB_FLAG_GROUP_LEFT)) == 0)
+        {
+          pid = member->pid;
+          if (pid == thread->pid)
+            {
+              break;
+            }
+        }
+    }
+
+  spin_unlock(&group->tg_lock);
+  parent = pid < 0 ? NULL : nxsched_get_tcb(pid);
+  leave_critical_section(flags);
+
+  if (parent != NULL && parent->group == thread->group &&
+      (atomic_read(&parent->shared_flags) &
+       (TCB_FLAG_EXIT_PROCESSING | TCB_FLAG_GROUP_LEFT)) == 0 &&
+      (parent->group->tg_flags & GROUP_FLAG_EXITING) == 0)
+    {
+      ret = pthread_create_for(parent, thread->trampoline, NULL,
+                               &thread->attr,
+                               (pthread_startroutine_t)thread->function,
+                               thread->value.sival_ptr);
+      if (ret != OK)
+        {
+          serr("ERROR: SIGEV_THREAD creation failed: %d\n", ret);
+        }
+    }
+
+  nxsched_put_tcb(parent);
+  if (thread->oneshot)
+    {
+      nxsig_release_thread(thread);
+    }
+}
+
+/****************************************************************************
+ * Name: nxsig_thread_queue
+ ****************************************************************************/
+
+static int nxsig_thread_queue(FAR struct sigwork_s *work)
+{
+  FAR struct sigthread_s *thread = work->thread;
+  int ret;
+
+  /* mq_notify() detaches its registration before sending.  Transfer the
+   * work item too, so a new registration cannot change a queued callback.
+   */
+
+  if (thread->oneshot)
+    {
+      work->thread = NULL;
+      ret = work_queue(SIG_EVTHREAD_WORK, &thread->work,
+                       nxsig_thread_worker, thread, 0);
+      if (ret < 0)
+        {
+          nxsig_release_thread(thread);
+        }
+    }
+  else
+    {
+      ret = work_queue(SIG_EVTHREAD_WORK, &work->work,
+                       nxsig_thread_worker, thread, 0);
+    }
+
+  return ret;
+}
+#endif
 
 #ifdef CONFIG_FDPIC
 /****************************************************************************
@@ -82,6 +202,83 @@ static void nxsig_notification_worker(FAR void *arg)
  * Public Functions
  ****************************************************************************/
 
+#ifdef HAVE_SIGEV_PTHREAD
+/****************************************************************************
+ * Name: nxsig_prepare_thread
+ *
+ * Description:
+ *   Capture the registering task's attributes before the caller may
+ *   destroy its pthread_attr_t.  A timer can start overlapping callbacks,
+ *   so the stack must be allocated separately for each invocation.
+ *
+ ****************************************************************************/
+
+int nxsig_prepare_thread(FAR const struct sigevent *event, bool oneshot,
+                         FAR struct sigthread_s **result)
+{
+  FAR struct tcb_s *parent = this_task();
+  FAR struct task_group_s *group = parent->group;
+  FAR const pthread_attr_t *attr = event->sigev_notify_attributes;
+  FAR struct sigthread_s *thread;
+
+  *result = NULL;
+  if (event->sigev_notify_function == NULL)
+    {
+      return -EINVAL;
+    }
+
+  if ((group->tg_flags & GROUP_FLAG_KERNEL) != 0)
+    {
+      return OK;
+    }
+
+  if (group->tg_info == NULL ||
+      group->tg_info->ta_sigtramp == NULL ||
+      (attr != NULL && (attr->stackaddr != NULL ||
+                        attr->stacksize < PTHREAD_STACK_MIN)))
+    {
+      return -EINVAL;
+    }
+
+  thread = kmm_zalloc(sizeof(*thread));
+  if (thread == NULL)
+    {
+      return -ENOMEM;
+    }
+
+  thread->attr = attr != NULL ? *attr : g_default_pthread_attr;
+  if (attr == NULL)
+    {
+      thread->attr.priority = parent->sched_priority;
+      thread->attr.stacksize = lib_get_stacksize(thread->attr.stacksize);
+    }
+
+  thread->attr.detachstate = PTHREAD_CREATE_DETACHED;
+  thread->function = event->sigev_notify_function;
+  thread->value = event->sigev_value;
+  thread->trampoline = group->tg_info->ta_sigtramp;
+  thread->pid = parent->pid;
+  thread->group = group;
+  thread->oneshot = oneshot;
+  atomic_add(&group->tg_refs, 1);
+  *result = thread;
+  return OK;
+}
+
+/****************************************************************************
+ * Name: nxsig_release_thread
+ ****************************************************************************/
+
+void nxsig_release_thread(FAR struct sigthread_s *thread)
+{
+  if (thread != NULL)
+    {
+      group_drop(thread->group);
+      kmm_free(thread);
+    }
+}
+#endif
+
 /****************************************************************************
  * Name: nxsig_event_valid
  *
@@ -102,6 +299,14 @@ int nxsig_event_valid(FAR const struct sigevent *event)
 {
   FAR struct tcb_s *target;
 
+#ifdef HAVE_SIGEV_PTHREAD
+  if ((event->sigev_notify & SIGEV_THREAD) != 0 &&
+      event->sigev_notify != SIGEV_THREAD)
+    {
+      return -EINVAL;
+    }
+
+#endif
   if ((event->sigev_notify & SIGEV_SIGNAL) == 0)
     {
       return OK;
@@ -211,6 +416,14 @@ int nxsig_notification_source(pid_t pid, FAR struct sigevent *event,
 
   else if (event->sigev_notify & SIGEV_THREAD)
     {
+#ifdef HAVE_SIGEV_PTHREAD
+      if ((source != NULL || code == SI_MESGQ) && work != NULL &&
+          work->thread != NULL)
+        {
+          return nxsig_thread_queue(work);
+        }
+#endif
+
 #ifdef CONFIG_FDPIC
       /* The work item may sit in the queue beyond the life of the
        * caller's sigevent, so snapshot the value and the callback.

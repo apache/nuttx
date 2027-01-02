@@ -132,6 +132,9 @@ int timer_release(FAR struct posix_timer_s *timer)
       /* Cancel any pending notification */
 
       nxsig_cancel_notification(&timer->pt_work);
+#ifdef HAVE_SIGEV_PTHREAD
+      nxsig_release_thread(timer->pt_work.thread);
+#endif
 
       /* Release the timer structure */
 

@@ -174,6 +174,9 @@ struct task_info_s
   unsigned short int    ta_seed48[7];
 #ifndef CONFIG_DISABLE_PTHREAD
   int                   ta_pthread_concurrency_level;
+#  if defined(CONFIG_SIG_EVTHREAD) && !defined(CONFIG_FDPIC)
+  pthread_trampoline_t  ta_sigtramp;
+#  endif
 #endif
 
 #if CONFIG_TLS_TASK_NELEM > 0

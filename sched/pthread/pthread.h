@@ -57,8 +57,13 @@ extern "C"
 
 struct task_group_s;  /* Forward reference */
 
-int pthread_setup_scheduler(FAR struct tcb_s *tcb, int priority,
-                            start_t start, pthread_startroutine_t entry);
+int pthread_create_for(FAR struct tcb_s *parent,
+                       pthread_trampoline_t trampoline,
+                       FAR pthread_t *thread, FAR const pthread_attr_t *attr,
+                       pthread_startroutine_t entry, pthread_addr_t arg);
+int pthread_setup_scheduler(FAR struct tcb_s *tcb, FAR struct tcb_s *parent,
+                            int priority, start_t start,
+                            pthread_startroutine_t entry);
 
 int pthread_completejoin(pid_t pid, FAR void *exit_value);
 void pthread_destroyjoin(FAR struct task_group_s *group,

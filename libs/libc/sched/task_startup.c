@@ -30,10 +30,34 @@
 #include <stdlib.h>
 #include <assert.h>
 #include <nuttx/debug.h>
+#ifdef CONFIG_SIG_EVTHREAD
+#  include <nuttx/signal.h>
+#  include <nuttx/tls_task.h>
+#endif
 
 #include "libc.h"
 
 #ifndef CONFIG_BUILD_KERNEL
+
+#ifdef HAVE_SIGEV_PTHREAD
+/****************************************************************************
+ * Name: sigthread_startup
+ *
+ * Description:
+ *   Invoke the notification in user mode with the original sigval.
+ *
+ ****************************************************************************/
+
+static void sigthread_startup(pthread_startroutine_t entry,
+                              pthread_addr_t arg)
+{
+  union sigval value;
+
+  value.sival_ptr = arg;
+  ((sigev_notify_function_t)entry)(value);
+  pthread_exit(NULL);
+}
+#endif
 
 /****************************************************************************
  * Public Functions
@@ -57,6 +81,15 @@
 
 void nxtask_startup(main_t entrypt, int argc, FAR char *argv[])
 {
+#ifdef HAVE_SIGEV_PTHREAD
+  FAR struct task_info_s *info = task_get_info();
+
+  if (info != NULL)
+    {
+      info->ta_sigtramp = sigthread_startup;
+    }
+#endif
+
   DEBUGASSERT(entrypt);
 
   /* Call the 'main' entry point passing argc and argv, calling exit()

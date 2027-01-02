@@ -43,6 +43,7 @@
 
 #include "sched/sched.h"
 #include "timer/timer.h"
+#include "signal/signal.h"
 
 #ifndef CONFIG_DISABLE_POSIX_TIMERS
 
@@ -232,6 +233,22 @@ int timer_create(clockid_t clockid, FAR struct sigevent *evp,
               /* Yes, copy the entire struct sigevent content */
 
               memcpy(&ret->pt_event, evp, sizeof(struct sigevent));
+
+#ifdef HAVE_SIGEV_PTHREAD
+              if (ret->pt_event.sigev_notify == SIGEV_THREAD)
+                {
+                  int err;
+
+                  err = nxsig_prepare_thread(&ret->pt_event, false,
+                                             &ret->pt_work.thread);
+                  if (err < 0)
+                    {
+                      timer_release(ret);
+                      set_errno(-err);
+                      return ERROR;
+                    }
+                }
+#endif
 
 #if defined(CONFIG_FDPIC) && defined(CONFIG_SIG_EVTHREAD)
               /* Record the callback here, where this still runs in the

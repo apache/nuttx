@@ -81,6 +81,7 @@ const pthread_attr_t g_default_pthread_attr = PTHREAD_ATTR_INITIALIZER;
  *
  * Input Parameters:
  *   tcb        - Address of the new task's TCB
+ *   parent     - Thread whose name is inherited
  *   trampoline - User space pthread startup function
  *   arg        - The argument to provide to the pthread on startup.
  *
@@ -161,13 +162,14 @@ static void pthread_start(void)
  ****************************************************************************/
 
 /****************************************************************************
- * Name:  nx_pthread_create
+ * Name: pthread_create_for
  *
  * Description:
  *   This function creates and activates a new thread with specified
  *   attributes.
  *
  * Input Parameters:
+ *    parent     - The task whose group the new thread joins
  *    trampoline - The user space startup function
  *    thread     - The pthread handle to be used
  *    attr       - It points to a pthread_attr_t structure whose contents are
@@ -182,14 +184,14 @@ static void pthread_start(void)
  *
  ****************************************************************************/
 
-int nx_pthread_create(pthread_trampoline_t trampoline, FAR pthread_t *thread,
-                      FAR const pthread_attr_t *attr,
-                      pthread_startroutine_t entry, pthread_addr_t arg)
+int pthread_create_for(FAR struct tcb_s *parent,
+                       pthread_trampoline_t trampoline,
+                       FAR pthread_t *thread, FAR const pthread_attr_t *attr,
+                       pthread_startroutine_t entry, pthread_addr_t arg)
 {
   pthread_attr_t default_attr = g_default_pthread_attr;
   FAR struct tcb_s *ptcb;
   struct sched_param param;
-  FAR struct tcb_s *parent;
   irqstate_t flags;
   int policy;
   int ret;
@@ -201,7 +203,6 @@ int nx_pthread_create(pthread_trampoline_t trampoline, FAR pthread_t *thread,
       return EINVAL;
     }
 
-  parent = this_task();
   DEBUGASSERT(parent != NULL);
 
   /* If attributes were not supplied, use the default attributes */
@@ -268,12 +269,12 @@ int nx_pthread_create(pthread_trampoline_t trampoline, FAR pthread_t *thread,
    * group).
    */
 
-  group_bind(ptcb);
+  group_bind(ptcb, parent);
 
 #ifdef CONFIG_ARCH_ADDRENV
   /* Share the address environment of the parent task group. */
 
-  ret = addrenv_join(this_task(), ptcb);
+  ret = addrenv_join(parent, ptcb);
   if (ret < 0)
     {
       goto errout_with_tcb;
@@ -328,7 +329,7 @@ int nx_pthread_create(pthread_trampoline_t trampoline, FAR pthread_t *thread,
        * thread.
        */
 
-      ret = nxsched_get_param(0, &param);
+      ret = nxsched_get_param(parent->pid, &param);
       if (ret < 0)
         {
           goto errout_with_tcb;
@@ -336,7 +337,7 @@ int nx_pthread_create(pthread_trampoline_t trampoline, FAR pthread_t *thread,
 
       /* Get the scheduler policy for this thread */
 
-      policy = nxsched_get_scheduler(0);
+      policy = nxsched_get_scheduler(parent->pid);
       if (policy < 0)
         {
           ret = policy;
@@ -418,8 +419,8 @@ int nx_pthread_create(pthread_trampoline_t trampoline, FAR pthread_t *thread,
 
   /* Initialize the task control block */
 
-  ret = pthread_setup_scheduler(ptcb, param.sched_priority, pthread_start,
-                                entry);
+  ret = pthread_setup_scheduler(ptcb, parent, param.sched_priority,
+                                pthread_start, entry);
   if (ret != OK)
     {
       ret = -EBUSY;
@@ -494,7 +495,8 @@ int nx_pthread_create(pthread_trampoline_t trampoline, FAR pthread_t *thread,
    */
 
   flags = enter_critical_section();
-  if ((parent->group->tg_flags & GROUP_FLAG_EXITING) != 0)
+  if ((parent->group->tg_flags & GROUP_FLAG_EXITING) != 0 ||
+      (atomic_read(&parent->shared_flags) & TCB_FLAG_GROUP_LEFT) != 0)
     {
       leave_critical_section(flags);
 
@@ -562,4 +564,16 @@ errout_with_tcb:
 
   nxsched_release_tcb(ptcb, TCB_FLAG_TTYPE_PTHREAD);
   return -ret;
+}
+
+/****************************************************************************
+ * Name: nx_pthread_create
+ ****************************************************************************/
+
+int nx_pthread_create(pthread_trampoline_t trampoline, FAR pthread_t *thread,
+                      FAR const pthread_attr_t *attr,
+                      pthread_startroutine_t entry, pthread_addr_t arg)
+{
+  return pthread_create_for(this_task(), trampoline, thread, attr,
+                            entry, arg);
 }

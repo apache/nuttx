@@ -41,6 +41,7 @@
 
 #include "sched/sched.h"
 #include "mqueue/mqueue.h"
+#include "signal/signal.h"
 
 /****************************************************************************
  * Public Functions
@@ -102,6 +103,9 @@
 int mq_notify(mqd_t mqdes, FAR const struct sigevent *notification)
 {
 #ifndef CONFIG_DISABLE_MQUEUE_NOTIFICATION
+#ifdef HAVE_SIGEV_PTHREAD
+  FAR struct sigthread_s *thread = NULL;
+#endif
   FAR struct mqueue_inode_s *msgq;
   FAR struct inode *inode;
   FAR struct file *filep;
@@ -147,11 +151,20 @@ int mq_notify(mqd_t mqdes, FAR const struct sigevent *notification)
 
 #ifdef CONFIG_SIG_EVTHREAD
           case SIGEV_THREAD:
+#ifdef HAVE_SIGEV_PTHREAD
+            errval = nxsig_prepare_thread(notification, true, &thread);
+            if (errval < 0)
+              {
+                errval = -errval;
+                goto errout_with_filep;
+              }
+#else
             if (notification->sigev_notify_function == NULL)
               {
                 errval = EINVAL;
                 goto errout_with_filep;
               }
+#endif
             break;
 #endif
 
@@ -185,6 +198,9 @@ int mq_notify(mqd_t mqdes, FAR const struct sigevent *notification)
 
           msgq->ntpid = rtcb->pid;
           msgq->ntfile = filep;
+#ifdef HAVE_SIGEV_PTHREAD
+          msgq->ntwork.thread = thread;
+#endif
 
 #if defined(CONFIG_FDPIC) && defined(CONFIG_SIG_EVTHREAD)
           /* Record the callback here, where this still runs in the
@@ -230,6 +246,10 @@ int mq_notify(mqd_t mqdes, FAR const struct sigevent *notification)
       msgq->ntpid = INVALID_PROCESS_ID;
       msgq->ntfile = NULL;
       nxsig_cancel_notification(&msgq->ntwork);
+#ifdef HAVE_SIGEV_PTHREAD
+      nxsig_release_thread(msgq->ntwork.thread);
+      msgq->ntwork.thread = NULL;
+#endif
     }
 
   leave_critical_section(flags);
@@ -240,6 +260,9 @@ errout:
   leave_critical_section(flags);
 
 errout_with_filep:
+#ifdef HAVE_SIGEV_PTHREAD
+  nxsig_release_thread(thread);
+#endif
   file_put(filep);
 
 errout_without_lock:

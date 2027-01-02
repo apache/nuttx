@@ -66,7 +66,7 @@ void group_init_rlimit(FAR struct task_group_s *group,
                        FAR struct task_group_s *parent);
 void group_initialize(FAR struct tcb_s *tcb);
 #ifndef CONFIG_DISABLE_PTHREAD
-void group_bind(FAR struct tcb_s *tcb);
+void group_bind(FAR struct tcb_s *tcb, FAR struct tcb_s *ptcb);
 void group_join(FAR struct tcb_s *tcb);
 #endif
 void group_leave(FAR struct tcb_s *tcb);

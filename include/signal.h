@@ -360,7 +360,7 @@ typedef struct sigevent
 
           sigev_notify_function_t _function;
 
-          /* Notification attributes (not used) */
+          /* Notification thread attributes */
 
           FAR struct pthread_attr_s *_attribute;
         } _sigev_thread;

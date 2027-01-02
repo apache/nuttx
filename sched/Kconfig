@@ -1992,12 +1992,10 @@ config SIG_EVTHREAD
 	depends on !BUILD_KERNEL && SCHED_WORKQUEUE
 	select LIBC_USRWORK if BUILD_PROTECTED
 	---help---
-		Built in support for the SIGEV_THREAD signal deliver method.
-
-		NOTE: The current implementation uses a work queue to notify the
-		client.  This, however, would only work in the FLAT build.  A
-		different mechanism would need to be development to support this
-		feature on the PROTECTED or KERNEL build.
+		Deliver SIGEV_THREAD notifications. POSIX timers and message
+		queues use detached threads in the registering task group when
+		pthreads are enabled and FDPIC is disabled. Other notifications
+		run on the work queue.
 
 config SIG_EVTHREAD_HPWORK
 	bool "SIGEV_EVTHREAD use HPWORK"
