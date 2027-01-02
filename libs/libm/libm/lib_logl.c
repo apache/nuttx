@@ -33,6 +33,7 @@
 
 #include <math.h>
 #include <float.h>
+#include <errno.h>
 
 /****************************************************************************
  * Pre-processor Definitions
@@ -60,6 +61,20 @@ long double logl(long double x)
   long double epsilon;
   long double rf;
   int iter;
+
+  /* The iteration below only works for positive numbers */
+
+  if (x < 0.0L)
+    {
+      set_errno(EDOM);
+      return NAN_L;
+    }
+
+  if (x == 0.0L)
+    {
+      set_errno(ERANGE);
+      return -INFINITY_L;
+    }
 
   y = 0.0;
   y_old = 1.0;
@@ -100,7 +115,7 @@ long double logl(long double x)
 
   if (y == -LDBL_MAX_EXP_X)
     {
-      return INFINITY_L;
+      return -INFINITY_L;
     }
 
   return y;

@@ -33,6 +33,7 @@
 
 #include <math.h>
 #include <float.h>
+#include <errno.h>
 
 /****************************************************************************
  * Pre-processor Definitions
@@ -65,6 +66,20 @@ double log(double x)
   double epsilon;
   double rf; /* epsilon relax factor */
   int    iter;
+
+  /* The iteration below only works for positive numbers */
+
+  if (x < 0.0)
+    {
+      set_errno(EDOM);
+      return NAN;
+    }
+
+  if (x == 0.0)
+    {
+      set_errno(ERANGE);
+      return -INFINITY;
+    }
 
   y = 0.0;
   y_old = 1.0;
@@ -105,7 +120,7 @@ double log(double x)
 
   if (y == -DBL_MAX_EXP_X)
     {
-      return INFINITY;
+      return -INFINITY;
     }
 
   return y;
