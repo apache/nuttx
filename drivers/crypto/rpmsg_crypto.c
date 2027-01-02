@@ -50,7 +50,7 @@ struct rpmsg_crypto_session_s
   uint64_t  tid;     /* The session id */
   int       result;  /* The return value of the remote call */
   FAR void *data;    /* The return data buffer of the remote call */
-  uint32_t  offset;  /* CBIMM: accumulated output offset */
+  uint32_t  offset;  /* Accumulated output offset */
   uint32_t  seq;     /* Request sequence, a reply must carry the same */
 };
 
@@ -528,7 +528,6 @@ static int rpmsg_crypto_fill_data_request(
         data->op_flf.sym.op_type = VIRTIO_CRYPTO_SYM_OP_CIPHER;
         data->op_flf.sym.op_type_flf.cipher.src_data_len = crp->crp_ilen;
         data->op_flf.sym.op_type_flf.cipher.dst_data_len = crp->crp_olen;
-        crp->crp_opaque = crp->crp_dst;
         break;
       case VIRTIO_CRYPTO_SERVICE_HASH:
         header->opcode = VIRTIO_CRYPTO_HASH;
@@ -584,7 +583,6 @@ rpmsg_crypto_process_endec(FAR struct rpmsg_crypto_s *rdev,
                            FAR struct cryptop *crp)
 {
   FAR struct rpmsg_crypto_process_s *msg;
-  FAR struct rpmsg_crypto_process_s *rsp;
   FAR char *buf;
   uint32_t header_size;
   uint32_t data_size;
@@ -654,22 +652,19 @@ rpmsg_crypto_process_endec(FAR struct rpmsg_crypto_s *rdev,
                                    header_size + data_size, !async);
       if (ret < 0)
         {
-          return ret;
-        }
+          if (session->result != 0)
+            {
+              return OK;
+            }
 
-      if (!async && session->data != NULL)
-        {
-          rsp = session->data;
-          memcpy(crp->crp_dst + offset, rsp->buf, data_size);
-          rpmsg_release_rx_buffer(&rdev->ept, rsp);
-          session->data = NULL;
+          return ret;
         }
 
       remaining -= data_size;
       offset += data_size;
     }
 
-  return async ? OK : session->result;
+  return OK;
 }
 
 static int
@@ -679,7 +674,6 @@ rpmsg_crypto_process_hash_mac(FAR struct rpmsg_crypto_s *rdev,
                               FAR struct cryptop *crp)
 {
   FAR struct rpmsg_crypto_process_s *msg;
-  FAR struct rpmsg_crypto_process_s *rsp;
   uint32_t flags = crp->crp_desc->crd_flags;
   uint32_t offset = 0;
   uint32_t data_size;
@@ -724,20 +718,17 @@ rpmsg_crypto_process_hash_mac(FAR struct rpmsg_crypto_s *rdev,
                                    !(flags & CRD_F_UPDATE) && !async);
       if (ret < 0)
         {
-          return ret;
-        }
+          if (session->result != 0)
+            {
+              return OK;
+            }
 
-      if (!async && session->data != NULL)
-        {
-          rsp = session->data;
-          memcpy(crp->crp_mac, rsp->buf, crp->crp_olen);
-          rpmsg_release_rx_buffer(&rdev->ept, rsp);
-          session->data = NULL;
+          return ret;
         }
     }
   while (remaining > 0);
 
-  return async ? OK : session->result;
+  return OK;
 }
 
 static int
@@ -814,7 +805,7 @@ rpmsg_crypto_process_aead_update_aad(
     }
   while (remaining > 0);
 
-  return session->result;
+  return OK;
 }
 
 static int
@@ -824,7 +815,6 @@ rpmsg_crypto_process_aead_update(FAR struct rpmsg_crypto_s *rdev,
                                  FAR struct cryptop *crp)
 {
   FAR struct rpmsg_crypto_process_s *msg;
-  FAR struct rpmsg_crypto_process_s *rsp;
   FAR char *buf;
   uint32_t remaining = crp->crp_ilen;
   uint32_t flags = crp->crp_desc->crd_flags;
@@ -890,19 +880,16 @@ rpmsg_crypto_process_aead_update(FAR struct rpmsg_crypto_s *rdev,
                                    len, !async);
       if (ret < 0)
         {
-          return ret;
-        }
+          if (session->result != 0)
+            {
+              return OK;
+            }
 
-      if (!async && session->data != NULL)
-        {
-          rsp = session->data;
-          memcpy(crp->crp_dst + offset - datalen, rsp->buf, datalen);
-          rpmsg_release_rx_buffer(&rdev->ept, rsp);
-          session->data = NULL;
+          return ret;
         }
     }
 
-  return async ? OK : session->result;
+  return OK;
 }
 
 static int
@@ -912,7 +899,6 @@ rpmsg_crypto_process_aead_final(FAR struct rpmsg_crypto_s *rdev,
                                 FAR struct cryptop *crp)
 {
   FAR struct rpmsg_crypto_process_s *msg;
-  FAR struct rpmsg_crypto_process_s *rsp;
   bool async = crp->crp_flags & CRYPTO_F_CBIMM;
   uint32_t flags = crp->crp_desc->crd_flags;
   uint32_t space;
@@ -939,18 +925,15 @@ rpmsg_crypto_process_aead_final(FAR struct rpmsg_crypto_s *rdev,
                                sizeof(*msg), !async);
   if (ret < 0)
     {
+      if (session->result != 0)
+        {
+          return OK;
+        }
+
       return ret;
     }
 
-  if (!async && session->data != NULL)
-    {
-      rsp = session->data;
-      memcpy(crp->crp_mac, rsp->buf, crp->crp_olen);
-      rpmsg_release_rx_buffer(&rdev->ept, rsp);
-      session->data = NULL;
-    }
-
-  return async ? OK : session->result;
+  return OK;
 }
 
 static int
@@ -1394,7 +1377,6 @@ static int rpmsg_crypto_process_session(FAR struct rpmsg_crypto_s *rdev,
   FAR struct rpmsg_crypto_session_s *session;
   struct rpmsg_crypto_process_s info;
   uint32_t sid = (uint32_t)crp->crp_sid;
-  FAR void *opaque = crp->crp_opaque;
   int ret;
 
   memset(&info, 0, sizeof(info));
@@ -1419,15 +1401,8 @@ static int rpmsg_crypto_process_session(FAR struct rpmsg_crypto_s *rdev,
       return ret;
     }
 
-  if (crp->crp_flags & CRYPTO_F_CBIMM)
-    {
-      session->data = opaque;
-      session->offset = 0;
-    }
-  else
-    {
-      session->data = NULL;
-    }
+  session->data = crp;
+  session->offset = 0;
 
   info.header.tid = session->tid;
   session->result = 0;
@@ -1451,8 +1426,7 @@ static int rpmsg_crypto_process_session(FAR struct rpmsg_crypto_s *rdev,
       return -ENOTSUP;
     }
 
-  crp->crp_etype = session->result;
-  return ret == session->result ? 0 : ret;
+  return ret;
 }
 
 static int rpmsg_crypto_process(FAR struct cryptop *crp)
@@ -2184,6 +2158,7 @@ static int rpmsg_crypto_process_handler(FAR struct rpmsg_endpoint *ept,
   FAR struct rpmsg_crypto_session_s *session;
   FAR struct rpmsg_crypto_process_s *msg = data;
   FAR struct cryptop *crp;
+  size_t dstlen = 0;
 
   session = rpmsg_crypto_check_session(rdev, header);
   if (session == NULL)
@@ -2193,44 +2168,39 @@ static int rpmsg_crypto_process_handler(FAR struct rpmsg_endpoint *ept,
 
   crp = session->data;
   session->result = header->result;
-  if (crp != NULL && (crp->crp_flags & CRYPTO_F_CBIMM))
+  if (crp != NULL)
     {
       crp->crp_etype = header->result;
-      if (session->result == 0)
+      if (session->result == 0 && len > sizeof(*msg))
         {
           len -= sizeof(*msg);
-          if (crp->crp_dst && len > 0)
+          if (crp->crp_dst != NULL && session->offset < crp->crp_ilen)
             {
-              memcpy(crp->crp_dst + session->offset, msg->buf, len);
+              dstlen = MIN(len, crp->crp_ilen - session->offset);
+              memcpy(crp->crp_dst + session->offset, msg->buf, dstlen);
             }
-          else if (crp->crp_mac && len > 0)
+
+          if (crp->crp_mac != NULL && len > dstlen)
             {
-              memcpy(crp->crp_mac, msg->buf, len);
+              memcpy(crp->crp_mac, msg->buf + dstlen, len - dstlen);
             }
 
           session->offset += len;
         }
 
-      if (session->result != 0 || session->offset >= crp->crp_olen)
+      if (crp->crp_flags & CRYPTO_F_CBIMM)
         {
-          session->data = NULL;
-          if (crp->crp_callback)
+          if (session->result != 0 || session->offset >= crp->crp_olen)
             {
-              crp->crp_callback(crp);
+              session->data = NULL;
+              if (crp->crp_callback)
+                {
+                  crp->crp_callback(crp);
+                }
             }
+
+          return OK;
         }
-
-      return OK;
-    }
-
-  if (session->result == 0)
-    {
-      rpmsg_hold_rx_buffer(ept, data);
-      session->data = data;
-    }
-  else
-    {
-      session->data = NULL;
     }
 
   return rpmsg_post(ept, &session->sem);
@@ -2242,14 +2212,20 @@ static int rpmsg_crypto_stateless_handler(FAR struct rpmsg_endpoint *ept,
 {
   FAR struct rpmsg_crypto_header_s *header = data;
   FAR struct rpmsg_crypto_stateless_s *rsp = data;
-  FAR struct rpmsg_crypto_session_s *session =
-    (FAR struct rpmsg_crypto_session_s *)(uintptr_t)header->cookie;
   FAR struct rpmsg_crypto_s *rdev = ept->priv;
-  FAR struct cryptop *crp = session->data;
+  FAR struct rpmsg_crypto_session_s *session;
+  FAR struct cryptop *crp;
   size_t dstlen = 0;
   size_t maclen = 0;
   int ret;
 
+  session = rpmsg_crypto_check_session(rdev, header);
+  if (session == NULL)
+    {
+      return OK;
+    }
+
+  crp = session->data;
   if (crp == NULL)
     {
       return OK;
@@ -2692,6 +2668,7 @@ int rpmsg_crypto_register(FAR const char *remotecpu)
 
   crypto_driver_set_priv(rdev->keydevid, rdev);
 
+  memset(keyalgs, 0, sizeof(keyalgs));
   keyalgs[CRK_ALLOCATE_KEY] = CRYPTO_ALG_FLAG_SUPPORTED;
   keyalgs[CRK_VALIDATE_KEYID] = CRYPTO_ALG_FLAG_SUPPORTED;
   keyalgs[CRK_IMPORT_KEY] = CRYPTO_ALG_FLAG_SUPPORTED;
