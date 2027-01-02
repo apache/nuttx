@@ -193,6 +193,7 @@ config ARCH_X86_64
 	select ARCH_HAVE_SETJMP
 	select ARCH_HAVE_POWEROFF
 	select ARCH_HAVE_SYSCALL if LIB_SYSCALL
+	select ARCH_HAVE_SAFESTACK
 	---help---
 		x86-64 architectures.
 

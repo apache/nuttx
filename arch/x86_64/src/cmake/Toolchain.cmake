@@ -166,6 +166,11 @@ if(CONFIG_DEBUG_SYMBOLS)
   endif()
 endif()
 
+if(CONFIG_ARCH_SAFE_STACK)
+  add_compile_options(-fsanitize=safe-stack)
+  list(APPEND COMPILE_ONLY_FLAGS -fsanitize=safe-stack)
+endif()
+
 if(CONFIG_HOST_LINUX)
   add_link_options(-Wl,-z,noexecstack)
 endif()
