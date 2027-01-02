@@ -41,9 +41,9 @@
 
 #include <nuttx/lib/lib.h>
 
-#include "nanopb/pb_common.c"
-#include "nanopb/pb_decode.c"
-#include "nanopb/pb_encode.c"
+#include "pb_common.c"
+#include "pb_decode.c"
+#include "pb_encode.c"
 
 /****************************************************************************
  * Public Functions

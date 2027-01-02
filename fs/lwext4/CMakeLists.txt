@@ -21,25 +21,22 @@
 # ##############################################################################
 
 if(CONFIG_FS_LWEXT4)
-  if(NOT EXISTS ${CMAKE_CURRENT_LIST_DIR}/lwext4)
-    set(LWEXT4_VERSION 58bcf89a121b72d4fb66334f1693d3b30e4cb9c5)
+  set(LWEXT4_VERSION 58bcf89a121b72d4fb66334f1693d3b30e4cb9c5)
 
-    FetchContent_Declare(
-      lwext4
-      URL https://github.com/gkostka/lwext4/archive/${LWEXT4_VERSION}.tar.gz
-      URL_HASH
-        SHA256=8f7cce20f5dad2719cb22982e64c75069af51741555c98d34a247a5d8f154890
-      SOURCE_DIR ${CMAKE_CURRENT_LIST_DIR}/lwext4 BINARY_DIR
-      ${CMAKE_BINARY_DIR}/fs/lwext4/lwext4
-      PATCH_COMMAND
-        patch -p1 -i ${CMAKE_CURRENT_LIST_DIR}/patches/0001-open-flags.patch
-        COMMAND patch -p1 -i
-        ${CMAKE_CURRENT_LIST_DIR}/patches/0002-mkfs-free-blocks.patch COMMAND
-        patch -p1 -i ${CMAKE_CURRENT_LIST_DIR}/patches/0003-lock-context.patch)
-    FetchContent_Populate(lwext4)
-  endif()
+  FetchContent_Declare(
+    lwext4
+    URL https://github.com/gkostka/lwext4/archive/${LWEXT4_VERSION}.tar.gz
+    URL_HASH
+      SHA256=8f7cce20f5dad2719cb22982e64c75069af51741555c98d34a247a5d8f154890
+    SOURCE_SUBDIR nuttx-source-only
+    PATCH_COMMAND
+      patch -p1 -i ${CMAKE_CURRENT_LIST_DIR}/patches/0001-open-flags.patch
+      COMMAND patch -p1 -i
+      ${CMAKE_CURRENT_LIST_DIR}/patches/0002-mkfs-free-blocks.patch COMMAND
+      patch -p1 -i ${CMAKE_CURRENT_LIST_DIR}/patches/0003-lock-context.patch)
+  FetchContent_MakeAvailable(lwext4)
 
-  set(LWEXT4_DIR ${CMAKE_CURRENT_LIST_DIR}/lwext4)
+  set(LWEXT4_DIR ${lwext4_SOURCE_DIR})
 
   # Add VFS adapter and lwext4 sources
   target_sources(

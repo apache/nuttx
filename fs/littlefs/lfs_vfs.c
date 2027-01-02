@@ -44,8 +44,8 @@
 #include <sys/statfs.h>
 
 #include "inode/inode.h"
-#include "littlefs/lfs.h"
-#include "littlefs/lfs_util.h"
+#include "lfs.h"
+#include "lfs_util.h"
 #include "fs_heap.h"
 
 /****************************************************************************
