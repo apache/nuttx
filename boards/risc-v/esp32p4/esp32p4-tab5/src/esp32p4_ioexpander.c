@@ -39,6 +39,8 @@
 
 #include <arch/board/board.h>
 
+#include "esp32p4-tab5.h"
+
 /****************************************************************************
  * Pre-processor Definitions
  ****************************************************************************/
@@ -138,6 +140,28 @@ int tab5_pi4ioe_low_write_pin(uint8_t pin, bool enable)
 {
   IOEXP_SETDIRECTION(g_pi4ioe_low, pin, IOEXPANDER_DIRECTION_OUT);
   return IOEXP_WRITEPIN(g_pi4ioe_low, pin, enable);
+}
+#endif
+
+#ifdef CONFIG_ESP32P4_TAB5_HOSTED
+int tab5_hosted_power(void)
+{
+  int ret;
+
+  if (g_pi4ioe_high == NULL)
+    {
+      return -ENODEV;
+    }
+
+  /* Preload the latch before driving the C6 supply enable. */
+
+  ret = IOEXP_WRITEPIN(g_pi4ioe_high, 0, true);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  return IOEXP_SETDIRECTION(g_pi4ioe_high, 0, IOEXPANDER_DIRECTION_OUT);
 }
 #endif
 

@@ -214,6 +214,18 @@ int esp_bringup(void)
   /* An absent card must not stop unrelated board services. */
 
   ret = tab5_native_sd_initialize();
+#ifdef CONFIG_ESP32P4_TAB5_HOSTED
+  if (ret == OK)
+    {
+      int wifi = tab5_hosted_initialize();
+
+      if (wifi < 0)
+        {
+          syslog(LOG_WARNING, "ESP-Hosted unavailable: %d\n", wifi);
+        }
+    }
+#endif
+
   if (ret < 0)
     {
       syslog(LOG_WARNING, "Native SDMMC unavailable: %d\n", ret);

@@ -69,6 +69,13 @@ extern int ets_printf(const char *fmt, ...);
 #  include "soc/io_mux_reg.h"
 #  include "soc/gpio_reg.h"
 #  include "pxsd_p4_host.h"
+#  ifdef CONFIG_ESP32P4_TAB5_HOSTED
+#    include <nuttx/sched.h>
+#    include <nuttx/sdio.h>
+#    include <nuttx/wdog.h>
+#    include <nuttx/wireless/esp_hosted.h>
+#    include "esp32p4-tab5.h"
+#  endif
 
 /* ESP-IDF 5.5.4 ESP32-P4 HW_VER1 register header definitions, abbreviated.
  * HP_SYS_CLKRST: base 0x500E6000, LP_CLKRST: base 0x50111000.
@@ -330,7 +337,11 @@ static int p4_root_div(void *arg, unsigned div)
   uint32_t val;
 
   (void)arg;
-  if (div != 2u && div != 8u && div != 10u)
+  if (div != 2u && div != 8u && div != 10u
+#ifdef CONFIG_ESP32P4_TAB5_HOSTED
+      && div != 4u
+#endif
+     )
     {
       return -EINVAL;
     }
@@ -1204,5 +1215,741 @@ int pxsd_p4_nuttx_tristate_pins(void)
 
   return p4_release_sd_hold();
 }
+
+#ifdef CONFIG_ESP32P4_TAB5_HOSTED
+static const unsigned c6_pin[6] =
+{
+  12, 13, 11, 10, 9, 8
+};
+
+static const uintptr_t c6_mux[6] =
+{
+  IO_MUX_GPIO12_REG, IO_MUX_GPIO13_REG,
+  IO_MUX_GPIO11_REG, IO_MUX_GPIO10_REG,
+  IO_MUX_GPIO9_REG,  IO_MUX_GPIO8_REG
+};
+
+static const uintptr_t c6_pad[6] =
+{
+  GPIO_PIN12_REG, GPIO_PIN13_REG,
+  GPIO_PIN11_REG, GPIO_PIN10_REG,
+  GPIO_PIN9_REG,  GPIO_PIN8_REG
+};
+
+static const uintptr_t c6_out[6] =
+{
+  GPIO_FUNC12_OUT_SEL_CFG_REG, GPIO_FUNC13_OUT_SEL_CFG_REG,
+  GPIO_FUNC11_OUT_SEL_CFG_REG, GPIO_FUNC10_OUT_SEL_CFG_REG,
+  GPIO_FUNC9_OUT_SEL_CFG_REG,  GPIO_FUNC8_OUT_SEL_CFG_REG
+};
+
+static const uintptr_t c6_in[6] =
+{
+  0,
+  GPIO_FUNC1_IN_SEL_CFG_REG,
+  GPIO_FUNC2_IN_SEL_CFG_REG,
+  GPIO_FUNC3_IN_SEL_CFG_REG,
+  GPIO_FUNC4_IN_SEL_CFG_REG,
+  GPIO_FUNC5_IN_SEL_CFG_REG
+};
+
+static int c6_reset_level(bool high)
+{
+  int rc = esp_configgpio(15, INPUT | DRIVE_3);
+
+  if (rc < 0)
+    {
+      return rc;
+    }
+
+  esp_gpiowrite(15, high);
+  esp_gpio_matrix_out(15, SIG_GPIO_OUT_IDX, false, false);
+  rc = esp_configgpio(15, OUTPUT | DRIVE_3);
+  if (rc < 0)
+    {
+      return rc;
+    }
+
+  p4_setbits(GPIO_PIN15_REG, 0, 1u << 2);
+  p4_setbits(IO_MUX_GPIO15_REG, 0, SLP_SEL);
+  p4_setbits(GPIO_FUNC15_OUT_SEL_CFG_REG, PXSD_OEN_SEL,
+             PXSD_OUT_INV | PXSD_OEN_INV);
+  if ((p4_get(NULL, GPIO_FUNC15_OUT_SEL_CFG_REG) & 0xfffu) !=
+          (SIG_GPIO_OUT_IDX | PXSD_OEN_SEL) ||
+      !(p4_get(NULL, GPIO_ENABLE_REG) & (1u << 15)) ||
+      !!(p4_get(NULL, GPIO_OUT_REG) & (1u << 15)) != high)
+    {
+      return -EIO;
+    }
+
+  return 0;
+}
+
+static int c6_matrix_pin(unsigned i, bool force_high)
+{
+  unsigned pin = c6_pin[i];
+  int rc = esp_configgpio(pin, INPUT | DRIVE_3 | (i ? PULLUP : 0));
+
+  if (rc < 0)
+    {
+      return rc;
+    }
+
+  if (force_high)
+    {
+      esp_gpiowrite(pin, true);
+    }
+
+  if (i && !force_high)
+    {
+      esp_gpio_matrix_in(pin, i, false);
+    }
+
+  esp_gpio_matrix_out(pin, force_high ? SIG_GPIO_OUT_IDX : i, false, false);
+  rc = esp_configgpio(pin, OUTPUT | DRIVE_3 |
+                      (i ? (INPUT | PULLUP) : 0) |
+                      (pin == 10 ? FALLING : 0));
+  if (rc < 0)
+    {
+      return rc;
+    }
+
+  p4_setbits(c6_pad[i], 0, 1u << 2);
+  p4_setbits(c6_mux[i], 0, SLP_SEL);
+  p4_setbits(c6_out[i], force_high ? PXSD_OEN_SEL : 0,
+             PXSD_OUT_INV | PXSD_OEN_INV | (force_high ? 0 : PXSD_OEN_SEL));
+  if ((p4_get(NULL, c6_out[i]) & 0xfffu) !=
+      (force_high ? (SIG_GPIO_OUT_IDX | PXSD_OEN_SEL) : i))
+    {
+      return -EIO;
+    }
+
+  if (i && !force_high && (p4_get(NULL, c6_in[i]) & 0xffu) != (0x80u | pin))
+    {
+      return -EIO;
+    }
+
+  if (force_high && (!(p4_get(NULL, GPIO_ENABLE_REG) & (1u << pin)) ||
+                     !(p4_get(NULL, GPIO_OUT_REG) & (1u << pin))))
+    {
+      return -EIO;
+    }
+
+  return 0;
+}
+
+static int c6_board_route(void)
+{
+  /* ESP-IDF v5.5.4 sdmmc_host_init_slot(): non-UHS slot forces
+   * DAT3 high until 4-bit mode is selected, including SDIO slaves.
+   */
+
+  for (unsigned i = 0; i < 6; i++)
+    {
+      int rc = c6_matrix_pin(i, i == 5);
+
+      if (rc < 0)
+        {
+          return rc;
+        }
+    }
+
+  esp_gpio_matrix_in(0x3e, 127, false); /* CD active low: present */
+  esp_gpio_matrix_in(0x3f, 129, false); /* external INT inactive, poll */
+  esp_gpio_matrix_in(0x3e, 131, false); /* WP active high: writable SDIO */
+  if ((p4_get(NULL, GPIO_FUNC127_IN_SEL_CFG_REG) & 0xffu) != 0xbeu ||
+      (p4_get(NULL, GPIO_FUNC129_IN_SEL_CFG_REG) & 0xffu) != 0xbfu ||
+      (p4_get(NULL, GPIO_FUNC131_IN_SEL_CFG_REG) & 0xffu) != 0xbeu)
+    {
+      return -EIO;
+    }
+
+  return 0;
+}
+
+static uint8_t g_c6_dma[4096]
+  __attribute__((section(".dram0.data"), aligned(64))) =
+{
+  1
+};
+
+struct tab5_c6_s
+{
+  uint32_t response;
+  uint32_t command;
+  uint32_t timeout;
+  uint8_t *rx;
+  const uint8_t *tx;
+  size_t length;
+  int error;
+  int fault;
+  bool authorized;
+  sdio_eventset_t event;
+};
+
+static struct tab5_c6_s g_c6;
+
+static int c6_cancel(struct sdio_dev_s *dev)
+{
+  g_c6.rx = NULL;
+  g_c6.tx = NULL;
+  g_c6.length = 0;
+  g_c6.event = SDIOWAIT_ERROR;
+  return 0;
+}
+
+static void c6_reset(struct sdio_dev_s *dev)
+{
+  c6_cancel(dev);
+}
+
+static sdio_capset_t c6_caps(struct sdio_dev_s *dev)
+{
+  return SDIO_CAPS_4BIT | SDIO_CAPS_DMASUPPORTED | SDIO_CAPS_DMABEFOREWRITE;
+}
+
+static sdio_statset_t c6_status(struct sdio_dev_s *dev)
+{
+  return g_c6.authorized && !g_c6.fault ? SDIO_STATUS_PRESENT : 0;
+}
+
+static int c6_attach(struct sdio_dev_s *dev)
+{
+  return c6_status(dev) ? 0 : -ENODEV;
+}
+
+static void c6_fault(const char *stage, int error)
+{
+  static const char *last_stage;
+  static int last_error;
+
+  g_c6.fault = error;
+  if (last_stage != stage || last_error != error)
+    {
+      syslog(LOG_ERR, "C6 %s failed: %d\n", stage, error);
+      last_stage = stage;
+      last_error = error;
+    }
+}
+
+static void c6_wide(struct sdio_dev_s *dev, bool enable)
+{
+  int ret;
+
+  if (!g_c6.authorized || g_c6.fault)
+    {
+      return;
+    }
+
+  ret = pxsd_p4_slot1_width(&g_pxsd.hw, enable ? 4 : 1);
+  if (!ret)
+    {
+      ret = c6_matrix_pin(5, !enable);
+    }
+
+  if (ret < 0)
+    {
+      c6_fault("width", ret);
+    }
+}
+
+/* Verify the C6 high-speed enable bit via CMD52 RAW (CCCR 0x13).
+ * The controller stays at identification speed until both bits are set.
+ */
+
+static int c6_enable_hs(void)
+{
+  uint32_t response = 0;
+  uint32_t arg = (1u << 31) | (1u << 27) | (0x13u << 9) | 2u;
+  int ret;
+
+  ret = pxsd_p4_slot1_command(&g_pxsd.hw, 52, arg, 48, true,
+                                    true, NULL, 0, &response, 300);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  if ((response & 0xcb00u) != 0)
+    {
+      return -EIO;
+    }
+
+  return (response & 3u) == 3u ? 0 : -ENOTSUP;
+}
+
+static void c6_set_reset(struct sdio_dev_s *dev, bool asserted)
+{
+  if (asserted)
+    {
+      c6_reset(dev);
+
+      /* Hold the companion in reset before driving DAT3 high. */
+
+      if (c6_reset_level(false) < 0 || g_pxsd.hw.fault_locked)
+        {
+          c6_fault("assert reset", -EIO);
+          return;
+        }
+
+      /* Restore the identification clock while the C6 is in reset. */
+
+      int ret = pxsd_p4_c6_rate(&g_pxsd.hw, false);
+
+      if (ret < 0)
+        {
+          c6_fault("reset clock", ret);
+          return;
+        }
+
+      g_c6.fault = 0;
+      c6_wide(dev, false);
+    }
+  else if (!g_c6.fault && !g_pxsd.hw.fault_locked)
+    {
+      if (c6_reset_level(true) < 0)
+        {
+          c6_fault("release reset", -EIO);
+          return;
+        }
+
+      nxsched_msleep(450);
+    }
+}
+
+static void c6_clock(struct sdio_dev_s *dev, enum sdio_clock_e rate)
+{
+  int ret;
+
+  /* A probe retry may set identification speed without calling
+   * the lower reset hook. Recover a failed width or speed setup.
+   */
+
+  if (rate == CLOCK_IDMODE && g_c6.authorized && g_c6.fault &&
+      !g_pxsd.hw.fault_locked)
+    {
+      c6_set_reset(dev, true);
+      nxsched_msleep(50);
+      c6_set_reset(dev, false);
+    }
+
+  if (!g_c6.authorized || g_c6.fault)
+    {
+      return;
+    }
+
+  if (rate == CLOCK_IDMODE)
+    {
+      ret = pxsd_p4_c6_rate(&g_pxsd.hw, false);
+    }
+  else if (rate == CLOCK_SD_TRANSFER_4BIT)
+    {
+      ret = c6_enable_hs();
+      if (ret == 0)
+        {
+          ret = pxsd_p4_c6_rate(&g_pxsd.hw, true);
+        }
+    }
+  else
+    {
+      ret = -ENOTSUP;
+    }
+
+  if (ret < 0)
+    {
+      c6_fault("clock", ret);
+    }
+}
+
+static int c6_recv(struct sdio_dev_s *dev, uint8_t *buf, size_t n)
+{
+  c6_cancel(dev);
+  if (!buf || !n || n > 4096)
+    {
+      return -EINVAL;
+    }
+
+  g_c6.rx = buf;
+  g_c6.length = n;
+  return 0;
+}
+
+static int c6_send(struct sdio_dev_s *dev, const uint8_t *buf, size_t n)
+{
+  c6_cancel(dev);
+  if (!buf || !n || n > 4096)
+    {
+      return -EINVAL;
+    }
+
+  g_c6.tx = buf;
+  g_c6.length = n;
+  return 0;
+}
+
+static void c6_waitenable(struct sdio_dev_s *dev, sdio_eventset_t events,
+              uint32_t timeout)
+{
+  c6_cancel(dev);
+  g_c6.timeout = timeout > 1000 ? 1000 : timeout;
+}
+
+static sdio_eventset_t c6_event(struct sdio_dev_s *dev)
+{
+  return g_c6.event;
+}
+
+static void c6_disarm(void);
+
+static int c6_command(struct sdio_dev_s *dev, uint32_t cmd, uint32_t arg)
+{
+  irqstate_t flags = enter_critical_section();
+
+  c6_disarm();
+  leave_critical_section(flags);
+
+  unsigned op = cmd & MMCSD_CMDIDX_MASK;
+  bool write = (op == 52 || op == 53) && (arg >> 31);
+  unsigned fn = (arg >> 28) & 7;
+  unsigned reg = (arg >> 9) & 0x1ffff;
+  size_t n = 0;
+  int ret = -EINVAL;
+
+  g_c6.command = cmd;
+  g_c6.response = 0;
+  if (!g_c6.authorized || g_c6.fault || g_pxsd.hw.fault_locked)
+    {
+      ret = g_c6.fault ? g_c6.fault : -EPERM;
+      goto done;
+    }
+
+  if (cmd == SD_ACMD52ABRT && arg == 0)
+    {
+      /* Generic cleanup after CMD53. The transfer is synchronous. */
+
+      ret = 0;
+      goto done;
+    }
+
+  if (op == 52 && write &&
+      !((fn == 0 &&
+         (reg == 2 || reg == 4 || reg == 6 || reg == 7 || reg == 0x10 ||
+          reg == 0x11 || reg == 0x110 || reg == 0x111)) ||
+        (fn == 1 && (reg == 0x8c || (reg >= 0xd4 && reg <= 0xd7)))))
+    {
+      ret = -EPERM;
+      goto done;
+    }
+
+  if (op == 53)
+    {
+      bool blocks = (arg & (1u << 27)) != 0;
+
+      n = arg & 511;
+      if (blocks)
+        {
+          n *= 512;
+        }
+
+      if (fn != 1 || !(arg & (1u << 26)) || !n ||
+          (!write && blocks && 0x1f800 - reg <= n - 512) ||
+          n != g_c6.length || n > 4096 || !g_c6.timeout ||
+          (write ? !g_c6.tx : !g_c6.rx) ||
+          (blocks ? (reg < 0x800 || reg >= 0x1f800 ||
+                     (write &&
+                      (0x1f800 - reg > n || 0x1f800 - reg <= n - 512)))
+                  : (reg != 0x40 || n != 64 || write)))
+        {
+          goto done;
+        }
+
+      if (write)
+        {
+          size_t used = 0x1f800 - reg;
+
+          memcpy(g_c6_dma, g_c6.tx, used);
+          memset(g_c6_dma + used, 0, n - used);
+        }
+    }
+
+  ret = pxsd_p4_slot1_command(
+      &g_pxsd.hw, op, arg, op ? 48 : 0, op != 0 && op != 5, write,
+      n ? g_c6_dma : NULL, n, &g_c6.response, n ? g_c6.timeout : 300);
+  if (write && n && !g_pxsd.hw.fault_locked)
+    {
+      volatile uint8_t *z = g_c6_dma;
+
+      for (size_t k = 0; k < n; k++)
+        {
+          z[k] = 0;
+        }
+    }
+
+  if (!ret && op == 5 && arg)
+    {
+      for (unsigned i = 0; i < 19 && !(g_c6.response & 0x80000000u); i++)
+        {
+          nxsched_msleep(100);
+          ret = pxsd_p4_slot1_command(&g_pxsd.hw, 5, arg, 48, false,
+                                             false, NULL, 0, &g_c6.response,
+                                             300);
+          if (ret)
+            {
+              break;
+            }
+        }
+
+      if (!ret && !(g_c6.response & 0x80000000u))
+        {
+          ret = -ETIMEDOUT;
+        }
+    }
+
+  if (!ret && op == 3 &&
+      (!(g_c6.response >> 16) || (g_c6.response & 0xe000)))
+    {
+      ret = -EPROTO;
+    }
+
+  if (!ret && (op == 52 || op == 53) && (g_c6.response & 0xcb00))
+    {
+      ret = -EIO;
+    }
+
+  if (!ret && n && !write)
+    {
+      memcpy(g_c6.rx, g_c6_dma, n);
+    }
+
+done:
+  c6_cancel(dev);
+  g_c6.timeout = 0;
+  g_c6.error = ret;
+  if (ret == -ETIMEDOUT)
+    {
+      g_c6.event = SDIOWAIT_TIMEOUT;
+    }
+  else if (!ret && n)
+    {
+      g_c6.event = SDIOWAIT_TRANSFERDONE;
+    }
+
+  return ret;
+}
+
+static int c6_wait(struct sdio_dev_s *dev, uint32_t cmd)
+{
+  return cmd == g_c6.command ? g_c6.error : -EINVAL;
+}
+
+static int c6_reply(struct sdio_dev_s *dev, uint32_t cmd, uint32_t *r)
+{
+  int ret = c6_wait(dev, cmd);
+
+  if (r)
+    {
+      *r = ret ? 0 : g_c6.response;
+    }
+
+  return ret;
+}
+
+static struct sdio_dev_s g_c6dev =
+{
+  .mutex = NXMUTEX_INITIALIZER,
+  .reset = c6_reset,
+  .capabilities = c6_caps,
+  .status = c6_status,
+  .widebus = c6_wide,
+  .clock = c6_clock,
+  .attach = c6_attach,
+  .sendcmd = c6_command,
+  .recvsetup = c6_recv,
+  .sendsetup = c6_send,
+  .cancel = c6_cancel,
+  .waitresponse = c6_wait,
+  .recv_r1 = c6_reply,
+  .recv_r3 = c6_reply,
+  .recv_r4 = c6_reply,
+  .recv_r5 = c6_reply,
+  .recv_r6 = c6_reply,
+  .recv_r7 = c6_reply,
+  .waitenable = c6_waitenable,
+  .eventwait = c6_event,
+#ifdef CONFIG_SDIO_DMA
+  .dmarecvsetup = c6_recv,
+  .dmasendsetup = c6_send,
+#endif
+};
+
+static struct wdog_s g_c6_timer;
+static int (*g_c6_handler)(void *);
+static void *g_c6_arg;
+
+static bool g_c6_armed;
+
+static void c6_mask(void)
+{
+  if (g_c6_armed)
+    {
+      g_c6_armed = false;
+      esp_gpioirqdisable(10);
+    }
+}
+
+static int c6_edge(int irq, void *context, void *arg)
+{
+  if (g_c6_armed && g_c6_handler != NULL && !esp_gpioread(10))
+    {
+      c6_mask();
+      g_c6_handler(g_c6_arg);
+    }
+
+  return 0;
+}
+
+static void c6_poll(wdparm_t arg)
+{
+  if (g_c6_handler != NULL)
+    {
+      if (!esp_gpioread(10))
+        {
+          c6_mask();
+          g_c6_handler(g_c6_arg);
+        }
+      else
+        {
+          wd_start(&g_c6_timer, 1, c6_poll, 0);
+        }
+    }
+}
+
+static void c6_interrupt(const struct esp_hosted_lower_s *lower,
+                         int (*handler)(void *), void *arg)
+{
+  irqstate_t flags = enter_critical_section();
+
+  c6_mask();
+  wd_cancel(&g_c6_timer);
+  g_c6_handler = handler;
+  g_c6_arg = arg;
+  if (handler != NULL)
+    {
+      /* The watchdog also covers a failed interrupt enable. */
+
+      g_c6_armed = true;
+      if (esp_gpioirqenable(10) != 0)
+        {
+          g_c6_armed = false;
+        }
+
+      /* Sample after enabling to catch an already asserted level. */
+
+      if (!esp_gpioread(10))
+        {
+          c6_mask();
+          handler(arg);
+        }
+      else
+        {
+          wd_start(&g_c6_timer, 1, c6_poll, 0);
+        }
+    }
+
+  leave_critical_section(flags);
+}
+
+static void c6_disarm(void)
+{
+  if (g_c6_handler != NULL)
+    {
+      c6_mask();
+      wd_cancel(&g_c6_timer);
+      g_c6_handler = NULL;
+    }
+}
+
+static void c6_radio_reset(const struct esp_hosted_lower_s *lower,
+                           bool asserted)
+{
+  c6_set_reset(&g_c6dev, asserted);
+}
+
+static const struct esp_hosted_lower_s g_lower =
+{
+  .reset = c6_radio_reset,
+  .interrupt = c6_interrupt
+};
+
+int tab5_hosted_initialize(void)
+{
+  int rc;
+  int retired;
+
+  if (!g_pxsd.registered || !g_pxsd.transport.initialized ||
+      !p4_dma_ok(NULL, g_c6_dma, sizeof(g_c6_dma)))
+    {
+      return -ENODEV;
+    }
+
+  if (g_pxsd.hw.shared_live)
+    {
+      return -EBUSY;
+    }
+
+  rc = c6_reset_level(false);
+  if (rc < 0)
+    {
+      return rc;
+    }
+
+  rc = tab5_hosted_power();
+  if (rc < 0)
+    {
+      return rc;
+    }
+
+  nxsched_msleep(200);
+
+  /* Keep slot 1 disconnected until the companion finishes booting.
+   * Never sleep with the shared controller claimed.
+   */
+
+  rc = c6_reset_level(true);
+  if (rc < 0)
+    {
+      return rc;
+    }
+
+  nxsched_msleep(750);
+
+  rc = pxsd_p4_claim(&g_pxsd.hw, PXSD_OWNER_C6);
+  if (rc < 0)
+    {
+      return rc;
+    }
+
+  rc = c6_board_route();
+  if (rc == 0)
+    {
+      rc = pxsd_p4_slot1_prepare_locked(&g_pxsd.hw);
+    }
+
+  retired = pxsd_p4_retire(&g_pxsd.hw, PXSD_OWNER_C6);
+  if (rc < 0 || retired < 0)
+    {
+      return rc < 0 ? rc : retired;
+    }
+
+  rc = esp_gpio_irq(10, c6_edge, NULL);
+  if (rc != 0 || esp_gpioirqdisable(10) != 0)
+    {
+      return -EIO;
+    }
+
+  g_c6.authorized = true;
+  return esp_hosted_register_sdio(&g_c6dev, &g_lower);
+}
+#endif
 
 #endif /* CONFIG_ARCH_CHIP_ESP32P4 */

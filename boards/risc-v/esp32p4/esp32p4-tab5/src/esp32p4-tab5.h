@@ -200,6 +200,11 @@ void tab5_mipi_dsi_dpi_config(FAR struct esp_mipi_dsi_dpi_config_s *cfg);
 
 int tab5_pi4ioe_init(void);
 
+#ifdef CONFIG_ESP32P4_TAB5_HOSTED
+int tab5_hosted_power(void);
+int tab5_hosted_initialize(void);
+#endif
+
 /****************************************************************************
  * Name: tab5_pi4ioe_high_write_pin
  *

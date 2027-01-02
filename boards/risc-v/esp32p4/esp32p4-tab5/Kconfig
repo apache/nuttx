@@ -177,7 +177,8 @@ config PXSD_P4_NATIVE
 	select MMCSD_SDIO
 	---help---
 		Use SDMMC slot 0 on pre-v3 silicon. Mount the FAT volume
-		at /mnt. This driver owns the whole SD host.
+		at /mnt. The host is exclusive unless Tab5 ESP-Hosted
+		is enabled.
 
 config PXSD_P4_WRITE
 	bool "Enable native SD memory writes"
@@ -194,5 +195,20 @@ config PXSD_P4_ONEBIT
 	---help---
 		Skip the four-bit transition during card enumeration.
 		Use after a cold restart if wide mode is unreliable.
+
+config ESP32P4_TAB5_HOSTED
+	bool "Experimental ESP-Hosted Wi-Fi alongside native microSD"
+	default n
+	depends on PXSD_P4_NATIVE && WL_ESP_HOSTED_SDIO
+	depends on ESP32P4_TAB5_IOEXPANDER_HIGH
+	depends on !PXSD_P4_ONEBIT && ESPRESSIF_GPIO_IRQ
+	depends on !SDIO_MUXBUS && !SDIO_BLOCKSETUP && !ARCH_HAVE_SDIO_PREFLIGHT
+	select WL_ESP_HOSTED_SDIO_PRESTARTED
+	select SDIO_DMA
+	---help---
+		Use slot 1 for an ESP32-C6 running ESP-Hosted MCU 3.x.
+		Enable WL_ESP_HOSTED_C6_AUTO for factory firmware 1.4.1.
+		The separate slot 0 card must mount successfully first.
+		The two slots share the same controller, clock and DMA engine.
 
 endif # ARCH_BOARD_ESP32P4_TAB5

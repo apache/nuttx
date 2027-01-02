@@ -37,6 +37,9 @@
 #include <assert.h>
 #include <errno.h>
 #include <string.h>
+#ifdef CONFIG_ESP32P4_TAB5_HOSTED
+#  include <syslog.h>
+#endif
 extern int ets_printf(const char *, ...);
 
 /* Normal boot is quiet. Enable only for development builds. */
@@ -499,7 +502,11 @@ int pxsd_p4_clock(void *arg, unsigned khz)
   unsigned root;
   unsigned div;
 
+#ifdef CONFIG_ESP32P4_TAB5_HOSTED
+  if (!h || h->poisoned || h->shared_live)
+#else
   if (!h || h->poisoned)
+#endif
     {
       return -EIO;
     }
@@ -511,8 +518,15 @@ int pxsd_p4_clock(void *arg, unsigned khz)
     }
   else if (khz == 20000)
     {
+#ifdef CONFIG_ESP32P4_TAB5_HOSTED
+      /* Set the parent once with clocks gated. Slot 0 stays at 20 MHz. */
+
+      root = 4;
+      div = 1;
+#else
       root = 8;
       div = 0;
+#endif
     }
   else
     {
@@ -571,7 +585,11 @@ int pxsd_p4_clock(void *arg, unsigned khz)
 
 int pxsd_continuous_clock(struct pxsd_p4_host_s *h, bool on)
 {
+#ifdef CONFIG_ESP32P4_TAB5_HOSTED
+  if (h->poisoned || h->fault_locked || h->shared_live)
+#else
   if (h->poisoned || h->fault_locked)
+#endif
     {
       return -EIO;
     }
@@ -1165,6 +1183,13 @@ int pxsd_request(struct pxsd_p4_host_s *h, unsigned op, uint32_t arg,
                    enum reply reply, void *buf, unsigned n, unsigned block,
                    uint32_t out[4])
 {
+#ifdef CONFIG_ESP32P4_TAB5_HOSTED
+  if (h->shared_live && h->owner != PXSD_OWNER_SD)
+    {
+      return -EPERM;
+    }
+
+#endif
   bool tail_status = h->tail_complete;
   bool tail_data = false;
   bool retried = false;
@@ -1976,6 +2001,15 @@ void pxsd_p4_host_release(struct pxsd_p4_host_s *h)
       return;
     }
 
+#ifdef CONFIG_ESP32P4_TAB5_HOSTED
+  /* The shared host cannot be released by one consumer. */
+
+  if (h->shared_live)
+    {
+      return;
+    }
+
+#endif
   if (h->active)
     {
       if (stop_dma(h) < 0)
@@ -2057,7 +2091,11 @@ int pxsd_p4_host_width(void *arg, unsigned width)
 {
   struct pxsd_p4_host_s *h = arg;
 
+#ifdef CONFIG_ESP32P4_TAB5_HOSTED
+  if ((width != 1 && width != 4) || h->poisoned || h->shared_live)
+#else
   if ((width != 1 && width != 4) || h->poisoned)
+#endif
     {
       return -EINVAL;
     }
@@ -2173,6 +2211,210 @@ int pxsd_p4_dma_invalidate(void *arg, void *p, size_t n)
  *   Zero on success or a negative error code on failure.
  ****************************************************************************/
 
+#ifdef CONFIG_ESP32P4_TAB5_HOSTED
+/* Shared arbitration: both clients use the same platform mutex. The
+ * clock profile is pinned after slot 1 setup; only its own width bits may
+ * be changed explicitly. All accesses below are in thread context.
+ * DAT0 reflects the selected card and is not a generic idle predicate.
+ * Actual data commands retain their existing strict completion checks.
+ */
+
+static const unsigned g_share_regs[] =
+{
+  CLKENA, CLKDIV, CLKSRC, CTYPE,
+  TMOUT,  RST_N,  INTMASK
+};
+
+static bool share_wait_idle(struct pxsd_p4_host_s *h)
+{
+  uint64_t start = h->ops.time_us(h->opaque);
+
+  for (unsigned i = 0; i < 10000; i++)
+    {
+      if (!(get(h, CMD) & START) &&
+          !(get(h, STATUS) & ((15u << 4) | B(10) | (0x1fffu << 17))) &&
+          !(get(h, IDSTS) & DMA_FSM) && !(get(h, CTRL) & (7u | B(25))) &&
+          !(get(h, BMOD) & B(7)))
+        {
+          return true;
+        }
+
+      if (h->ops.time_us(h->opaque) - start >= 10000u)
+        {
+          break;
+        }
+
+      h->ops.delay_us(h->opaque, 1);
+    }
+
+  return false;
+}
+
+static bool share_profile_ok(struct pxsd_p4_host_s *h)
+{
+  for (unsigned i = 0; i < sizeof(g_share_regs) / sizeof(g_share_regs[0]);
+       i++)
+    {
+      if (get(h, g_share_regs[i]) != h->shared_profile[i])
+        {
+          return false;
+        }
+    }
+
+  return true;
+}
+
+static int share_fault(struct pxsd_p4_host_s *h, const char *reason)
+{
+  if (!h->fault_locked)
+    {
+      syslog(LOG_ERR, "SDMMC stopped (%s), reset host\n", reason);
+    }
+
+  h->poisoned = true;
+  h->fault_locked = true;
+  h->state = FAULT_LOCKED;
+  return -EIO;
+}
+
+int pxsd_p4_claim(struct pxsd_p4_host_s *h, enum pxsd_owner_e owner)
+{
+  int rc;
+
+  if (!h || (owner != PXSD_OWNER_SD && owner != PXSD_OWNER_C6))
+    {
+      return -EINVAL;
+    }
+
+  rc = h->ops.lock(h->opaque);
+  if (rc < 0)
+    {
+      return rc;
+    }
+
+  if (h->owner != PXSD_OWNER_NONE ||
+      (h->shared_live && (h->fault_locked ||
+                          !share_profile_ok(h) || !share_wait_idle(h))))
+    {
+      rc = share_fault(h, h->fault_locked ? "stopped" :
+                       h->owner != PXSD_OWNER_NONE ? "owner" :
+                       !share_profile_ok(h) ? "claim profile" :
+                       "claim busy");
+      h->ops.unlock(h->opaque);
+      return rc;
+    }
+
+  /* A failed card does not invalidate a quiescent shared controller. */
+
+  if (owner == PXSD_OWNER_SD && h->poisoned)
+    {
+      h->ops.unlock(h->opaque);
+      return -EIO;
+    }
+
+  if (owner == PXSD_OWNER_C6 &&
+      (!h->active || (!h->shared_live && h->poisoned) || h->fault_locked))
+    {
+      h->ops.unlock(h->opaque);
+      return -ENODEV;
+    }
+
+  h->owner = owner;
+  return 0;
+}
+
+int pxsd_p4_retire(struct pxsd_p4_host_s *h, enum pxsd_owner_e owner)
+{
+  int rc = 0;
+
+  if (!h || h->owner != owner || owner == PXSD_OWNER_NONE)
+    {
+      return -EPERM;
+    }
+
+  if (h->shared_live && (h->fault_locked ||
+                         !share_wait_idle(h) || !share_profile_ok(h)))
+    {
+      rc = share_fault(h, h->fault_locked ? "stopped" :
+                       !share_profile_ok(h) ? "release profile" :
+                       "release busy");
+    }
+
+  if (owner == PXSD_OWNER_SD && h->poisoned)
+    {
+      rc = -EIO;
+    }
+
+  h->owner = PXSD_OWNER_NONE;
+  h->ops.unlock(h->opaque);
+  return rc;
+}
+
+int pxsd_p4_share_enable(struct pxsd_p4_host_s *h)
+{
+  if (!h || h->owner != PXSD_OWNER_C6 || h->shared_live || h->poisoned ||
+      h->fault_locked)
+    {
+      return -EPERM;
+    }
+
+  if (!share_wait_idle(h) || (get(h, CLKENA) & 3u) != 3u ||
+      (get(h, CLKDIV) & 65535u) != 0x3201u ||
+      (get(h, CLKSRC) & 15u) != 4u || (get(h, RST_N) & 3u) != 3u ||
+      get(h, INTMASK) != 0)
+    {
+      return share_fault(h, "enable");
+    }
+
+  for (unsigned i = 0; i < sizeof(g_share_regs) / sizeof(g_share_regs[0]);
+       i++)
+    {
+      h->shared_profile[i] = get(h, g_share_regs[i]);
+    }
+
+  h->shared_live = true;
+  return 0;
+}
+
+int pxsd_p4_share_width(struct pxsd_p4_host_s *h, unsigned width)
+{
+  if (!h || h->owner != PXSD_OWNER_C6 || !h->shared_live)
+    {
+      return -EPERM;
+    }
+
+  if (width != 1 && width != 4)
+    {
+      return -EINVAL;
+    }
+
+  if (!share_profile_ok(h) || !share_wait_idle(h))
+    {
+      return share_fault(h, "width idle");
+    }
+
+  uint32_t type =
+      (h->shared_profile[3] & ~(B(1) | B(17))) | (width == 4 ? B(1) : 0);
+
+  put(h, CTYPE, type);
+  h->shared_profile[3] = type;
+  return share_profile_ok(h) ? 0 : share_fault(h, "width readback");
+}
+
+int pxsd_p4_lock(void *arg)
+{
+  return pxsd_p4_claim(arg, PXSD_OWNER_SD);
+}
+
+void pxsd_p4_unlock(void *arg)
+{
+  /* Legacy transport callback is void. A failed retirement permanently
+   * blocks later operations; the standard SDIO path propagates the error.
+   */
+
+  (void)pxsd_p4_retire(arg, PXSD_OWNER_SD);
+}
+#else
 int pxsd_p4_lock(void *arg)
 {
   struct pxsd_p4_host_s *h = arg;
@@ -2200,6 +2442,7 @@ void pxsd_p4_unlock(void *arg)
   h->ops.unlock(h->opaque);
 }
 
+#endif
 /****************************************************************************
  * Name: pxsd_p4_dma_alloc
  *
@@ -2300,3 +2543,814 @@ void pxsd_p4_fill_transfer_ops(struct pxsd_host_ops_s *o)
     .unlock = pxsd_p4_unlock
   };
 }
+
+#ifdef CONFIG_ESP32P4_TAB5_HOSTED
+/****************************************************************************
+ * Name: slot1_response_error_clean
+ *
+ * Description:
+ *   Check recovery eligibility after a slot 1 response error.
+ *
+ * Input Parameters:
+ *   h - Controller state
+ *   e - Controller event bits
+ *   d - IDMAC event bits
+ *
+ * Returned Value:
+ *   True if the check succeeds, otherwise false.
+ ****************************************************************************/
+
+static bool slot1_response_error_clean(struct pxsd_p4_host_s *h, uint32_t *e,
+                           uint32_t *d)
+{
+  uint64_t start = h->ops.time_us(h->opaque);
+
+  for (unsigned i = 0; i < 10000u; i++)
+    {
+      capture(h, e, d);
+      if ((*e & ERRORS) & ~(B(8) | B(6) | B(1)))
+        {
+          return false;
+        }
+
+      if (*d || (*e & (DTO | ACD)))
+        {
+          return false;
+        }
+
+      if ((*e & CMD_DONE) && !(get(h, CMD) & START) &&
+          !(get(h, STATUS) & ((15u << 4) | B(10))))
+        {
+          capture(h, e, d);
+          return !((*e & ERRORS) & ~(B(8) | B(6) | B(1))) && !*d &&
+                 !(*e & (DTO | ACD));
+        }
+
+      if (h->ops.time_us(h->opaque) - start >= 10000u)
+        {
+          break;
+        }
+
+      h->ops.delay_us(h->opaque, 1);
+    }
+
+  return false;
+}
+
+/****************************************************************************
+ * Name: request_slot
+ *
+ * Description:
+ *   Execute a command on the specified slot under the host lock.
+ *
+ * Input Parameters:
+ *   h - Controller state
+ *   op - Command index
+ *   arg - Command argument
+ *   reply - Expected response type
+ *   buf - Transfer buffer
+ *   n - Buffer length in bytes
+ *   block - Block size in bytes
+ *   out - Response words
+ *   slot - SD host slot
+ *   write - Transfer direction
+ *   limit - Command deadline bound
+ *
+ * Returned Value:
+ *   Zero on success or a negative error code on failure. Local errors
+ *   include -EAGAIN, -EILSEQ, -EIO, -ENODEV, -ETIMEDOUT.
+ ****************************************************************************/
+
+static int request_slot(struct pxsd_p4_host_s *h, unsigned op, uint32_t arg,
+             enum reply reply, void *buf, unsigned n, unsigned block,
+             uint32_t out[4], unsigned slot, bool write, unsigned limit)
+{
+  uint32_t e = 0;
+  uint32_t d = 0;
+  uint32_t r[4] =
+  {
+    0
+  };
+
+  uint32_t flags = op | HOLD | START | (slot << 16);
+  unsigned count = 0;
+  bool dma_started = false;
+
+  int rc;
+
+  if (h->poisoned || h->fault_locked)
+    {
+      return -EIO;
+    }
+
+  h->last_cmd = op;
+  h->state = IDLE;
+  h->last_hw_status = h->last_dma_status = 0;
+  if (get(h, CDETECT) & B(slot))
+    {
+      return -ENODEV;
+    }
+
+  if ((rc = zero(h, CMD, START, LIMIT_US)) < 0)
+    {
+      goto fail;
+    }
+
+  discard_old(h);
+  h->state = ARMED;
+  if (op == 0)
+    {
+      flags |= B(15);
+    }
+  else if (op == 12)
+    {
+      flags |= B(14);
+    }
+  else
+    {
+      flags |= WAIT;
+    }
+
+  if (reply != NONE)
+    {
+      flags |= B(6);
+    }
+
+  if (response_has_crc(reply))
+    {
+      flags |= B(8);
+    }
+
+  if (reply == R2)
+    {
+      flags |= B(7);
+    }
+
+  if (buf)
+    {
+      rc = arm_dma(h, buf, n, block, &count);
+      if (rc < 0)
+        {
+          goto fail;
+        }
+
+      dma_started = true;
+      flags |= B(9);
+      if (write)
+        {
+          flags |= B(10);
+        }
+
+      if (!slot && n > block)
+        {
+          flags |= B(12);
+        }
+    }
+
+  put(h, ARG, arg);
+  put(h, CMD, flags);
+
+  uint64_t start = h->ops.time_us(h->opaque);
+
+  uint64_t last_pause = start;
+
+  for (unsigned i = 0; i < limit; i++)
+    {
+      capture(h, &e, &d);
+      h->last_hw_status = e;
+      h->last_dma_status = d;
+      if (h->state == ARMED && !(get(h, CMD) & START))
+        {
+          h->state = ACCEPTED;
+        }
+
+      uint32_t errors = e & ERRORS;
+
+      if (!response_has_crc(reply))
+        {
+          errors &= ~B(6);
+        }
+
+      if (errors || (d & DMA_ERRORS))
+        {
+          if (reply != NONE && !buf && !dma_started &&
+              h->state == ACCEPTED && errors &&
+              !(errors & ~(B(8) | B(6) | B(1))) && !d &&
+              slot1_response_error_clean(h, &e, &d))
+            {
+              h->last_hw_status = e;
+              h->last_dma_status = d;
+              h->state = QUIESCENT;
+              errors = e & ERRORS;
+              if (!response_has_crc(reply))
+                {
+                  errors &= ~B(6);
+                }
+
+              /* Never present an invalid/stale response to protocol
+               * callers.
+               */
+
+              rc = errors == B(8)   ? -ETIMEDOUT
+                   : errors == B(6) ? -EILSEQ
+                                    : -EIO;
+              PXSD_TRACE("[NATIVE SD R1 FIX3] RESPONSE_RECOVERED "
+                         "cmd=%u rc=%d int=%08x status=%08x\n",
+                         op, rc, e, get(h, STATUS));
+              return rc;
+            }
+
+          errors = e & ERRORS;
+          if (!response_has_crc(reply))
+            {
+              errors &= ~B(6);
+            }
+
+          rc = (errors && !(errors & ~(B(8) | B(9) | B(10))) &&
+                !(d & DMA_ERRORS))
+                   ? -ETIMEDOUT
+                   : -EIO;
+          goto fail;
+        }
+
+      if (h->state == ACCEPTED && (e & CMD_DONE))
+        {
+          h->state = RESPONSE;
+          if (reply != NONE)
+            {
+              r[0] = get(h, RESP);
+            }
+
+          if ((rc = response_check(reply, r[0])) < 0)
+            {
+              PXSD_TRACE("[NATIVE SD R1 FIX5] CARD_RESPONSE_REJECT cmd=%u "
+                         "raw=%08x rc=%d\n",
+                         op, r[0], rc);
+              goto fail;
+            }
+
+          h->state = buf ? DATA : reply == R1B ? BUSY : COMPLETE;
+        }
+
+      if (h->state == DATA && (e & DTO) && (d & B(write ? 0 : 1)) &&
+          (slot || n == block || (e & ACD)))
+        {
+          rc = data_complete(h, buf, n, count, op);
+          if (rc < 0)
+            {
+              goto fail;
+            }
+
+          if (rc > 0)
+            {
+              h->state = BUSY;
+            }
+        }
+
+      if (h->state == BUSY && !(get(h, STATUS) & (B(9) | B(10))))
+        {
+          h->state = COMPLETE;
+        }
+
+      if (h->state == COMPLETE)
+        {
+          capture(h, &e, &d);
+          h->last_hw_status = e;
+          h->last_dma_status = d;
+          uint32_t late = e & ERRORS;
+
+          if (!response_has_crc(reply))
+            {
+              late &= ~B(6);
+            }
+
+          if (late || (d & DMA_ERRORS))
+            {
+              rc = -EIO;
+              goto fail;
+            }
+
+          if (dma_started)
+            {
+              if ((rc = stop_dma(h)) < 0)
+                {
+                  goto fail;
+                }
+
+              if (!write && (rc = h->ops.dma_sync_from_device(
+                                 h->opaque, buf, (n + 63u) & ~63u)) < 0)
+                {
+                  goto fail;
+                }
+            }
+
+          if (out)
+            {
+              memcpy(out, r, sizeof(r));
+            }
+
+          return 0;
+        }
+
+      if (h->ops.time_us(h->opaque) - start >= limit)
+        {
+          break;
+        }
+
+      /* Avoid a delay during ordinary DMA streaming; bounded elapsed time.
+       */
+
+      if ((i & 63u) == 0 ||
+          (h->state == DATA && (e & DTO) && (d & B(write ? 0 : 1))))
+        {
+          sd_poll_pause(h, &last_pause);
+          h->ops.delay_us(h->opaque, 1);
+        }
+    }
+
+  rc = -ETIMEDOUT;
+fail:
+  h->failed_state = h->state;
+  h->state = ABORTING;
+  h->poisoned = true;
+  capture(h, &e, &d);
+  h->last_hw_status = e;
+  h->last_dma_status = d;
+  if (dma_started)
+    {
+      PXSD_TRACE("[NATIVE SD R1 FIX6] DMA_FAIL_DETAIL cmd=%u expected=%u "
+                 "ciu=%u biu=%u status=%08x idsts=%08x phase=%u rc=%d\n",
+                 op, n, get(h, TCBCNT), get(h, TBBCNT), get(h, STATUS),
+                 get(h, IDSTS), h->failed_state, rc);
+    }
+
+  if (dma_started || h->fault_locked)
+    {
+      if (stop_dma(h) < 0)
+        {
+          h->fault_locked = true;
+        }
+    }
+
+  h->state = h->fault_locked ? FAULT_LOCKED : QUIESCENT;
+  PXSD_TRACE("[NATIVE SD R1] REQUEST_FAIL cmd=%u phase=%u rc=%d int=%08x "
+             "dma=%08x status=%08x\n",
+             op, h->failed_state, rc, e, d, get(h, STATUS));
+  return rc;
+}
+
+/* Slot1 is a borrower of the live Slot0 owner. The caller
+ * must hold the host mutex. The bounce buffer is slot-local. Board
+ * pin/aux routing is a separate prerequisite. No controller reset here.
+ */
+
+/****************************************************************************
+ * Name: slot1_latch
+ *
+ * Description:
+ *   Commit the slot 1 clock settings.
+ *
+ * Input Parameters:
+ *   h - Controller state
+ *
+ * Returned Value:
+ *   Zero on success or a negative error code on failure. Local errors
+ *   include -EIO, -ETIMEDOUT.
+ ****************************************************************************/
+
+static int slot1_latch(struct pxsd_p4_host_s *h)
+{
+  if (zero(h, CMD, START, RESET_US) < 0)
+    {
+      return -ETIMEDOUT;
+    }
+
+  discard_old(h);
+  put(h, ARG, 0);
+  put(h, CMD, START | HOLD | WAIT | UPDATE | B(16));
+  int rc = zero(h, CMD, START, RESET_US);
+  uint32_t e = 0;
+  uint32_t d = 0;
+
+  capture(h, &e, &d);
+  if (rc < 0 || (e & ERRORS) || (d & DMA_ERRORS))
+    {
+      PXSD_TRACE("[SDIO] SLOT1_CLOCK_FAIL rc=%d int=%08x dma=%08x "
+                 "clk=%08x src=%08x div=%08x\n",
+                 rc, (unsigned)e, (unsigned)d, (unsigned)get(h, CLKENA),
+                 (unsigned)get(h, CLKSRC), (unsigned)get(h, CLKDIV));
+      return rc < 0 ? rc : -EIO;
+    }
+
+  return 0;
+}
+
+/****************************************************************************
+ * Name: shared_idle
+ *
+ * Description:
+ *   Test the shared command and data paths for idle status.
+ *
+ * Input Parameters:
+ *   h - Controller state
+ *   need_dat0 - Require DAT0 to be released
+ *
+ * Returned Value:
+ *   True if the check succeeds, otherwise false.
+ ****************************************************************************/
+
+static bool shared_idle(struct pxsd_p4_host_s *h, bool need_dat0)
+{
+  uint32_t busy = (15u << 4) | B(10) | (0x1fffu << 17);
+
+  if (need_dat0)
+    {
+      busy |= B(9);
+    }
+
+  return !(get(h, CMD) & START) && !(get(h, STATUS) & busy) &&
+         !(get(h, IDSTS) & DMA_FSM) && !(get(h, CTRL) & (7u | B(25))) &&
+         !(get(h, BMOD) & B(7));
+}
+
+/****************************************************************************
+ * Name: shared_wait_idle
+ *
+ * Description:
+ *   Wait for the shared controller to become idle.
+ *
+ * Input Parameters:
+ *   h - Controller state
+ *   need_dat0 - Require DAT0 to be released
+ *
+ * Returned Value:
+ *   True if the check succeeds, otherwise false.
+ ****************************************************************************/
+
+static bool shared_wait_idle(struct pxsd_p4_host_s *h, bool need_dat0)
+{
+  uint64_t start = h->ops.time_us(h->opaque);
+
+  for (unsigned i = 0; i < 10000u; i++)
+    {
+      if (shared_idle(h, need_dat0))
+        {
+          return true;
+        }
+
+      if (h->ops.time_us(h->opaque) - start >= 10000u)
+        {
+          break;
+        }
+
+      h->ops.delay_us(h->opaque, 1);
+    }
+
+  return false;
+}
+
+/****************************************************************************
+ * Name: pxsd_p4_slot1_prepare_locked
+ *
+ * Description:
+ *   Prepare the companion slot with the controller lock held.
+ *
+ * Input Parameters:
+ *   h - Controller state
+ *
+ * Returned Value:
+ *   Zero on success or a negative error code on failure. Local errors
+ *   include -EBUSY, -EIO, -ENODEV, -ENOTSUP.
+ ****************************************************************************/
+
+int pxsd_p4_slot1_prepare_locked(struct pxsd_p4_host_s *h)
+{
+  if (!h || !h->active || h->poisoned || h->fault_locked ||
+      h->owner != PXSD_OWNER_C6 || h->shared_live)
+    {
+      return -ENODEV;
+    }
+
+  if (!shared_wait_idle(h, false))
+    {
+      return -EBUSY;
+    }
+
+  if (!(get(h, CLKENA) & B(0)) || (get(h, CLKENA) & B(1)) ||
+      (get(h, CLKDIV) & 255u) != 1u || (get(h, CLKSRC) & 3u) ||
+      !h->one_bit_ready || !h->desc)
+    {
+      return -EBUSY;
+    }
+
+  uint32_t en = get(h, CLKENA);
+  uint32_t src = get(h, CLKSRC);
+  uint32_t div = get(h, CLKDIV);
+  uint32_t type = get(h, CTYPE);
+  uint32_t rst = get(h, RST_N);
+
+  put(h, CLKENA, en & ~(B(1) | B(17)));
+  if (slot1_latch(h) < 0)
+    {
+      goto fault;
+    }
+
+  put(h, CLKDIV, (div & ~(255u << 8)) | (50u << 8));
+  put(h, CLKSRC, (src & ~(3u << 2)) | (1u << 2));
+  put(h, CTYPE, type & ~(B(1) | B(17)));
+  put(h, RST_N, rst | B(1));
+  if (slot1_latch(h) < 0)
+    {
+      goto fault;
+    }
+
+  put(h, CLKENA, en | B(1) | B(17));
+  if (slot1_latch(h) < 0)
+    {
+      goto fault;
+    }
+
+  if ((get(h, CLKENA) & (B(0) | B(1) | B(16) | B(17))) !=
+          ((en | B(1) | B(17)) & (B(0) | B(1) | B(16) | B(17))) ||
+      (get(h, CLKDIV) & 0xffffu) != ((div & 255u) | (50u << 8)) ||
+      (get(h, CLKSRC) & 15u) != ((src & 3u) | 4u))
+    {
+      goto fault;
+    }
+
+  return pxsd_p4_share_enable(h);
+fault:
+
+  /* Unknown clock state: do not silently return the bus to filesystem. */
+
+  return share_fault(h, "slot 1 clock setup");
+}
+
+int pxsd_p4_c6_rate(struct pxsd_p4_host_s *h, bool fast)
+{
+  uint32_t div;
+  uint32_t en;
+  int ret = pxsd_p4_claim(h, PXSD_OWNER_C6);
+
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  if (!h->shared_live || !shared_wait_idle(h, false))
+    {
+      ret = -EBUSY;
+      goto out;
+    }
+
+  en = get(h, CLKENA);
+  div = get(h, CLKDIV);
+  if ((div & 255u) != 1u || (get(h, CLKSRC) & 15u) != 4u ||
+      (fast && !(get(h, CTYPE) & B(1))))
+    {
+      ret = -EIO;
+      goto out;
+    }
+
+  div = (div & ~(255u << 8)) | (fast ? 0u : (50u << 8));
+  if (div == get(h, CLKDIV))
+    {
+      goto out;
+    }
+
+  /* Only gate slot 1. Do not touch the parent or slot 0 here. */
+
+  put(h, CLKENA, en & ~(B(1) | B(17)));
+  if (slot1_latch(h) < 0)
+    {
+      goto fault;
+    }
+
+  put(h, CLKDIV, div);
+  if (slot1_latch(h) < 0)
+    {
+      goto fault;
+    }
+
+  put(h, CLKENA, en);
+  if (slot1_latch(h) < 0 || get(h, CLKDIV) != div ||
+      get(h, CLKENA) != en)
+    {
+      goto fault;
+    }
+
+  h->shared_profile[1] = div;
+  goto out;
+
+fault:
+  ret = share_fault(h, "clock switch");
+
+out:
+  {
+    int retired = pxsd_p4_retire(h, PXSD_OWNER_C6);
+
+    return ret < 0 ? ret : retired;
+  }
+}
+
+static int slot1_exec(struct pxsd_p4_host_s *h, unsigned op, uint32_t arg,
+           unsigned bits, bool crc, bool write, void *buf, size_t n,
+           uint32_t *response, unsigned timeout_ms)
+{
+  if (!h || !h->active || h->fault_locked)
+    {
+      return -ENODEV;
+    }
+
+  if (!shared_wait_idle(h, op == 53) || !(get(h, CLKENA) & B(1)))
+    {
+      return -EBUSY;
+    }
+
+  if (!timeout_ms || timeout_ms > 2000)
+    {
+      return -EINVAL;
+    }
+
+  enum reply reply;
+
+  switch (op)
+    {
+      case 0:
+        reply = NONE;
+        break;
+      case 5:
+        reply = R4;
+        break;
+      case 3:
+        reply = R6;
+        break;
+      case 7:
+        reply = R1;
+        break;
+      case 52:
+      case 53:
+        reply = R5;
+        break;
+      default:
+        return -EINVAL;
+    }
+
+  if (bits != (op == 0 ? 0u : 48u) || crc != response_has_crc(reply))
+    {
+      return -EINVAL;
+    }
+
+  if (op == 53)
+    {
+      if (!buf || !n || n > 4096 || !(arg & B(26)) ||
+          ((arg >> 28) & 7u) != 1 ||
+          ((arg & B(27)) ? (n % 512 || (arg & 511u) != n / 512)
+                         : (write || n != 64 || (arg & 511u) != 64 ||
+                            ((arg >> 9) & 0x1ffffu) != 0x40)) ||
+          write != !!(arg & B(31)))
+        {
+          return -EINVAL;
+        }
+    }
+  else if (buf || n || (op != 52 && write) ||
+           (op == 52 && write != !!(arg & B(31))))
+    {
+      return -EINVAL;
+    }
+
+  /* CMD52 writes a CCCR/FBR byte, not a DMA write. CMD53 only Slot1.
+   * Keep separate software request state; share the sole descriptor pool.
+   */
+
+  struct pxsd_p4_host_s temp = *h;
+  uint32_t r[4] =
+  {
+    0
+  };
+
+  uint32_t old_timeout = get(h, TMOUT);
+
+  /* Only the private slot 1 request may ignore slot 0 card failure. */
+
+  temp.poisoned = false;
+
+  /* The hardware data timer has only 24 bits. */
+
+  bool fast = (get(h, CLKDIV) & 0xff00u) == 0;
+  uint32_t cycles = (fast ? 40000u : 400u) * timeout_ms;
+
+  if (cycles > 0xffffffu)
+    {
+      cycles = 0xffffffu;
+    }
+
+  if (op == 53 && !fast)
+    {
+      return -EPERM;
+    }
+
+  put(h, TMOUT, (cycles << 8) | 255u);
+  int rc = request_slot(&temp, op, arg, reply, buf, n,
+                        n == 64 ? 64 : (n ? 512 : 0), r, 1,
+                        op == 53 && write, timeout_ms * 1000u);
+
+  /* DAT0 belongs to the selected card. Check it before CMD53 and
+   * during write completion, but only require controller and DMA
+   * quiescence to return ownership after a failed transfer.
+   */
+
+  if (temp.fault_locked || !shared_wait_idle(h, false))
+    {
+      share_fault(h, temp.fault_locked ? "slot 1 DMA stop" :
+                                        "slot 1 busy");
+      return rc < 0 ? rc : -EIO;
+    }
+
+  put(h, TMOUT, old_timeout);
+
+  /* An ordinary C6 protocol error must not poison the SD software state.
+   * Leave protocol recovery to the transport. Do not replay FIFO data.
+   */
+
+  if (rc == 0 && response)
+    {
+      *response = r[0];
+    }
+
+  return rc;
+}
+
+/****************************************************************************
+ * Name: pxsd_p4_slot1_command
+ *
+ * Description:
+ *   Submit a companion command. This function takes the host lock.
+ *
+ * Input Parameters:
+ *   h - Controller state
+ *   op - Command index
+ *   arg - Command argument
+ *   bits - Response bit count
+ *   crc - Response CRC policy
+ *   write - Transfer direction
+ *   buf - Transfer buffer
+ *   n - Buffer length in bytes
+ *   response - Response output
+ *   timeout_ms - Timeout in milliseconds
+ *
+ * Returned Value:
+ *   Zero on success or a negative error code on failure. Local errors
+ *   include -EBUSY, -EINVAL, -EIO, -ENODEV.
+ ****************************************************************************/
+
+int pxsd_p4_slot1_command(struct pxsd_p4_host_s *h, unsigned op,
+                             uint32_t arg, unsigned bits, bool crc,
+                             bool write, void *buf, size_t n,
+                             uint32_t *response, unsigned ms)
+{
+  int rc = pxsd_p4_claim(h, PXSD_OWNER_C6);
+  int retired;
+
+  if (rc < 0)
+    {
+      return rc;
+    }
+
+  rc = h->shared_live
+           ? slot1_exec(h, op, arg, bits, crc, write, buf, n, response, ms)
+           : -ENODEV;
+  retired = pxsd_p4_retire(h, PXSD_OWNER_C6);
+  return rc < 0 ? rc : retired;
+}
+
+/****************************************************************************
+ * Name: pxsd_p4_slot1_width
+ *
+ * Description:
+ *   Configure slot 1 width. This function takes the host lock.
+ *
+ * Input Parameters:
+ *   h - Controller state
+ *   width - Bus width in bits
+ *
+ * Returned Value:
+ *   Zero on success or a negative error code on failure. Local errors
+ *   include -EINVAL, -EIO.
+ ****************************************************************************/
+
+int pxsd_p4_slot1_width(struct pxsd_p4_host_s *h, unsigned width)
+{
+  int rc = pxsd_p4_claim(h, PXSD_OWNER_C6);
+  int retired;
+
+  if (rc < 0)
+    {
+      return rc;
+    }
+
+  rc = pxsd_p4_share_width(h, width);
+  retired = pxsd_p4_retire(h, PXSD_OWNER_C6);
+  return rc < 0 ? rc : retired;
+}
+#endif

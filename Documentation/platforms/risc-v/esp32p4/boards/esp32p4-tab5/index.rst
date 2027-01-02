@@ -70,7 +70,7 @@ Not yet implemented (pins and I2C addresses documented below):
 * Audio (ES8388 / ES7210), camera (SC2356)
 * INA226 power monitor — battery rail, 5 mOhm shunt (bus voltage = battery
   voltage; positive current = discharging, negative = charging)
-* RX8130CE RTC, ESP32-C6 Wi-Fi
+* RX8130CE RTC
 
 Pin mapping
 ===========
@@ -248,6 +248,39 @@ python
 
 This configuration enables the Python for ESP32-P4 on Tab5.
 Please refer to the :doc:`Python Interpreter </applications/interpreters/python/index>` page.
+
+hosted
+------
+
+Experimental ESP-Hosted SDIO on pre-v3 ESP32-P4. Use a fixed FAT
+microSD card and an ESP32-C6. The hosted configuration enables
+WL_ESP_HOSTED_C6_AUTO. A tagged 3.x boot uses RPC V2. The known C6
+boot event without a version requires a successful 1.4.1 query before
+Wi-Fi initialization. Unknown versions are rejected. No firmware
+update is performed.
+Legacy mode requests RAM storage and supports WPA2-PSK station mode.
+A requested SSID can be missed outside the first eight legacy results.
+A diagnostic build with firmware 1.4.1 rejoined after both a driver
+reset and a GPIO15 reset that triggered transfer error recovery.
+SD file reads continued during recovery in both tests.
+The native mode retains the upstream firmware storage settings.
+
+Slot 0 mounts at /mnt before the board registers slot 1
+with esp_hosted_register_sdio. The slots have separate pins.
+The hosted configuration enables PXSD_P4_WRITE for writable cards.
+Disable PXSD_P4_WRITE to prevent card writes. Wi-Fi works with
+either setting.
+The driver serializes access to the single controller and descriptor
+pool. Slot 1 starts at 400 kHz and switches to 40 MHz after the C6
+confirms high-speed mode. Slot 0 uses 20 MHz for data transfers.
+A falling edge on C6 DAT1 signals pending data. A watchdog also checks
+the pin once per tick while the transport waits for a notification.
+A controller that fails to quiesce requires a board reset.
+There is no hotplug support. The smoke test uses scanning only.
+
+At the NSH prompt run mount, ifup wlan0, wapi scan wlan0
+and ls /mnt. Check for a scan result and verify a known file
+before and after the scan.
 
 sdmmc_native
 ------------
