@@ -335,6 +335,8 @@ void nxsched_resume_roundrobin(FAR struct tcb_s *tcb);
 #  endif
 #endif
 
+void nxsched_switch(FAR struct tcb_s *tcb, FAR struct tcb_s *rtcb);
+
 #ifdef CONFIG_SCHED_SPORADIC
 int  nxsched_validate_sporadic(FAR const struct sched_param *param,
                                 FAR clock_t *repl_ticks,
@@ -428,6 +430,8 @@ void nxsched_process_cpuload_ticks(clock_t ticks);
 /* Critical section monitor */
 
 void nxsched_switch_context(FAR struct tcb_s *from, FAR struct tcb_s *to);
+void nxsched_suspend_scheduler(FAR struct tcb_s *tcb);
+void nxsched_resume_scheduler(FAR struct tcb_s *tcb);
 
 #ifdef CONFIG_SCHED_CRITMONITOR
 void nxsched_suspend_critmon(FAR struct tcb_s *tcb);

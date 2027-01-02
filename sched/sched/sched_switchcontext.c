@@ -43,6 +43,122 @@
  ****************************************************************************/
 
 /****************************************************************************
+ * Name: nxsched_suspend_scheduler
+ *
+ * Description:
+ *   Called by architecture specific implementations that starts task
+ *   execution.  This function prepares the scheduler for the thread that is
+ *   about to be restarted.
+ *
+ * Input Parameters:
+ *   tcb - The TCB of the thread that is being suspended.
+ *
+ * Returned Value:
+ *   None
+ *
+ ****************************************************************************/
+
+void nxsched_suspend_scheduler(FAR struct tcb_s *tcb)
+{
+  nxsched_checkstackoverflow(tcb);
+
+#if CONFIG_RR_INTERVAL > 0 && defined(CONFIG_SCHED_TICKLESS)
+  /* If the task being switched out uses round-robin scheduling, account
+   * for the time it has consumed from its timeslice.
+   */
+
+  if (nxsched_get_policy(tcb) == TCB_FLAG_SCHED_RR)
+    {
+      nxsched_suspend_roundrobin(tcb);
+    }
+#endif
+
+#ifdef CONFIG_SPINLOCK_DEBUG
+  spinlock_switch_context(tcb);
+#endif
+
+#ifdef CONFIG_SCHED_SPORADIC
+  /* Perform sporadic schedule operations */
+
+  if (nxsched_get_policy(tcb) == TCB_FLAG_SCHED_SPORADIC)
+    {
+      DEBUGVERIFY(nxsched_suspend_sporadic(tcb));
+    }
+#endif
+
+  /* Indicate that the task has been suspended */
+
+#ifdef CONFIG_SCHED_CRITMONITOR
+  nxsched_suspend_critmon(tcb);
+#endif
+
+#ifdef CONFIG_SCHED_INSTRUMENTATION
+  sched_note_suspend(tcb);
+#endif
+
+#ifdef CONFIG_PERF_EVENTS
+  perf_event_task_sched_out(tcb);
+#endif
+}
+
+/****************************************************************************
+ * Name: nxsched_resume_scheduler
+ *
+ * Description:
+ *   Called by architecture specific implementations that block task
+ *   execution.  This function prepares the scheduler for the thread that is
+ *   about to be restarted.
+ *
+ * Input Parameters:
+ *   tcb - The TCB of the thread to be restarted.
+ *
+ * Returned Value:
+ *   None
+ *
+ ****************************************************************************/
+
+void nxsched_resume_scheduler(FAR struct tcb_s *tcb)
+{
+#ifdef CONFIG_SCHED_SPORADIC
+  if (nxsched_get_policy(tcb) == TCB_FLAG_SCHED_SPORADIC)
+    {
+      /* Reset the replenishment cycle if it is appropriate to do so */
+
+      DEBUGVERIFY(nxsched_resume_sporadic(tcb));
+    }
+#endif
+
+#if CONFIG_RR_INTERVAL > 0 && defined(CONFIG_SCHED_TICKLESS)
+  /* If the task being switched in uses round-robin scheduling, restart
+   * the timer for its remaining timeslice.
+   */
+
+  if (nxsched_get_policy(tcb) == TCB_FLAG_SCHED_RR)
+    {
+      nxsched_resume_roundrobin(tcb);
+    }
+#endif
+
+  /* Indicate the task has been resumed */
+
+#ifdef CONFIG_SCHED_CRITMONITOR
+  nxsched_resume_critmon(tcb);
+#endif
+
+#ifdef CONFIG_SCHED_INSTRUMENTATION
+  sched_note_resume(tcb);
+#endif
+
+  /* Activate the incoming task's perf event context and deactivate the
+   * outgoing task's.  The out hook also counts context switches.
+   */
+
+#ifdef CONFIG_PERF_EVENTS
+  perf_event_task_sched_in(tcb);
+#endif
+}
+
+/****************************************************************************
  * Name: nxsched_switch_context
  *
  * Description:
@@ -59,66 +175,17 @@
 
 void nxsched_switch_context(FAR struct tcb_s *from, FAR struct tcb_s *to)
 {
-  nxsched_checkstackoverflow(from);
+  nxsched_suspend_scheduler(from);
+  nxsched_resume_scheduler(to);
+}
 
-#if CONFIG_RR_INTERVAL > 0 && defined(CONFIG_SCHED_TICKLESS)
-  /* If the task being switched out uses round-robin scheduling, account
-   * for the time it has consumed from its timeslice.
-   */
-
-  if (nxsched_get_policy(from) == TCB_FLAG_SCHED_RR)
+void nxsched_switch(FAR struct tcb_s *tcb, FAR struct tcb_s *rtcb)
+{
+  if (!up_interrupt_context())
     {
-      nxsched_suspend_roundrobin(from);
-    }
-#endif
-
-#ifdef CONFIG_SPINLOCK_DEBUG
-  spinlock_switch_context(from);
-#endif
-
-#ifdef CONFIG_SCHED_SPORADIC
-  /* Perform sporadic schedule operations */
-
-  if (nxsched_get_policy(from) == TCB_FLAG_SCHED_SPORADIC)
-    {
-      DEBUGVERIFY(nxsched_suspend_sporadic(from));
+      nxsched_suspend_scheduler(rtcb);
+      nxsched_resume_scheduler(tcb);
     }
 
-  if (nxsched_get_policy(to) == TCB_FLAG_SCHED_SPORADIC)
-    {
-      DEBUGVERIFY(nxsched_resume_sporadic(to));
-    }
-#endif
-
-#if CONFIG_RR_INTERVAL > 0 && defined(CONFIG_SCHED_TICKLESS)
-  /* If the task being switched in uses round-robin scheduling, restart
-   * the timer for its remaining timeslice.
-   */
-
-  if (nxsched_get_policy(to) == TCB_FLAG_SCHED_RR)
-    {
-      nxsched_resume_roundrobin(to);
-    }
-#endif
-
-  /* Indicate that the task has been suspended */
-
-#ifdef CONFIG_SCHED_CRITMONITOR
-  nxsched_suspend_critmon(from);
-  nxsched_resume_critmon(to);
-#endif
-
-#ifdef CONFIG_SCHED_INSTRUMENTATION
-  sched_note_suspend(from);
-  sched_note_resume(to);
-#endif
-
-  /* Activate the incoming task's perf event context and deactivate the
-   * outgoing task's.  The out hook also counts context switches.
-   */
-
-#ifdef CONFIG_PERF_EVENTS
-  perf_event_task_sched_out(from);
-  perf_event_task_sched_in(to);
-#endif
+  up_switch_context(tcb, rtcb);
 }

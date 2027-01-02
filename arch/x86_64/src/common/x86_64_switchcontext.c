@@ -141,12 +141,9 @@ void up_switch_context(struct tcb_s *tcb, struct tcb_s *rtcb)
       tcb = this_task();
 #endif
 
-      /* Update scheduler parameters */
-
       running_task = &g_running_task;
       tcb = current_task(this_cpu());
       x86_64_switch_ugsbase(*running_task, tcb);
-      nxsched_switch_context(*running_task, tcb);
 
       /* Record the new "running" task.  g_running_tasks[] is only used by
        * assertion logic for reporting crashes.

@@ -85,7 +85,6 @@ uintptr_t *rh850_doswi(uintptr_t *regs)
   tcb = this_task();
   if (*running_task != tcb || cmd == SYS_restore_context)
     {
-      nxsched_switch_context(*running_task, tcb);
       *running_task = tcb;
     }
 
