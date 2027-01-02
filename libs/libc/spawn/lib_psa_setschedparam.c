@@ -29,6 +29,7 @@
 #include <sched.h>
 #include <spawn.h>
 #include <assert.h>
+#include <errno.h>
 
 /****************************************************************************
  * Public Functions
@@ -55,7 +56,18 @@
 int posix_spawnattr_setschedparam(FAR posix_spawnattr_t *attr,
                                   FAR const struct sched_param *param)
 {
-  DEBUGASSERT(attr && param && (unsigned)param->sched_priority <= 0xff);
+  DEBUGASSERT(attr && param);
+
+  /* A priority of 0 keeps its NuttX meaning of "inherit the parent
+   * priority"; anything outside 0..SCHED_PRIORITY_MAX is not a
+   * supported priority and must not wrap through the uint8_t cast.
+   */
+
+  if (param->sched_priority < 0 ||
+      param->sched_priority > SCHED_PRIORITY_MAX)
+    {
+      return EINVAL;
+    }
 
   attr->priority            = (uint8_t)param->sched_priority;
 
