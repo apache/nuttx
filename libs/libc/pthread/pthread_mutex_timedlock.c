@@ -81,7 +81,34 @@
 int pthread_mutex_timedlock(FAR pthread_mutex_t *mutex,
                             FAR const struct timespec *abs_timeout)
 {
+  return pthread_mutex_clocklock(mutex, CLOCK_REALTIME, abs_timeout);
+}
+
+/****************************************************************************
+ * Name: pthread_mutex_clocklock
+ *
+ * Description:
+ *   Lock a mutex using an absolute deadline on the specified clock.
+ *
+ * Input Parameters:
+ *   mutex       - The mutex to be locked
+ *   clockid     - CLOCK_REALTIME or CLOCK_MONOTONIC
+ *   abs_timeout - Absolute deadline, or NULL to wait indefinitely
+ *
+ * Returned Value:
+ *   Zero on success or an error number on failure.
+ *
+ ****************************************************************************/
+
+int pthread_mutex_clocklock(FAR pthread_mutex_t *mutex, clockid_t clockid,
+                            FAR const struct timespec *abs_timeout)
+{
   int ret = EINVAL;
+
+  if (clockid != CLOCK_REALTIME && clockid != CLOCK_MONOTONIC)
+    {
+      return EINVAL;
+    }
 
   sinfo("mutex=%p\n", mutex);
   DEBUGASSERT(mutex != NULL);
@@ -104,7 +131,7 @@ int pthread_mutex_timedlock(FAR pthread_mutex_t *mutex,
                * success.
                */
 
-              ret = pthread_mutex_take(mutex, abs_timeout);
+              ret = pthread_mutex_take(mutex, clockid, abs_timeout);
             }
           else
             {
@@ -131,7 +158,7 @@ int pthread_mutex_timedlock(FAR pthread_mutex_t *mutex,
            * or default mutex.
            */
 
-          ret = pthread_mutex_take(mutex, abs_timeout);
+          ret = pthread_mutex_take(mutex, clockid, abs_timeout);
         }
     }
 

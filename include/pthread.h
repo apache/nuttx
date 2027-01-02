@@ -652,6 +652,8 @@ int pthread_mutex_init(FAR pthread_mutex_t *,
                        FAR const pthread_mutexattr_t *);
 int pthread_mutex_destroy(FAR pthread_mutex_t *);
 int pthread_mutex_lock(FAR pthread_mutex_t *);
+int pthread_mutex_clocklock(FAR pthread_mutex_t *, clockid_t,
+                            FAR const struct timespec *);
 int pthread_mutex_timedlock(FAR pthread_mutex_t *,
                             FAR const struct timespec *);
 int pthread_mutex_trylock(FAR pthread_mutex_t *);

@@ -50,7 +50,7 @@
 #  define mutex_trylock(m)            nxrmutex_trylock(m)
 #  define mutex_breaklock(m,v)        nxrmutex_breaklock(m,v)
 #  define mutex_restorelock(m,v)      nxrmutex_restorelock(m,v)
-#  define mutex_clocklock(m,t)        nxrmutex_clocklock(m,CLOCK_REALTIME,t)
+#  define mutex_clocklock(m,c,t)      nxrmutex_clocklock(m,c,t)
 #  define mutex_set_protocol(m,p)     nxrmutex_set_protocol(m,p)
 #  define mutex_getprioceiling(m,p)   nxrmutex_getprioceiling(m,p)
 #  define mutex_setprioceiling(m,p,o) nxrmutex_setprioceiling(m,p,o)
@@ -67,7 +67,7 @@
 #  define mutex_trylock(m)            nxmutex_trylock(m)
 #  define mutex_breaklock(m,v)        nxmutex_breaklock(m, v)
 #  define mutex_restorelock(m,v)      nxmutex_restorelock(m, v)
-#  define mutex_clocklock(m,t)        nxmutex_clocklock(m,CLOCK_REALTIME,t)
+#  define mutex_clocklock(m,c,t)      nxmutex_clocklock(m,c,t)
 #  define mutex_set_protocol(m,p)     nxmutex_set_protocol(m,p)
 #  define mutex_getprioceiling(m,p)   nxmutex_getprioceiling(m,p)
 #  define mutex_setprioceiling(m,p,o) nxmutex_setprioceiling(m,p,o)
@@ -189,7 +189,7 @@ struct pthread_rwlock_wr_s
  ****************************************************************************/
 
 #ifndef CONFIG_PTHREAD_MUTEX_UNSAFE
-int pthread_mutex_take(FAR struct pthread_mutex_s *mutex,
+int pthread_mutex_take(FAR struct pthread_mutex_s *mutex, clockid_t clockid,
                        FAR const struct timespec *abs_timeout);
 int pthread_mutex_trytake(FAR struct pthread_mutex_s *mutex);
 int pthread_mutex_give(FAR struct pthread_mutex_s *mutex);
@@ -198,8 +198,7 @@ int pthread_mutex_breaklock(FAR struct pthread_mutex_s *mutex,
 int pthread_mutex_restorelock(FAR struct pthread_mutex_s *mutex,
                               unsigned int breakval);
 #else
-#  define pthread_mutex_take(m,abs_timeout) -mutex_clocklock(&(m)->mutex, \
-                                                             abs_timeout)
+#  define pthread_mutex_take(m,c,t)        -mutex_clocklock(&(m)->mutex,c,t)
 #  define pthread_mutex_trytake(m)          -mutex_trylock(&(m)->mutex)
 #  define pthread_mutex_give(m)             -mutex_unlock(&(m)->mutex)
 #  define pthread_mutex_breaklock(m,v)      -mutex_breaklock(&(m)->mutex,v)
