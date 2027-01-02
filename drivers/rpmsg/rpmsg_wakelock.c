@@ -337,10 +337,9 @@ int rpmsg_wakelock(FAR struct rpmsg_endpoint *ept,
     {
       rpmsgerr("rpmsg_wakelock_ioctl: rpmsg_send_nocopy failed: %d\n", ret);
       rpmsg_release_tx_buffer(priv->ept, msg);
-      return ret;
     }
 
-  return OK;
+  return ret;
 }
 
 /****************************************************************************
