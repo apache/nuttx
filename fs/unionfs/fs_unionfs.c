@@ -2644,6 +2644,15 @@ static int unionfs_rename(FAR struct inode *mountpt,
 
           return OK;
         }
+
+      /* If newrelpath exists, the VFS removes it and tries again.  Do not
+       * rename an obscured file on file system 2 instead.
+       */
+
+      if (ret == -EEXIST)
+        {
+          return ret;
+        }
     }
 
   /* Either the file does not exist on file system 1, or we failed to rename
