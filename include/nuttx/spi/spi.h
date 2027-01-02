@@ -562,6 +562,7 @@
 #define SPIDEV_MOTOR(n)         SPIDEV_ID(SPIDEVTYPE_MOTOR,         (n))
 #define SPIDEV_IMU(n)           SPIDEV_ID(SPIDEVTYPE_IMU,           (n))
 #define SPIDEV_MAG_ENCODER(n)   SPIDEV_ID(SPIDEVTYPE_MAG_ENCODER,   (n))
+#define SPIDEV_MAGNETOMETER(n)  SPIDEV_ID(SPIDEVTYPE_MAGNETOMETER,  (n))
 #define SPIDEV_USER(n)          SPIDEV_ID(SPIDEVTYPE_USER,          (n))
 
 /****************************************************************************
@@ -604,6 +605,7 @@ enum spi_devtype_e
   SPIDEVTYPE_MOTOR,         /* Select SPI motor device */
   SPIDEVTYPE_IMU,           /* Select SPI IMU device */
   SPIDEVTYPE_MAG_ENCODER,   /* Select SPI Magnetic Encoder device */
+  SPIDEVTYPE_MAGNETOMETER,  /* Select SPI Magnetometer device */
   SPIDEVTYPE_USER           /* Board-specific values start here
                              * This must always be the last definition. */
 };

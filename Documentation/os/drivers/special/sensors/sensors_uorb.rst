@@ -90,7 +90,8 @@ drivers support it:
 ``adxl362``, ``adxl367``, ``adxl372``, ``bh1745nuc``, ``bh1749nuc``, ``bmi270``,
 ``bmm150``, ``bmp280``, ``hts221``, ``hyt271``, ``iis3dwb10is``, ``ina226``,
 ``lis2mdl``, ``lps22hb``, ``lsm303agr``, ``lsm6ds3trc``, ``max31865``,
-``scl3300``, ``tc74``, ``tmp112`` and the RM57 ADC temperature sensor.
+``mmc5983ma``, ``scl3300``, ``tc74``, ``tmp112`` and the RM57 ADC temperature
+sensor.
 
 The other drivers fail at build time with
 ``#error fixed-point data type not supported yet`` when
@@ -612,6 +613,7 @@ Implemented Drivers
 - lsm9ds1
 - ltr308
 - :doc:`max31865`
+- :doc:`mmc5983ma`
 - :doc:`mpu6050`
 - mpu9250
 - ms56xx

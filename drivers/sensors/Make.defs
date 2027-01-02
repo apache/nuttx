@@ -460,6 +460,10 @@ ifeq ($(CONFIG_SENSORS_IIS3DWB10IS),y)
   CSRCS += iis3dwb10is_uorb.c
 endif
 
+ifeq ($(CONFIG_SENSORS_MMC5983MA),y)
+  CSRCS += mmc5983ma_uorb.c
+endif
+
 endif # CONFIG_SPI
 
 # These drivers depend on 1WIRE support

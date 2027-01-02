@@ -492,6 +492,10 @@ if(CONFIG_SENSORS)
       list(APPEND SRCS qmi8658b_uorb.c)
     endif()
 
+    if(CONFIG_SENSORS_MMC5983MA)
+      list(APPEND SRCS mmc5983ma_uorb.c)
+    endif()
+
   endif() # CONFIG_SPI
 
   # These drivers depend on 1WIRE support
