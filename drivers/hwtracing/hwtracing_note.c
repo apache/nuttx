@@ -168,7 +168,7 @@ int hwtracing_note_register(FAR uintptr_t *note_addr,
   drv->driver.filter.mode.type_mask =
                       CONFIG_HWTRACING_NOTE_FILTER_DEFAULT_MODE;
 
-#  ifdef CONFIG_SMP
+#  ifndef CONFIG_UP
   drv->driver.filter.mode.cpuset =
                       CONFIG_HWTRACING_NOTE_CPUSET;
 #  endif

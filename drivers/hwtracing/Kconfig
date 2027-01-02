@@ -56,7 +56,7 @@ config HWTRACING_NOTE_FILTER_DEFAULT_MODE
 
 config HWTRACING_NOTE_CPUSET
 	hex "Tricoreht Note driver CPU set"
-	depends on SMP && SCHED_INSTRUMENTATION_FILTER
+	depends on !UP && SCHED_INSTRUMENTATION_FILTER
 	default SCHED_INSTRUMENTATION_CPUSET
 	---help---
 		CPU set for notetricoreht

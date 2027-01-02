@@ -395,7 +395,7 @@ static int note_driver_ioctl(FAR struct file *filep, int cmd,
                          (FAR struct note_filter_mode_s *)arg;
 
           mode->type_mask = driver->filter.mode.type_mask;
-#ifdef CONFIG_SMP
+#ifndef CONFIG_UP
           mode->cpuset = driver->filter.mode.cpuset;
 #endif
         }
@@ -407,7 +407,7 @@ static int note_driver_ioctl(FAR struct file *filep, int cmd,
                         (FAR struct note_filter_mode_s *)arg;
 
           driver->filter.mode.type_mask = mode->type_mask;
-#ifdef CONFIG_SMP
+#ifndef CONFIG_UP
           driver->filter.mode.cpuset = mode->cpuset;
 #endif
         }
@@ -556,7 +556,7 @@ static inline int note_isenabled(FAR struct note_driver_s *driver)
       return false;
     }
 
-#ifdef CONFIG_SMP
+#ifndef CONFIG_UP
   /* Ignore notes that are not in the set of monitored CPUs */
 
   if (CPU_ISSET(this_cpu(), &driver->filter.mode.cpuset) == 0)
@@ -818,12 +818,14 @@ void note_common(FAR struct tcb_s *tcb, FAR struct note_common_s *note,
       struct timespec ts;
       unsigned long freq;
 
-      clock_gettime(CONFIG_DRIVERS_NOTE_CLOCKID, &ts);
-      freq = perf_getfreq();
+      if (clock_gettime(CONFIG_DRIVERS_NOTE_CLOCKID, &ts) == 0)
+        {
+          freq = perf_getfreq();
 
-      g_note_perf_offset =
-        clkcnt_delta_time2cnt(ts.tv_nsec, freq, NSEC_PER_SEC) +
-        ts.tv_sec * freq - perftime;
+          g_note_perf_offset =
+            clkcnt_delta_time2cnt(ts.tv_nsec, freq, NSEC_PER_SEC) +
+            ts.tv_sec * freq - perftime;
+        }
     }
 
   note->nc_systime = perftime + g_note_perf_offset;
@@ -883,7 +885,7 @@ void sched_note_add(FAR const void *data, size_t len)
 
 #ifdef CONFIG_SCHED_INSTRUMENTATION_DUMP
           if (note->nc_type > NOTE_DUMP_PRINTF &&
-              note->nc_type <= NOTE_DUMP_THREADTIME)
+              note->nc_type <= NOTE_DUMP_ASYNC_END)
             {
               FAR struct note_event_s *nev =
                   (FAR struct note_event_s *)note;
@@ -1794,7 +1796,7 @@ size_t note_driver_event_ip(FAR struct note_driver_s *driver, uint8_t tag,
 }
 
 void note_driver_vprintf_ip(FAR struct note_driver_s *driver, uint8_t tag,
-                            uint8_t level, uintptr_t ip, uint32_t type,
+                            uint8_t level, uintptr_t ip, uint64_t type,
                             FAR const char *fmt, FAR va_list *va)
 {
   FAR struct tcb_s *tcb = running_task();
@@ -1824,6 +1826,7 @@ void note_driver_vprintf_ip(FAR struct note_driver_s *driver, uint8_t tag,
 
   end_packed_struct *var;
   size_t next = 0;
+  size_t i = 0;
 
   note = (FAR struct note_printf_s *)data;
   length = sizeof(data) - 1 - SIZEOF_NOTE_PRINTF(0);
@@ -1841,9 +1844,8 @@ void note_driver_vprintf_ip(FAR struct note_driver_s *driver, uint8_t tag,
   if (type)
     {
       size_t count = NOTE_PRINTF_GET_COUNT(type);
-      size_t i;
 
-      for (i = 0; i < count; i++)
+      for (; i < count; i++)
         {
           var = (FAR void *)&note->npt_data[next];
           switch (NOTE_PRINTF_GET_TYPE(type, i))
@@ -1915,6 +1917,13 @@ void note_driver_vprintf_ip(FAR struct note_driver_s *driver, uint8_t tag,
     }
 
 done:
+  if (type)
+    {
+      /* The dump reads as many arguments as the count says */
+
+      type = NOTE_PRINTF_SET_COUNT(type, i);
+    }
+
   length = SIZEOF_NOTE_PRINTF(next);
   note_common(tcb, &note->npt_cmn, length, NOTE_DUMP_PRINTF);
   note->npt_ip = ip;
@@ -1929,7 +1938,7 @@ done:
 }
 
 void note_driver_printf_ip(FAR struct note_driver_s *driver, uint8_t tag,
-                           uint8_t level, uintptr_t ip, uint32_t type,
+                           uint8_t level, uintptr_t ip, uint64_t type,
                            FAR const char *fmt, ...)
 {
   va_list va;
@@ -1958,7 +1967,7 @@ void sched_note_event_ip(uint8_t tag, uint8_t level, uintptr_t ip,
 }
 
 void sched_note_vprintf_ip(uint8_t tag, uint8_t level, uintptr_t ip,
-                           FAR const char *fmt, uint32_t type,
+                           FAR const char *fmt, uint64_t type,
                            FAR va_list *va)
 {
   FAR struct note_driver_s **driver;
@@ -2012,6 +2021,7 @@ int note_driver_initialize(void)
 int note_driver_register(FAR struct note_driver_s *driver)
 {
   irqstate_t flags;
+  int ret;
   int i;
 
   DEBUGASSERT(driver);
@@ -2046,7 +2056,32 @@ int note_driver_register(FAR struct note_driver_s *driver)
       return OK;
     }
 
-  return note_driver_fs_register(driver);
+  ret = note_driver_fs_register(driver);
+  if (ret < 0)
+    {
+      /* The node can belong to another driver with the same name: keep
+       * it, and take only this driver out of the array.
+       */
+
+      flags = spin_lock_irqsave_notrace(&g_note_lock);
+      for (i = 0; i < CONFIG_DRIVERS_NOTE_MAX; i++)
+        {
+          if (g_note_drivers[i] == driver)
+            {
+              for (; i < CONFIG_DRIVERS_NOTE_MAX - 1; i++)
+                {
+                  g_note_drivers[i] = g_note_drivers[i + 1];
+                }
+
+              g_note_drivers[i] = NULL;
+              break;
+            }
+        }
+
+      spin_unlock_irqrestore_notrace(&g_note_lock, flags);
+    }
+
+  return ret;
 }
 
 /****************************************************************************
@@ -2067,6 +2102,14 @@ void note_driver_unregister(FAR struct note_driver_s *driver)
       if (g_note_drivers[i] == driver)
         {
           note_driver_fs_unregister(driver);
+
+          /* The note walkers stop at the first empty slot */
+
+          for (; i < CONFIG_DRIVERS_NOTE_MAX - 1; i++)
+            {
+              g_note_drivers[i] = g_note_drivers[i + 1];
+            }
+
           g_note_drivers[i] = NULL;
           break;
         }
