@@ -442,12 +442,17 @@ int host_usrsock_socket(int domain, int type, int protocol)
       return -errno;
     }
 
-  /* Reuse all addresses to avoid bind fail if the
-   * nuttx exits unexpectedly.
+  type &= NUTTX_SOCK_TYPE_MASK;
+
+  /* Reuse the addresses of TCP to avoid bind fail if the nuttx exits
+   * unexpectedly.  With UDP, two sockets could then bind the same port.
    */
 
-  host_uninterruptible(setsockopt, ret, SOL_SOCKET, SO_REUSEADDR,
-                       &opt, sizeof(opt));
+  if (type == NUTTX_SOCK_STREAM)
+    {
+      host_uninterruptible(setsockopt, ret, SOL_SOCKET, SO_REUSEADDR,
+                           &opt, sizeof(opt));
+    }
 
   sock_nonblock(ret, true);
 
@@ -456,7 +461,6 @@ int host_usrsock_socket(int domain, int type, int protocol)
    * would look like a client that waits, or like received data.
    */
 
-  type &= NUTTX_SOCK_TYPE_MASK;
   if (type != NUTTX_SOCK_STREAM && type != NUTTX_SOCK_SEQPACKET)
     {
       host_usrsock_set_fd(ret, &g_active_read_fds);
