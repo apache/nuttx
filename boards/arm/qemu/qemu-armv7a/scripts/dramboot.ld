@@ -155,13 +155,19 @@ SECTIONS
       _edata = .;
   } > RAM AT > ROM
 
-  .noinit : {
+  /* .noinit and .bss have no load data, but the linker gives them the load
+   * addresses after .data.  If they follow it without a gap, .data and .bss
+   * are in one segment, and QEMU writes zeros for .bss to the flash.  This
+   * is slow and takes a lot of memory.  The extra byte always makes a gap.
+   */
+
+  .noinit : AT(LOADADDR(.data) + SIZEOF(.data) + 1) {
       _snoinit = ABSOLUTE(.);
       *(.noinit*)
       _enoinit = ABSOLUTE(.);
   } > RAM
 
-  .bss : {                     /* BSS */
+  .bss : AT(LOADADDR(.data) + SIZEOF(.data) + SIZEOF(.noinit) + 1) {
        _sbss = .;
        *(.bss*)
 #ifdef CONFIG_TLS_LOG2_MAXSTACK
