@@ -988,6 +988,8 @@ off_t fat_getcluster(struct fat_mountpt_s *fs, uint32_t clusterno)
 int fat_putcluster(struct fat_mountpt_s *fs, uint32_t clusterno,
                    off_t nextcluster)
 {
+  int ret;
+
   /* Verify that the cluster number is within range.  Zero erases the
    * cluster.
    */
@@ -1016,11 +1018,12 @@ int fat_putcluster(struct fat_mountpt_s *fs, uint32_t clusterno,
 
               /* Make sure that the sector at this offset is in the cache */
 
-              if (fat_fscacheread(fs, fatsector) < 0)
+              ret = fat_fscacheread(fs, fatsector);
+              if (ret < 0)
                 {
                   /* Read error */
 
-                  break;
+                  return ret;
                 }
 
               /* Get the LS byte first handling the 12-bit alignment within
@@ -1061,11 +1064,12 @@ int fat_putcluster(struct fat_mountpt_s *fs, uint32_t clusterno,
                    */
 
                   fs->fs_dirty = true;
-                  if (fat_fscacheread(fs, fatsector) < 0)
+                  ret = fat_fscacheread(fs, fatsector);
+                  if (ret < 0)
                     {
                       /* Read error */
 
-                      break;
+                      return ret;
                     }
                 }
 
@@ -1098,11 +1102,12 @@ int fat_putcluster(struct fat_mountpt_s *fs, uint32_t clusterno,
                                        SEC_NSECTORS(fs, fatoffset);
               unsigned int fatindex  = fatoffset & SEC_NDXMASK(fs);
 
-              if (fat_fscacheread(fs, fatsector) < 0)
+              ret = fat_fscacheread(fs, fatsector);
+              if (ret < 0)
                 {
                   /* Read error */
 
-                  break;
+                  return ret;
                 }
 
               FAT_PUTFAT16(fs->fs_buffer, fatindex, nextcluster & 0xffff);
@@ -1117,11 +1122,12 @@ int fat_putcluster(struct fat_mountpt_s *fs, uint32_t clusterno,
               unsigned int fatindex  = fatoffset & SEC_NDXMASK(fs);
               uint32_t     val;
 
-              if (fat_fscacheread(fs, fatsector) < 0)
+              ret = fat_fscacheread(fs, fatsector);
+              if (ret < 0)
                 {
                   /* Read error */
 
-                  break;
+                  return ret;
                 }
 
               /* Keep the top 4 bits */
