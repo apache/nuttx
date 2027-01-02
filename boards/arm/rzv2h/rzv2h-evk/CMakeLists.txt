@@ -1,5 +1,5 @@
 # ##############################################################################
-# boards/arm/rzv/rzv2h-evk/CMakeLists.txt
+# boards/arm/rzv2h/rzv2h-evk/CMakeLists.txt
 #
 # SPDX-License-Identifier: Apache-2.0
 #

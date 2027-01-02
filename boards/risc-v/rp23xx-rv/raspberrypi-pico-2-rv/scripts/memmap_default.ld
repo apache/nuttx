@@ -1,5 +1,5 @@
 /****************************************************************************
- * boards/risc-v/rp23xx-rv/raspberrypi-pico-2-rv-riscv/scripts/memmap_default.ld
+ * boards/risc-v/rp23xx-rv/raspberrypi-pico-2-rv/scripts/memmap_default.ld
  *
  * SPDX-License-Identifier: Apache-2.0
  *

@@ -1,5 +1,5 @@
 /****************************************************************************
- * boards/arm/mps/microbit/scripts/flash.ld
+ * boards/arm/nrf51/nrf51-microbit/scripts/flash.ld
  *
  * SPDX-License-Identifier: Apache-2.0
  *

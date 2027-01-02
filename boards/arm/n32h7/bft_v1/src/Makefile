@@ -1,5 +1,5 @@
 ############################################################################
-# boards/arm/n32h7/n32h762iil7/src/Makefile
+# boards/arm/n32h7/bft_v1/src/Makefile
 #
 # SPDX-License-Identifier: Apache-2.0
 #

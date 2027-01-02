@@ -1,5 +1,5 @@
 # ##############################################################################
-# boards/arm/mps/microbit/CMakeLists.txt
+# boards/arm/nrf51/nrf51-microbit/CMakeLists.txt
 #
 # SPDX-License-Identifier: Apache-2.0
 #

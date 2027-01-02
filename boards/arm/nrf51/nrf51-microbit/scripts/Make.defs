@@ -1,5 +1,5 @@
 ############################################################################
-# boards/arm/mps/microbit/scripts/Make.defs
+# boards/arm/nrf51/nrf51-microbit/scripts/Make.defs
 #
 # SPDX-License-Identifier: Apache-2.0
 #

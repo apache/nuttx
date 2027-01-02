@@ -1,5 +1,5 @@
 /****************************************************************************
- * board/arm/src/tlsr82/tlsr8278adk80d/scripts/flash_boot_ble.ld
+ * board/arm/tlsr82/tlsr8278adk80d/scripts/flash_boot_ble.ld
  *
  * SPDX-License-Identifier: Apache-2.0
  *

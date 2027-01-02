@@ -1,5 +1,5 @@
 /****************************************************************************
- * boards/arm/mps/microbit/scripts/memory.ld
+ * boards/arm/nrf51/nrf51-microbit/scripts/memory.ld
  *
  * SPDX-License-Identifier: Apache-2.0
  *
