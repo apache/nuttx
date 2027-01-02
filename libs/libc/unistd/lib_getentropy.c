@@ -25,7 +25,9 @@
  ****************************************************************************/
 
 #include <errno.h>
+#include <stdint.h>
 #include <stdlib.h>
+#include <sys/random.h>
 #include <unistd.h>
 
 /****************************************************************************
@@ -62,6 +64,24 @@ int getentropy(FAR void *buffer, size_t length)
       return -1;
     }
 
-  arc4random_buf(buffer, length);
+  while (length > 0)
+    {
+      ssize_t nread;
+
+      nread = getrandom(buffer, length, 0);
+      if (nread < 0)
+        {
+          return -1;
+        }
+      else if (nread == 0)
+        {
+          set_errno(EIO);
+          return -1;
+        }
+
+      buffer = (FAR uint8_t *)buffer + nread;
+      length -= nread;
+    }
+
   return 0;
 }
