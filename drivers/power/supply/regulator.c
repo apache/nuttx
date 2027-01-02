@@ -1117,7 +1117,7 @@ int regulator_disable_deferred(FAR struct regulator_s *regulator, int ms)
       return -EINVAL;
     }
 
-  return work_queue(LPWORK, (FAR struct work_s *)&regulator,
+  return work_queue(LPWORK, &regulator->disable_work,
                    (worker_t)regulator_disable, regulator, MSEC2TICK(ms));
 }
 
