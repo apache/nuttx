@@ -26,9 +26,64 @@
 
 #include <nuttx/config.h>
 
+#include <nuttx/clock.h>
+#include <nuttx/irq.h>
 #include <nuttx/wdog.h>
 
+#include "clock/clock.h"
 #include "wdog/wdog.h"
+
+#ifdef CLOCK_ADJTIME_SOFT
+
+/****************************************************************************
+ * Private Functions
+ ****************************************************************************/
+
+/****************************************************************************
+ * Name: wd_gettime_clock
+ *
+ * Description:
+ *   The time remaining before an active watchdog of wd_start_clock()
+ *   expires, on the clock of its wait: the time of the wait less the clock
+ *   of now.
+ *
+ * Input Parameters:
+ *   wdog  - watchdog ID
+ *   delay - The time remaining on the system time, in ticks
+ *
+ * Returned Value:
+ *   The time in ticks of the clock of the wait, rounded up; zero if the
+ *   clock has reached the time.  delay if the watchdog does not wait on
+ *   CLOCK_REALTIME any more.
+ *
+ ****************************************************************************/
+
+static clock_t wd_gettime_clock(FAR const struct wdog_s *wdog, clock_t delay)
+{
+  struct timespec ts;
+  irqstate_t flags = enter_critical_section();
+  int64_t rest;
+
+  if (wdog->wclock != WDOG_CLOCK_SYSTEM)
+    {
+      if (wdog->wclock == WDOG_CLOCK_SLEWED)
+        {
+          rest = wdog->wtime - clock_slewtime_nsec();
+        }
+      else
+        {
+          nxclock_gettime(CLOCK_REALTIME, &ts);
+          rest = wdog->wtime - clock_wait_nsec(&ts);
+        }
+
+      delay = rest > 0 ? NSEC2TICK(rest) : 0;
+    }
+
+  leave_critical_section(flags);
+  return delay;
+}
+
+#endif /* CLOCK_ADJTIME_SOFT */
 
 /****************************************************************************
  * Public Functions
@@ -63,6 +118,15 @@ clock_t wd_gettime(FAR const struct wdog_s *wdog)
       now     = clock_systime_nsec();
       delay   = HRTIMER_TIME_BEFORE(now, expired) ?
                 NSEC2TICK(expired - now) : 0;
+
+#ifdef CLOCK_ADJTIME_SOFT
+      /* A wait on CLOCK_REALTIME: the time remaining on its own clock */
+
+      if (delay > 0 && wdog->wclock != WDOG_CLOCK_SYSTEM)
+        {
+          delay = wd_gettime_clock(wdog, delay);
+        }
+#endif
     }
 
   return delay;

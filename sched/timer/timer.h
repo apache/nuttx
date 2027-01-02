@@ -74,6 +74,10 @@ struct posix_timer_s
   int              pt_lastovr;     /* Overruns of the last signal taken */
   clock_t          pt_delay;       /* If non-zero, used to reset repetitive timers */
   clock_t          pt_expected;    /* Expected absolute time */
+#ifdef CLOCK_ADJTIME_SOFT
+  int64_t          pt_wtime;       /* Expected time on pt_wclock (ns) */
+  uint8_t          pt_wclock;      /* CLOCK_REALTIME timer: WDOG_CLOCK_* */
+#endif
   struct wdog_s    pt_wdog;        /* The watchdog that provides the timing */
   struct sigevent  pt_event;       /* Notification information */
 #ifdef CONFIG_SIG_EVTHREAD
