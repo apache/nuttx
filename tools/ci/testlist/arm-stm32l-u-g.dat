@@ -41,3 +41,6 @@ CMake,nucleo-l073rz:sx127x
 CMake,nucleo-l152re:nsh
 CMake,stm32g071b-disco:nsh
 CMake,stm32l0538-disco:nsh
+
+# Black list vibradec board (stm32u5)
+-,vibradec:.+
