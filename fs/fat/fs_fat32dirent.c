@@ -1192,7 +1192,10 @@ static int fat_findsfnentry(FAR struct fat_mountpt_s *fs,
   uint16_t diroffset;
   FAR uint8_t *direntry;
 #ifdef CONFIG_FAT_LFN
-  off_t startsector;
+  struct fat_dirseq_s lfn;
+  off_t   startsector;
+  uint8_t checksum = 0;
+  uint8_t seqno    = 0;  /* Last sequence number seen, 0: none */
 #endif
   int ret;
 
@@ -1203,6 +1206,7 @@ static int fat_findsfnentry(FAR struct fat_mountpt_s *fs,
 
 #ifdef CONFIG_FAT_LFN
   startsector = dirinfo->dir.fd_currsector;
+  memset(&lfn, 0, sizeof(lfn));
 #endif
 
   /* Search, beginning with the current sector, for a directory entry with
@@ -1245,8 +1249,21 @@ static int fat_findsfnentry(FAR struct fat_mountpt_s *fs,
           dirinfo->fd_seq.ds_cluster     = dirinfo->dir.fd_currcluster;
           dirinfo->fd_seq.ds_startsector = startsector;
 
-          /* Position the last long file name directory entry at the same
-           * position.
+          /* If this is the alias of a long file name, then its long file
+           * name entries come right before it.  They must be freed together
+           * with this entry.
+           */
+
+          if (seqno == 1 && fat_lfnchecksum(direntry) == checksum)
+            {
+              dirinfo->fd_seq.ds_lfnsector  = lfn.ds_lfnsector;
+              dirinfo->fd_seq.ds_lfnoffset  = lfn.ds_lfnoffset;
+              dirinfo->fd_seq.ds_lfncluster = lfn.ds_lfncluster;
+              return OK;
+            }
+
+          /* Otherwise, position the last long file name directory entry at
+           * the same position.
            */
 
           dirinfo->fd_seq.ds_lfnsector   = dirinfo->fd_seq.ds_sector;
@@ -1255,6 +1272,33 @@ static int fat_findsfnentry(FAR struct fat_mountpt_s *fs,
 #endif
           return OK;
         }
+
+#ifdef CONFIG_FAT_LFN
+      /* Remember where a sequence of long file name entries begins */
+
+      if (direntry[DIR_NAME] == DIR0_EMPTY ||
+          LDIR_GETATTRIBUTES(direntry) != LDDIR_LFNATTR)
+        {
+          seqno = 0;
+        }
+      else if ((LDIR_GETSEQ(direntry) & LDIR0_LAST) != 0)
+        {
+          seqno             = LDIR_GETSEQ(direntry) & LDIR0_SEQ_MASK;
+          checksum          = LDIR_GETCHECKSUM(direntry);
+          lfn.ds_lfnsector  = fs->fs_currentsector;
+          lfn.ds_lfnoffset  = diroffset;
+          lfn.ds_lfncluster = dirinfo->dir.fd_currcluster;
+        }
+      else if (seqno > 1 && LDIR_GETSEQ(direntry) == seqno - 1 &&
+               LDIR_GETCHECKSUM(direntry) == checksum)
+        {
+          seqno--;
+        }
+      else
+        {
+          seqno = 0;
+        }
+#endif
 
       /* No... get the next directory index and try again */
 
