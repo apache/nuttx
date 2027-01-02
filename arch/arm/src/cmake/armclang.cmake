@@ -158,7 +158,7 @@ if(CONFIG_ARCH_INSTRUMENT_ALL)
   add_compile_options(-finstrument-functions)
 endif()
 
-if(CONFIG_ARM_UNWINDER_EXIDX)
+if(CONFIG_ARM_UNWINDER_EXIDX OR CONFIG_LIB_LIBUNWIND)
   add_compile_options(-funwind-tables -fasynchronous-unwind-tables)
 endif()
 

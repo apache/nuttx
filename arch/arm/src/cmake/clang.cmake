@@ -162,7 +162,7 @@ if(CONFIG_ARCH_INSTRUMENT_ALL)
   add_compile_options(-finstrument-functions)
 endif()
 
-if(CONFIG_ARM_UNWINDER_EXIDX)
+if(CONFIG_ARM_UNWINDER_EXIDX OR CONFIG_LIB_LIBUNWIND)
   add_compile_options(-funwind-tables -fasynchronous-unwind-tables)
 endif()
 
@@ -300,4 +300,9 @@ else()
     endif()
     nuttx_add_extra_library(${extra_lib_path})
   endfunction()
+endif()
+
+# Link clang prebuilt libunwind.a for C++ exception support
+if(CONFIG_CXX_EXCEPTION_UNWINDER_TOOLCHAIN AND CONFIG_ARCH_TOOLCHAIN_CLANG)
+  nuttx_find_toolchain_lib(libunwind.a)
 endif()

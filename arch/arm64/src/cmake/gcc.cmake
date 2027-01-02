@@ -240,3 +240,8 @@ set(PREPROCESS ${CMAKE_C_COMPILER} ${CMAKE_C_FLAG_ARGS} -E -P -x c)
 if(CONFIG_SCHED_THREAD_LOCAL)
   add_compile_options(-mtp=tpidr_el0)
 endif()
+
+if(CONFIG_LIB_LIBUNWIND)
+  add_compile_options(-funwind-tables -fasynchronous-unwind-tables)
+  add_link_options(-Wl,--eh-frame-hdr)
+endif()
