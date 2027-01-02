@@ -31,6 +31,7 @@
 #include <fcntl.h>
 #include <errno.h>
 #include <sys/stat.h>
+#include <sys/mman.h>
 
 #include "inode/inode.h"
 #include "vfs/vfs.h"
@@ -41,7 +42,7 @@
  ****************************************************************************/
 
 static int file_shm_open(FAR struct file *shm, FAR const char *name,
-                         int oflags, mode_t mode)
+                         int oflags, mode_t mode, FAR int *created)
 {
   FAR struct shmfs_object_s *object;
   FAR struct inode *inode;
@@ -157,6 +158,8 @@ static int file_shm_open(FAR struct file *shm, FAR const char *name,
           nxmutex_unlock(&object->lock);
           inode->i_size = 0;
         }
+
+      *created = 0;
     }
   else
     {
@@ -195,6 +198,7 @@ static int file_shm_open(FAR struct file *shm, FAR const char *name,
       inode->u.i_ops = &g_shmfs_operations;
       inode->i_private = object;
       inode_addref(inode);
+      *created = 1;
     }
 
   /* Associate the inode with a file structure */
@@ -222,6 +226,7 @@ errout_with_lock:
 int shm_open(FAR const char *name, int oflag, mode_t mode)
 {
   FAR struct file *shm;
+  int created = 0;
   int ret;
   int fd;
 
@@ -232,7 +237,7 @@ int shm_open(FAR const char *name, int oflag, mode_t mode)
       return ERROR;
     }
 
-  ret = file_shm_open(shm, name, oflag, mode);
+  ret = file_shm_open(shm, name, oflag, mode, &created);
   if (ret < 0)
     {
       file_deallocate(shm);
@@ -243,6 +248,15 @@ int shm_open(FAR const char *name, int oflag, mode_t mode)
   fd = file_dup(shm, 0, oflag | O_CLOEXEC);
   if (fd < 0)
     {
+      /* If this call created the object, remove its name so that a
+       * failed shm_open() with O_CREAT does not leave it behind.
+       */
+
+      if (created)
+        {
+          shm_unlink(name);
+        }
+
       file_close(shm);
       file_deallocate(shm);
       set_errno(-fd);
