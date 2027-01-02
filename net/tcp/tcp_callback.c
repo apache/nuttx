@@ -333,6 +333,16 @@ uint32_t tcp_callback(FAR struct net_driver_s *dev,
       /* Try out-of-order pool if new data is coming */
 
       flags = tcp_ofoseg_data_event(dev, conn, flags);
+
+      /* Tell waiting receivers about the data that was moved into the
+       * read-ahead buffer: they have already been notified of this
+       * packet and will not be called again for it.
+       */
+
+      if (conn->readahead != NULL)
+        {
+          devif_conn_event(dev, TCP_NEWDATA, conn->sconn.s_list);
+        }
     }
 #endif
 

@@ -246,6 +246,8 @@ void tcp_update_timer(FAR struct tcp_conn_s *conn)
 
   if (timeout > 0)
     {
+      clock_t left;
+
 #ifdef CONFIG_NET_SOLINGER
       /* Re-update tcp timeout */
 
@@ -264,8 +266,8 @@ void tcp_update_timer(FAR struct tcp_conn_s *conn)
         }
 #endif
 
-      if (work_available(&conn->work) ||
-          TICK2DSEC(work_timeleft(&conn->work)) != timeout)
+      left = work_timeleft(&conn->work);
+      if (work_available(&conn->work) || TICK2DSEC(left) != timeout)
         {
           work_queue(LPWORK, &conn->work, tcp_timer_expiry,
                      conn, DSEC2TICK(timeout));
