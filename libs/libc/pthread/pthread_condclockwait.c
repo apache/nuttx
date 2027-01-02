@@ -120,70 +120,20 @@ int pthread_cond_clockwait(FAR pthread_cond_t *cond,
 
   else
     {
+      FAR sem_t *msem;
       unsigned int nlocks;
 
       sinfo("Give up mutex...\n");
 
-      sched_lock();
-
-      atomic_add(COND_WAIT_COUNT(cond), 1);
-
-      /* Give up the mutex */
-
-      ret = pthread_mutex_breaklock(mutex, &nlocks);
-      if (ret == 0)
-        {
-          status = nxsem_clockwait_uninterruptible(&cond->sem,
-                                                   clockid, abstime);
-          if (status < 0)
-            {
-              ret = -status;
-            }
-        }
-
-      /* A canceled waiter was not taken off wait_count by a signaler.
-       * If a signaler raced with the cancellation, pass its post on to
-       * another waiter instead of consuming it.
-       */
-
-      if (ret == ECANCELED)
-        {
-          if (nxsem_trywait(&cond->sem) < 0)
-            {
-              atomic_sub(COND_WAIT_COUNT(cond), 1);
-            }
-          else
-            {
-              int wcnt = atomic_read(COND_WAIT_COUNT(cond));
-
-              while (wcnt > 0)
-                {
-                  if (atomic_cmpxchg(COND_WAIT_COUNT(cond), &wcnt, wcnt - 1))
-                    {
-                      nxsem_post(&cond->sem);
-                      break;
-                    }
-                }
-            }
-        }
-
-      sched_unlock();
+      msem = pthread_mutex_cond_sem(mutex, &nlocks);
+      ret = -nxsem_cond_wait(&cond->sem, msem, clockid, abstime);
 
       /* Reacquire the mutex (retaining the ret). */
 
       sinfo("Re-locking...\n");
 
       status = pthread_mutex_restorelock(mutex, nlocks);
-
-      /* When the wait times out (ETIMEDOUT), we must decrement
-       * wait_count to maintain proper accounting.
-       */
-
-      if (ret == ETIMEDOUT)
-        {
-          atomic_sub(COND_WAIT_COUNT(cond), 1);
-        }
-      else if (ret == 0)
+      if (ret == 0)
         {
           ret = status;
         }
