@@ -312,6 +312,24 @@ int local_alloc_accept(FAR struct local_conn_s *server,
 void local_free(FAR struct local_conn_s *conn);
 
 /****************************************************************************
+ * Name: local_release_files
+ *
+ * Description:
+ *   Release the files that wait in closed connections, and free these
+ *   connections.
+ *
+ * Assumptions:
+ *   Called without the local lock
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_NET_LOCAL_SCM
+void local_release_files(void);
+#else
+#  define local_release_files()
+#endif
+
+/****************************************************************************
  * Name: local_addref
  *
  * Description:

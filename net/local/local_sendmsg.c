@@ -60,9 +60,11 @@
  ****************************************************************************/
 
 #ifdef CONFIG_NET_LOCAL_SCM
-static void local_freectl(FAR struct local_conn_s *conn, int count)
+static int local_takectl(FAR struct local_conn_s *conn, int count,
+                         FAR struct file **files)
 {
   FAR struct local_conn_s *peer = conn->lc_peer;
+  int nfiles = 0;
 
   if (peer == NULL)
     {
@@ -73,8 +75,18 @@ static void local_freectl(FAR struct local_conn_s *conn, int count)
 
   while (count-- > 0 && peer->lc_cfpcount > 0)
     {
-      file_put(peer->lc_cfps[--peer->lc_cfpcount]);
+      files[nfiles++] = peer->lc_cfps[--peer->lc_cfpcount];
       peer->lc_cfps[peer->lc_cfpcount] = NULL;
+    }
+
+  return nfiles;
+}
+
+static void local_putctl(FAR struct file **files, int count)
+{
+  while (count-- > 0)
+    {
+      file_put(files[count]);
     }
 }
 
@@ -82,6 +94,7 @@ static int local_sendctl(FAR struct local_conn_s *conn,
                          FAR const struct msghdr *msg,
                          FAR struct local_conn_s **speer)
 {
+  FAR struct file *files[LOCAL_NCONTROLFDS];
   FAR struct local_conn_s *peer;
   FAR struct file *filep;
   FAR struct cmsghdr *cmsg;
@@ -142,8 +155,9 @@ static int local_sendctl(FAR struct local_conn_s *conn,
   return total;
 
 fail:
-  local_freectl(conn, total);
+  total = local_takectl(conn, total, files);
   local_unlock();
+  local_putctl(files, total);
   return ret;
 }
 #endif /* CONFIG_NET_LOCAL_SCM */
@@ -581,6 +595,7 @@ ssize_t local_sendmsg(FAR struct socket *psock, FAR const struct msghdr *msg,
 #ifdef CONFIG_NET_LOCAL_SCM
   FAR struct local_conn_s *conn = psock->s_conn;
   FAR struct local_conn_s *peer = NULL;
+  FAR struct file *files[LOCAL_NCONTROLFDS];
   int count = 0;
 
   if (msg->msg_control &&
@@ -619,12 +634,10 @@ ssize_t local_sendmsg(FAR struct socket *psock, FAR const struct msghdr *msg,
       /* A peer that closed during the send released the files itself */
 
       local_lock();
-      if (conn->lc_peer == peer)
-        {
-          local_freectl(conn, count);
-        }
-
+      count = conn->lc_peer == peer ?
+              local_takectl(conn, count, files) : 0;
       local_unlock();
+      local_putctl(files, count);
     }
 #else
   ret = to ? local_sendto(psock, buf, iovlen, flags, to, tolen) :

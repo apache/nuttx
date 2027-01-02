@@ -56,6 +56,13 @@ mutex_t g_local_lock = NXMUTEX_INITIALIZER;
 
 static dq_queue_t g_local_connections;
 
+#ifdef CONFIG_NET_LOCAL_SCM
+/* Closed connections with files that nobody received */
+
+static dq_queue_t g_local_closed;
+static bool g_local_releasing;
+#endif
+
 /****************************************************************************
  * Public Functions
  ****************************************************************************/
@@ -325,7 +332,8 @@ err:
  *
  * Description:
  *   Free a packet Unix domain connection structure that is no longer in use.
- *   This should be done by the implementation of close().
+ *   This should be done by the implementation of close().  If files wait in
+ *   the connection, local_release_files() frees it.
  *
  * Assumptions:
  *   This function must be called with the network locked.
@@ -334,10 +342,6 @@ err:
 
 void local_free(FAR struct local_conn_s *conn)
 {
-#ifdef CONFIG_NET_LOCAL_SCM
-  int i;
-#endif /* CONFIG_NET_LOCAL_SCM */
-
   DEBUGASSERT(conn != NULL);
 
   /* Remove the server from the list of listeners. */
@@ -378,19 +382,6 @@ void local_free(FAR struct local_conn_s *conn)
       conn->lc_outfile.f_inode = NULL;
     }
 
-#ifdef CONFIG_NET_LOCAL_SCM
-  /* Free the pending control file pointer */
-
-  for (i = 0; i < conn->lc_cfpcount; i++)
-    {
-      if (conn->lc_cfps[i])
-        {
-          file_put(conn->lc_cfps[i]);
-          conn->lc_cfps[i] = NULL;
-        }
-    }
-#endif /* CONFIG_NET_LOCAL_SCM */
-
   /* Destroy all FIFOs associated with the connection */
 
   local_release_fifos(conn);
@@ -408,10 +399,63 @@ void local_free(FAR struct local_conn_s *conn)
 
   conn_uninit(&conn->lc_conn);
 
+#ifdef CONFIG_NET_LOCAL_SCM
+  /* The files are released without the lock */
+
+  if (conn->lc_cfpcount > 0)
+    {
+      dq_addlast(&conn->lc_conn.s_node, &g_local_closed);
+      return;
+    }
+#endif
+
   /* And free the connection structure */
 
   kmm_free(conn);
 }
+
+/****************************************************************************
+ * Name: local_release_files
+ *
+ * Description:
+ *   Release the files that wait in closed connections, and free these
+ *   connections.  A file can be a local socket with files of its own.  Its
+ *   close adds a connection to the list, and the loop that runs already
+ *   takes it from there.
+ *
+ * Assumptions:
+ *   Called without the local lock
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_NET_LOCAL_SCM
+void local_release_files(void)
+{
+  FAR struct local_conn_s *conn;
+
+  local_lock();
+  if (!g_local_releasing)
+    {
+      g_local_releasing = true;
+      while ((conn = (FAR struct local_conn_s *)
+                     dq_remfirst(&g_local_closed)) != NULL)
+        {
+          local_unlock();
+          while (conn->lc_cfpcount > 0)
+            {
+              file_put(conn->lc_cfps[--conn->lc_cfpcount]);
+            }
+
+          kmm_free(conn);
+          local_lock();
+        }
+
+      g_local_releasing = false;
+    }
+
+  local_unlock();
+}
+#endif /* CONFIG_NET_LOCAL_SCM */
 
 /****************************************************************************
  * Name: local_addref
