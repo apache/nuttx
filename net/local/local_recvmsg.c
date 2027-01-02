@@ -233,6 +233,13 @@ static void local_recvctl(FAR struct local_conn_s *conn,
       nfiles = end;
     }
 
+  if (flags & MSG_PEEK)
+    {
+      /* The next call gets the files again */
+
+      nfiles = 0;
+    }
+
   /* Remove the files from the queue */
 
   memcpy(files, peer->lc_cfps, sizeof(files[0]) * nfiles);
