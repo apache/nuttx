@@ -28,6 +28,7 @@
 #include <nuttx/nuttx.h>
 
 #include <assert.h>
+#include <endian.h>
 #include <nuttx/debug.h>
 #include <errno.h>
 #include <stdio.h>
@@ -253,14 +254,14 @@ static int mcp9600_write_reg(FAR struct mcp9600_dev_s *priv, uint8_t reg,
     {
       .frequency = CONFIG_MCP9600_I2C_FREQUENCY,
       .addr = priv->addr,
-      .flags = 0,
+      .flags = I2C_M_NOSTOP,
       .buffer = &reg,
       .length = sizeof(reg),
     },
     {
       .frequency = CONFIG_MCP9600_I2C_FREQUENCY,
       .addr = priv->addr,
-      .flags = 0,
+      .flags = I2C_M_NOSTART,
       .buffer = buf,
       .length = nbytes,
     },
@@ -365,7 +366,9 @@ static int mcp9600_config_alert(FAR struct mcp9600_dev_s *priv,
 
   /* Configure limit */
 
-  int16_t limit = config->limit << 2; /* 2 LSBs must be 0 for this reg */
+  /* The 2 LSBs must be 0 for this register, which is sent MSB first */
+
+  uint16_t limit = htobe16((uint16_t)config->limit << 2);
 
   err = mcp9600_write_reg(priv, g_alert_limits[config->alert], &limit,
                           sizeof(limit));
@@ -425,7 +428,7 @@ static int mcp9600_validate_conf(FAR struct mcp9600_devconf_s *conf)
       return -EINVAL;
     }
 
-  if (conf->filter_coeff > 0 || conf->filter_coeff > 8)
+  if (conf->filter_coeff > 7)
     {
       return -EINVAL;
     }
@@ -447,7 +450,7 @@ static int mcp9600_validate_conf(FAR struct mcp9600_devconf_s *conf)
       return -EINVAL;
     }
 
-  if (conf->cold_res != MCP9600_COLDRES_0625 ||
+  if (conf->cold_res != MCP9600_COLDRES_0625 &&
       conf->cold_res != MCP9600_COLDRES_25)
     {
       return -EINVAL;
@@ -594,8 +597,15 @@ static int mcp9600_control(FAR struct sensor_lowerhalf_s *lower,
 
       case SNIOC_SET_THERMO:
         {
-          dev->conf.thermo_type = g_thermo_types[arg];
-          err = mcp9600_write_devconf(dev);
+          uint8_t reg = (g_thermo_types[arg] << 4) |
+                        (dev->conf.filter_coeff & 0x7);
+
+          err = mcp9600_write_reg(dev, REG_THERMO_SEN_CONF, &reg,
+                                  sizeof(reg));
+          if (err >= 0)
+            {
+              dev->conf.thermo_type = arg;
+            }
         }
         break;
 
@@ -879,7 +889,7 @@ int mcp9600_register(FAR struct i2c_master_s *i2c, uint8_t addr,
       .resolution = MCP9600_ADC_RES_18,
       .num_samples = MCP9600_SAMPLE_1,
       .mode = MCP9600_MODE_NORMAL,
-      .mode = MCP9600_COLDRES_0625,
+      .cold_res = MCP9600_COLDRES_0625,
     };
 
   /* Initialize semaphore */
