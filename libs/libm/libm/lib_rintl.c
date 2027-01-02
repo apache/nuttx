@@ -64,63 +64,10 @@
 
 long double rintl(long double x)
 {
-  int64_t     llinteger;
-  long double fremainder;
-  long double ret;
-
-  /* If the current rounding mode rounds toward negative
-   * infinity, rint() is identical to floor().  If the current
-   * rounding mode rounds toward positive infinity, rint() is
-   * identical to ceil().
+  /* Only the default rounding mode is supported: round to nearest, ties to
+   * even.  Then rint() differs from nearbyint() only in the inexact
+   * exception, which is not supported either.
    */
 
-#if defined(CONFIG_FP_ROUND_POSITIVE) && CONFIG_FP_ROUNDING_POSITIVE != 0
-
-  ret = ceil(x);
-
-#elif defined(CONFIG_FP_ROUND_NEGATIVE) && CONFIG_FP_ROUNDING_NEGATIVE != 0
-
-  ret = floor(x);
-
-#else
-
-  /* In the default rounding mode (round to nearest), rint(x) is the
-   * integer nearest x with the additional stipulation that if
-   * |rint(x)-x|=1/2, then rint(x) is even.
-   */
-
-  llinteger  = (int64_t)x;
-  fremainder = x - (long double)llinteger;
-
-  if (x < 0.0)
-    {
-      /* fremainder should be in range 0 .. -1 */
-
-      if (fremainder == -0.5)
-        {
-          llinteger = ((llinteger + 1) & ~1);
-        }
-      else if (fremainder < -0.5)
-        {
-          llinteger--;
-        }
-    }
-  else
-    {
-      /* fremainder should be in range 0 .. 1 */
-
-      if (fremainder == 0.5)
-        {
-          llinteger = ((llinteger + 1) & ~1);
-        }
-      else if (fremainder > 0.5)
-        {
-          llinteger++;
-        }
-    }
-
-  ret = (long double)llinteger;
-#endif
-
-  return ret;
+  return nearbyintl(x);
 }

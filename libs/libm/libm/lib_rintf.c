@@ -64,63 +64,10 @@
 
 float rintf(float x)
 {
-  long  linteger;
-  float fremainder;
-  float ret;
-
-  /* If the current rounding mode rounds toward negative
-   * infinity, rintf() is identical to floorf().  If the current
-   * rounding mode rounds toward positive infinity, rintf() is
-   * identical to ceilf().
+  /* Only the default rounding mode is supported: round to nearest, ties to
+   * even.  Then rint() differs from nearbyint() only in the inexact
+   * exception, which is not supported either.
    */
 
-#if defined(CONFIG_FP_ROUND_POSITIVE) && CONFIG_FP_ROUNDING_POSITIVE != 0
-
-  ret = ceilf(x);
-
-#elif defined(CONFIG_FP_ROUND_NEGATIVE) && CONFIG_FP_ROUNDING_NEGATIVE != 0
-
-  ret = floorf(x);
-
-#else
-
-  /* In the default rounding mode (round to nearest), rint(x) is the
-   * integer nearest x with the additional stipulation that if
-   * |rint(x)-x|=1/2, then rint(x) is even.
-   */
-
-  linteger  = (long)x;
-  fremainder = x - (float)linteger;
-
-  if (x < 0.0F)
-    {
-      /* fremainder should be in range 0 .. -1 */
-
-      if (fremainder == -0.5F)
-        {
-          linteger = ((linteger + 1) & ~1);
-        }
-      else if (fremainder < -0.5F)
-        {
-          linteger--;
-        }
-    }
-  else
-    {
-      /* fremainder should be in range 0 .. 1 */
-
-      if (fremainder == 0.5F)
-        {
-          linteger = ((linteger + 1) & ~1);
-        }
-      else if (fremainder > 0.5F)
-        {
-          linteger++;
-        }
-    }
-
-  ret = (float)linteger;
-#endif
-
-  return ret;
+  return nearbyintf(x);
 }
