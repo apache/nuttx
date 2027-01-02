@@ -112,6 +112,11 @@ FAR char *strtok_r(FAR char *str, FAR const char *delim, FAR char **saveptr)
 
   if (!*pbegin)
     {
+      if (saveptr)
+        {
+          *saveptr = pbegin;
+        }
+
       return NULL;
     }
 
