@@ -50,10 +50,21 @@
 
 #define PIDHASH(pid)             ((pid) & (g_npidhash - 1))
 
-/* The wait() status of a stopped child and of a continued child */
+/* The wait() status of a child that exited, that a signal ended, that
+ * stopped and that continued
+ */
 
+#define WAIT_EXITED(status)      (((status) & 0xff) << 8)
+#define WAIT_SIGNALED(signo)     ((signo) & 0x7f)
 #define WAIT_STOPPED(signo)      ((((signo) & 0xff) << 8) | 0x7f)
 #define WAIT_CONTINUED           0xffff
+
+/* The si_code and the si_status of a child that ended with a wait() status */
+
+#define WAIT_SICODE(status) \
+  (((status) & 0x7f) != 0 ? CLD_KILLED : CLD_EXITED)
+#define WAIT_SISTATUS(status) \
+  (((status) & 0x7f) != 0 ? ((status) & 0x7f) : (((status) >> 8) & 0xff))
 
 /* The state of a task is indicated both by the task_state field of the TCB
  * and by a series of task lists.  All of these tasks lists are declared

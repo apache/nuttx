@@ -104,8 +104,8 @@ static void report_child(FAR struct tcb_s *rtcb,
     }
   else
     {
-      info->si_code   = CLD_EXITED;
-      info->si_status = child->ch_status;
+      info->si_code   = WAIT_SICODE(child->ch_status);
+      info->si_status = WAIT_SISTATUS(child->ch_status);
     }
 
 #ifdef HAVE_SCHED_RUSAGE
@@ -418,7 +418,8 @@ static int waittcb(FAR struct tcb_s *rtcb, idtype_t idtype, pid_t id,
 
       if (!retains && child_selected(info, idtype, id, options))
         {
-          if (info->si_code == CLD_EXITED && (options & WNOWAIT) == 0)
+          if ((info->si_code == CLD_EXITED || info->si_code == CLD_KILLED) &&
+              (options & WNOWAIT) == 0)
             {
               nxsched_reaped(info->si_pid);
             }

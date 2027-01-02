@@ -235,7 +235,12 @@ static void nxsig_abnormal_termination(int signo)
    */
 
   atomic_or(&rtcb->shared_flags, TCB_FLAG_FORCED_CANCEL);
-  group_kill_children(rtcb, EXIT_FAILURE);
+  group_kill_children(rtcb, WAIT_SIGNALED(signo));
+#else
+  /* This is the only thread.  _exit() does not set the wait() status. */
+
+  rtcb->group->tg_flags    |= GROUP_FLAG_EXITING;
+  rtcb->group->tg_endstatus = WAIT_SIGNALED(signo);
 #endif
 
   if ((atomic_read(&rtcb->shared_flags) & TCB_FLAG_EXIT_PROCESSING) != 0)
